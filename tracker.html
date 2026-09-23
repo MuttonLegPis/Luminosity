@@ -3160,8 +3160,32 @@
     if (e.target === shortcutsModalOverlay) closeAllModalsInternal();
   });
 
-  // Initialize
-  loadProjects().then(renderAll);
+  // Automatic Cloud Fetch & Instant Boot on Login / Page Load
+  async function bootTracker() {
+    // 1. Instant optimistic render from cache if available so UI appears immediately
+    try {
+      const cached = localStorage.getItem('projects-data') || localStorage.getItem('shoots-data');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          projects = parsed;
+          renderAll();
+        }
+      }
+    } catch (e) {}
+
+    // 2. Automatically fetch fresh database from Supabase and re-render
+    await loadProjects();
+    renderAll();
+  }
+
+  bootTracker();
+
+  // Re-sync automatically whenever the browser tab or window is focused
+  window.addEventListener('focus', async () => {
+    await loadProjects();
+    renderAll();
+  });
 })();
 </script>
 </body>
