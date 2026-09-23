@@ -216,6 +216,44 @@
     });
   }
 
+  function initClientNow() {
+    if (!state.client && typeof window.supabase !== 'undefined') {
+      const url = state.url || HARDCODED_SUPABASE_URL;
+      const key = state.key || HARDCODED_SUPABASE_KEY;
+      try {
+        state.client = window.supabase.createClient(url, key, {
+          auth: { persistSession: false }
+        });
+        state.url = url;
+        state.key = key;
+        state.status = 'connected';
+        state.statusMessage = 'Cloud Database Active';
+        setupRealtime();
+      } catch (e) {
+        console.warn('Sync client creation failed:', e);
+      }
+    }
+  }
+
+  // Attempt immediate synchronous client creation right away
+  initClientNow();
+
+  let readyPromise = null;
+  function ensureReady() {
+    if (!readyPromise) {
+      readyPromise = (async () => {
+        initClientNow();
+        if (!state.client) {
+          await init();
+        } else {
+          updateDOMStatusIndicators();
+          await refreshCloudStats();
+        }
+      })();
+    }
+    return readyPromise;
+  }
+
   // ---- INITIALIZATION ----
   async function init() {
     // 1. Try to fetch environment config from Vercel /api/config if not already saved locally
@@ -422,6 +460,7 @@
   }
 
   async function loadProjects() {
+    await ensureReady();
     // 1. If Supabase is connected, fetch from cloud
     if (state.client) {
       try {
@@ -439,6 +478,7 @@
             localStorage.setItem(STORAGE_LEGACY_KEY, json);
             localStorage.setItem(STORAGE_BACKUP_KEY, json);
             state.cloudProjectsCount = mapped.length;
+            setStatus('connected', 'Cloud Database Active');
             return mapped;
           }
 
@@ -533,6 +573,7 @@
   // KEY-VALUE & INVOICE REPOSITORY
   // =========================================================================
   async function storeGet(key) {
+    await ensureReady();
     // 1. Cloud fetch if available
     if (state.client) {
       try {
@@ -558,6 +599,7 @@
   }
 
   async function storeSet(key, value) {
+    await ensureReady();
     const valStr = typeof value === 'string' ? value : JSON.stringify(value);
 
     // 1. LocalStorage immediate write
@@ -587,6 +629,7 @@
   }
 
   async function storeDelete(key) {
+    await ensureReady();
     try {
       localStorage.removeItem(STORAGE_PREFIX + key);
     } catch(e) {}
@@ -604,6 +647,7 @@
   }
 
   async function listAllKeys() {
+    await ensureReady();
     const keysSet = new Set();
 
     // From local
