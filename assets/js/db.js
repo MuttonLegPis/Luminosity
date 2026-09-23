@@ -176,12 +176,15 @@
     }
   };
 
+  const HARDCODED_SUPABASE_URL = 'https://gtffdgujtkoqaprkohca.supabase.co';
+  const HARDCODED_SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0ZmZkZ3VqdGtvcWFwcmtvaGNhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxODIwNzcsImV4cCI6MjEwNTc1ODA3N30.atwFY20fXNW3bOwEYp7DqmLghkVWfvGQNHcoDfPIIWc';
+
   const state = {
-    url: localStorage.getItem(LS_URL_KEY) || '',
-    key: localStorage.getItem(LS_KEY_KEY) || '',
+    url: localStorage.getItem(LS_URL_KEY) || HARDCODED_SUPABASE_URL,
+    key: localStorage.getItem(LS_KEY_KEY) || HARDCODED_SUPABASE_KEY,
     client: null,
     status: 'unconfigured', // 'unconfigured' | 'connecting' | 'connected' | 'syncing' | 'offline' | 'error'
-    statusMessage: 'Local Storage Mode',
+    statusMessage: 'Connecting to Cloud Database...',
     isSyncing: false,
     cloudProjectsCount: 0,
     cloudInvoicesCount: 0,
@@ -232,8 +235,8 @@
     }
 
     if (!state.url || !state.key) {
-      setStatus('unconfigured', 'Cloud Not Configured (Using Local Storage)');
-      return;
+      state.url = HARDCODED_SUPABASE_URL;
+      state.key = HARDCODED_SUPABASE_KEY;
     }
 
     if (typeof window.supabase === 'undefined') {
