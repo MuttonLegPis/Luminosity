@@ -1136,3 +1136,30 @@
         padding: 40px 50px !important;
       }
     }
+
+    /* Supabase Cloud Sync Status Dots */
+    .cloud-status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      background: #7a7568;
+      transition: all 0.3s ease;
+      flex-shrink: 0;
+    }
+    .cloud-status-dot.connected {
+      background: #52c41a;
+      box-shadow: 0 0 8px rgba(82, 196, 26, 0.7);
+    }
+    .cloud-status-dot.syncing {
+      background: #faad14;
+      box-shadow: 0 0 8px rgba(250, 173, 20, 0.7);
+      animation: cloudPulse 1s infinite alternate;
+    }
+    .cloud-status-dot.error {
+      background: #f5222d;
+      box-shadow: 0 0 8px rgba(245, 34, 45, 0.7);
+    }
+    .cloud-status-dot.unconfigured {
+      background: #7a7568;
+    }

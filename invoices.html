@@ -17,6 +17,8 @@
       document.head.appendChild(s);
     }
   </script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/db.js"></script>
   <link rel="stylesheet" href="assets/css/invoices.css">
 
 </head>
@@ -325,8 +327,8 @@
       </div>
 
       <div class="persist-note" id="persistNote" style="margin-top:auto;padding:14px 22px;border-top:1px solid rgba(255,255,255,0.06);font-size:10.5px;color:var(--sidebar-text-dim);display:flex;align-items:center;gap:6px;">
-        <span class="persist-dot" style="width:6px;height:6px;border-radius:50%;background:#7fbf7f;display:inline-block;"></span>
-        <span>Local Database Online</span>
+        <span class="cloud-status-dot unconfigured" id="invoiceCloudDot" style="width:7px;height:7px;"></span>
+        <span class="cloud-status-text">Checking Database...</span>
       </div>
     </aside>
 
