@@ -21,22 +21,35 @@
       const hasLocalStorage = lsAvailable();
 
       async function storeGet(key) {
+        if (window.StudioDB) {
+          const val = await window.StudioDB.storeGet(key);
+          if (val !== null && val !== undefined) return val;
+        }
         if (hasLocalStorage) {
           return localStorage.getItem(STORAGE_PREFIX + key);
         }
         return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
       }
       async function storeSet(key, value) {
+        if (window.StudioDB) {
+          await window.StudioDB.storeSet(key, value);
+        }
         if (hasLocalStorage) {
           try { localStorage.setItem(STORAGE_PREFIX + key, value); return true; } catch (e) { return false; }
         }
         memoryStore[key] = value; return true;
       }
       async function storeDelete(key) {
+        if (window.StudioDB) {
+          await window.StudioDB.storeDelete(key);
+        }
         if (hasLocalStorage) { localStorage.removeItem(STORAGE_PREFIX + key); return true; }
         delete memoryStore[key]; return true;
       }
       async function listAllKeys() {
+        if (window.StudioDB) {
+          return await window.StudioDB.listAllKeys();
+        }
         if (hasLocalStorage) {
           const keys = [];
           for (let i = 0; i < localStorage.length; i++) {
@@ -914,14 +927,27 @@
         const persistNote = document.getElementById('persistNote');
         const diag = await runPersistenceDiagnostic();
         if (persistNote) {
-          if (!diag.workingNow) {
-            persistNote.innerHTML = '<span class="persist-dot" style="background:#c0554a;"></span>This browser is blocking local storage on this page right now — nothing will be saved between visits.';
-          } else if (!diag.survivedRefresh) {
-            persistNote.innerHTML = '<span class="persist-dot" style="background:#d9a463;"></span>Saving is working. Refresh the page once — this should switch to "confirmed" below.';
+          if (window.StudioDB && window.StudioDB.state.status === 'connected') {
+            window.StudioDB.updateDOMStatusIndicators();
+          } else if (!diag.workingNow) {
+            persistNote.innerHTML = '<span class="cloud-status-dot error" style="width:7px;height:7px;"></span>Storage blocked by browser.';
+          } else if (window.StudioDB) {
+            window.StudioDB.updateDOMStatusIndicators();
           } else {
-            persistNote.innerHTML = '<span class="persist-dot" style="background:#7fbf7f;"></span>Confirmed — saved data is surviving refreshes on this PC.';
+            persistNote.innerHTML = '<span class="cloud-status-dot connected" style="width:7px;height:7px;"></span>Local Database Online';
           }
         }
+
+        window.addEventListener('studio:db-status', () => {
+          if (window.StudioDB) window.StudioDB.updateDOMStatusIndicators();
+        });
+        window.addEventListener('studio:remote-kv-change', async () => {
+          const s = await storeGet('settings');
+          if (s) {
+            try { settings = Object.assign(settings, JSON.parse(s)); populateSettingsForm(); } catch (e) { }
+          }
+          await updateSidebarSummary();
+        });
 
         const savedSettings = await storeGet('settings');
         if (savedSettings) {
