@@ -156,6 +156,69 @@
     background: var(--bg-surface-elevated); color: var(--accent);
     border: 1px solid var(--border-accent); box-shadow: 0 1px 6px rgba(0,0,0,0.4);
   }
+  .view-controls-group { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .controls-payments-btn { padding: 6px 12px; background: var(--bg-primary); border-color: var(--border-subtle); color: var(--text-secondary); }
+  .controls-payments-btn:hover { color: var(--text-primary); border-color: var(--border-highlight); background: var(--bg-surface-elevated); }
+  .view-toggle-btn, .analytics-toggle-btn {
+    font-family: var(--font-body); font-size: 12px; font-weight: 600;
+    padding: 7px 12px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle); background: var(--bg-primary); color: var(--text-secondary);
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    gap: 8px; transition: all 0.2s var(--ease-out); user-select: none; white-space: nowrap;
+  }
+  .view-toggle-btn:hover, .analytics-toggle-btn:hover {
+    color: var(--text-primary); border-color: var(--border-highlight); background: var(--bg-surface-elevated);
+  }
+  .view-toggle-btn.active, .analytics-toggle-btn.active {
+    background: var(--bg-surface-elevated); color: var(--accent);
+    border-color: var(--border-accent); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+  }
+  .view-switch-track {
+    width: 26px; height: 14px; border-radius: 99px;
+    background: rgba(255, 255, 255, 0.08); border: 1px solid var(--border-subtle);
+    padding: 2px; display: inline-flex; align-items: center; transition: all 0.2s var(--ease-out);
+  }
+  .view-toggle-btn.active .view-switch-track {
+    border-color: var(--border-accent); background: var(--accent-dim);
+  }
+  .view-switch-thumb {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--text-muted); transition: transform 0.22s var(--ease-out), background 0.22s ease;
+  }
+  .view-toggle-btn.active .view-switch-thumb { background: var(--accent); }
+  .view-toggle-btn.is-grid .view-switch-thumb { transform: translateX(12px); }
+  .status-filter-dropdown { position: relative; display: inline-flex; }
+  .status-filter-btn {
+    font-family: var(--font-body); font-size: 12px; font-weight: 600;
+    padding: 7px 12px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle); background: var(--bg-primary); color: var(--text-primary);
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: space-between;
+    gap: 10px; min-width: 148px; transition: all 0.2s var(--ease-out); user-select: none;
+  }
+  .status-filter-btn:hover { border-color: var(--border-highlight); background: var(--bg-surface-elevated); }
+  .status-filter-dropdown.open .status-filter-btn { border-color: var(--border-accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+  .status-filter-btn-left { display: inline-flex; align-items: center; gap: 8px; }
+  .status-filter-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  .status-filter-chevron { display: inline-flex; align-items: center; color: var(--text-muted); transition: transform 0.2s var(--ease-out), color 0.2s ease; }
+  .status-filter-dropdown.open .status-filter-chevron { transform: rotate(180deg); color: var(--accent); }
+  .status-filter-menu {
+    position: absolute; top: calc(100% + 6px); left: 0; min-width: 185px;
+    background: rgba(28, 26, 23, 0.98); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border-highlight); border-radius: var(--radius-md); padding: 5px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65); z-index: 80; display: none; flex-direction: column; gap: 2px;
+  }
+  .status-filter-dropdown.open .status-filter-menu { display: flex; animation: smoothSlideIn 0.16s var(--ease-out) forwards; }
+  .status-filter-option {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 10px; border: none; border-radius: var(--radius-sm); background: transparent;
+    color: var(--text-secondary); font-family: var(--font-body); font-size: 12.5px; font-weight: 500;
+    cursor: pointer; text-align: left; transition: background 0.15s ease, color 0.15s ease;
+  }
+  .status-filter-option:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+  .status-filter-option.active { background: var(--accent-dim); color: var(--accent); font-weight: 600; }
+  .status-filter-option-left { display: inline-flex; align-items: center; gap: 8px; }
+  .status-filter-check { opacity: 0; display: inline-flex; align-items: center; color: var(--accent); }
+  .status-filter-option.active .status-filter-check { opacity: 1; }
   .search-wrapper { position: relative; flex: 1; min-width: 220px; max-width: 320px; }
   .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; display: inline-flex; align-items: center; justify-content: center; }
   .search-clear-btn {
@@ -249,7 +312,7 @@
   .pay-progress-label { font-family: var(--font-mono); font-size: 11px; display: flex; justify-content: space-between; align-items: center; }
 
   /* ---- GRID VIEW ---- */
-  .projects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 20px; }
+  .projects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 20px; }
   .project-card {
     background: var(--bg-surface); border: 1px solid var(--border-subtle);
     border-left: 4px solid var(--card-status-color, var(--border-subtle));
@@ -306,6 +369,36 @@
   .progress-labels { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 12px; }
   .progress-track { height: 8px; background: var(--bg-primary); border-radius: 99px; overflow: hidden; }
   .progress-fill { height: 100%; border-radius: 99px; transition: width 0.6s var(--ease-out); }
+  .status-pie-layout {
+    display: flex; align-items: center; gap: 24px; margin-top: 6px; flex-wrap: wrap;
+  }
+  .status-pie-wrap {
+    position: relative; width: 176px; height: 176px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .status-pie-svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 8px 20px rgba(0,0,0,0.45)); }
+  .status-pie-slice {
+    cursor: pointer; transition: transform 0.2s var(--ease-out), opacity 0.2s ease;
+    transform-origin: 90px 90px;
+  }
+  .status-pie-slice:hover, .status-pie-slice.highlighted { transform: scale(1.045); }
+  .status-pie-svg.has-highlight .status-pie-slice:not(.highlighted) { opacity: 0.45; }
+  .status-pie-legend { flex: 1; min-width: 190px; display: flex; flex-direction: column; gap: 8px; }
+  .status-legend-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 7px 10px; border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-subtle);
+    cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .status-legend-row:hover, .status-legend-row.highlighted {
+    background: var(--bg-surface-elevated); border-color: var(--border-highlight);
+  }
+  .status-legend-left { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-primary); }
+  .status-legend-swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+  .status-pie-readout {
+    margin-top: 2px; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted);
+    min-height: 16px;
+  }
 
   /* ---- EMPTY STATE ---- */
   .empty-state { text-align: center; padding: 60px 20px; background: var(--bg-surface); border: 1px dashed var(--border-subtle); border-radius: var(--radius-md); }
@@ -561,31 +654,70 @@
   /* Project Payment Card inside Payments Window */
   .pay-project-card {
     background: var(--bg-primary); border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
-    padding: 20px; display: flex; flex-direction: column; gap: 14px;
-    transition: all 0.2s var(--ease-out);
+    overflow: hidden; transition: border-color 0.2s var(--ease-out), background 0.2s var(--ease-out);
   }
-  .pay-project-card:hover { border-color: var(--border-highlight); background: rgba(37, 34, 32, 0.95); }
-  .pay-project-card.settled { border-left: 4px solid var(--status-completed); }
-  .pay-project-card.pending { border-left: 4px solid var(--status-pending); }
+  .pay-project-card:hover { border-color: var(--border-highlight); }
+  .pay-project-card.expanded { border-color: var(--border-accent); }
+  .pay-project-card.settled { border-left: 3px solid var(--status-completed); }
+  .pay-project-card.pending { border-left: 3px solid var(--status-pending); }
 
-  .pay-project-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
-  .pay-project-title { font-family: var(--font-title); font-size: 17px; font-weight: 700; color: var(--text-primary); }
-  .pay-project-meta { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-secondary); margin-top: 2px; }
+  .pay-project-summary {
+    width: 100%; background: transparent; border: none; color: inherit; text-align: left;
+    padding: 14px 18px; display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 16px;
+    cursor: pointer; transition: background 0.15s ease;
+  }
+  .pay-project-summary:hover { background: rgba(255, 255, 255, 0.025); }
+  .pay-project-main { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .pay-project-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pay-project-seq { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+  .pay-project-title { font-family: var(--font-title); font-size: 15.5px; font-weight: 700; color: var(--text-primary); }
+  .pay-project-meta { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-  .pay-project-figures { display: flex; align-items: center; gap: 18px; text-align: right; }
-  .pay-figure-item { display: flex; flex-direction: column; }
-  .pay-figure-label { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); text-transform: uppercase; }
-  .pay-figure-val { font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--text-primary); }
+  .pay-summary-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-width: 140px; }
+  .pay-summary-due { font-family: var(--font-mono); font-size: 14.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+  .pay-summary-sub { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+  .pay-summary-bar { width: 120px; height: 4px; background: rgba(255, 255, 255, 0.07); border-radius: 99px; overflow: hidden; }
+  .pay-summary-bar-fill { height: 100%; border-radius: 99px; transition: width 0.35s var(--ease-out); }
+
+  .pay-expand-chevron {
+    width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border-subtle);
+    background: var(--bg-surface); color: var(--text-muted);
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    transition: transform 0.25s var(--ease-out), color 0.2s ease, border-color 0.2s ease;
+  }
+  .pay-project-card.expanded .pay-expand-chevron { transform: rotate(180deg); color: var(--accent); border-color: var(--border-accent); }
+
+  .pay-project-details {
+    display: grid; grid-template-rows: 0fr; opacity: 0;
+    transition: grid-template-rows 0.28s var(--ease-out), opacity 0.2s ease;
+  }
+  .pay-project-card.expanded .pay-project-details { grid-template-rows: 1fr; opacity: 1; }
+  .pay-project-details-inner { overflow: hidden; min-height: 0; }
+  .pay-project-details-body {
+    padding: 0 18px 18px; border-top: 1px solid var(--border-subtle);
+    display: flex; flex-direction: column; gap: 14px; padding-top: 14px;
+    background: rgba(255, 255, 255, 0.012);
+  }
+
+  .pay-figures-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  }
+  .pay-figure-item {
+    display: flex; flex-direction: column; gap: 2px;
+    background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 9px 12px;
+  }
+  .pay-figure-label { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .pay-figure-val { font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: var(--text-primary); }
 
   /* Payment Records Sub-List */
   .pay-history-container {
-    background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
-    padding: 10px 14px; display: flex; flex-direction: column; gap: 6px;
+    background: rgba(0, 0, 0, 0.28); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
   }
   .pay-history-title { font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.05em; display: flex; justify-content: space-between; }
   .pay-record-row {
-    display: grid; grid-template-columns: 100px 110px 1fr 100px 28px; gap: 10px; align-items: center;
-    font-size: 12.5px; padding: 6px 8px; background: var(--bg-surface); border-radius: 4px; border: 1px solid rgba(255,255,255,0.03);
+    display: grid; grid-template-columns: 100px 100px 1fr 96px 26px; gap: 8px; align-items: center;
+    font-size: 12px; padding: 6px 8px; background: var(--bg-surface); border-radius: 4px; border: 1px solid rgba(255,255,255,0.03);
   }
   .pay-record-row .pr-date { font-family: var(--font-mono); color: var(--accent); }
   .pay-record-row .pr-method { font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; color: var(--text-secondary); }
@@ -594,10 +726,11 @@
 
   /* Fast inline payment log form */
   .quick-pay-form {
-    display: grid; grid-template-columns: 120px 130px 130px 1fr auto auto; gap: 8px; align-items: center;
-    background: rgba(217, 164, 99, 0.05); border: 1px dashed var(--border-accent); border-radius: var(--radius-sm);
-    padding: 10px 12px; margin-top: 4px;
+    display: grid; grid-template-columns: 115px 130px 120px 1fr auto auto; gap: 8px; align-items: center;
+    background: rgba(217, 164, 99, 0.04); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
+    padding: 10px 12px;
   }
+  .pay-details-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
   /* ---- PRINT / INVOICE MODAL ---- */
   .invoice-modal-container { max-width: 680px; }
@@ -646,12 +779,20 @@
     .controls-bar { padding: 0 20px; }
     .main-content { padding: 0 20px; }
     .breakdown-section { grid-template-columns: 1fr; }
+    .status-pie-layout { justify-content: center; }
     .search-wrapper { max-width: 100%; width: 100%; }
     .controls-card { flex-direction: column; align-items: stretch; }
+    .view-controls-group { width: 100%; }
+    .view-toggle-btn, .analytics-toggle-btn { flex: 1; }
+    .controls-payments-btn { flex: 1 1 100%; }
+    .status-filter-dropdown, .status-filter-btn, .status-filter-menu { width: 100%; }
     .date-filter-group { flex-wrap: wrap; }
     .date-range-grid { grid-template-columns: 1fr; }
     .status-selector { grid-template-columns: 1fr 1fr; }
     .payments-kpi-bar { grid-template-columns: 1fr; }
+    .pay-project-summary { grid-template-columns: 1fr auto; }
+    .pay-summary-right { grid-column: 1 / -1; align-items: flex-start; }
+    .pay-figures-grid { grid-template-columns: 1fr; }
     .quick-pay-form { grid-template-columns: 1fr 1fr; }
     .pay-record-row { grid-template-columns: 1fr 1fr; }
     .payment-stat-strip { grid-template-columns: 1fr; }
@@ -854,6 +995,92 @@
     white-space: nowrap;
     user-select: none;
   }
+  /* ---- COMPLETED & SETTLED SLIDE-DOWN SECTION ---- */
+  .completed-section {
+    margin-top: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .completed-toggle-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s var(--ease-out);
+  }
+  .completed-toggle-btn:hover {
+    background: var(--bg-surface-elevated);
+    border-color: var(--border-highlight);
+  }
+  .completed-toggle-btn.open {
+    border-color: rgba(104, 187, 118, 0.35);
+    background: rgba(104, 187, 118, 0.06);
+  }
+  .completed-toggle-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .completed-toggle-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: rgba(104, 187, 118, 0.14);
+    border: 1px solid rgba(104, 187, 118, 0.35);
+    color: var(--status-completed);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .completed-toggle-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+  .completed-toggle-chevron {
+    display: inline-flex;
+    align-items: center;
+    transition: transform 0.28s var(--ease-out);
+  }
+  .completed-toggle-btn.open .completed-toggle-chevron {
+    transform: rotate(180deg);
+    color: var(--status-completed);
+  }
+  .completed-drawer {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 0.32s var(--ease-out), opacity 0.24s ease;
+    pointer-events: none;
+  }
+  .completed-drawer.open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .completed-drawer-inner {
+    overflow: hidden;
+    min-height: 0;
+  }
+  .completed-drawer.open .completed-drawer-inner {
+    overflow: visible;
+  }
+
   .cloud-status-pill .cloud-status-text {
     max-width: 220px;
     overflow: hidden;
@@ -886,13 +1113,6 @@
         <button class="btn btn-sm" id="dataBtn" title="Backup, Export CSV &amp; Restore Data">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           Data &amp; CSV
-        </button>
-
-        <!-- Outstanding Payments Button -->
-        <button class="btn btn-sm" id="paymentsOverviewBtn" title="Check all remaining payments and balances">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-          Remaining Payments
-          <span class="badge-chip" id="headerPendingBadge">₹0</span>
         </button>
 
         <!-- Shortcuts Help Button -->
@@ -945,26 +1165,52 @@
   <!-- CONTROLS BAR -->
   <section class="controls-bar">
     <div class="controls-card">
-      <div class="segmented-group">
-        <button class="segment-btn active" data-view="table">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-          Table
+      <div class="view-controls-group">
+        <button type="button" class="view-toggle-btn active" id="viewToggleBtn" aria-pressed="false" title="Switch to Grid View">
+          <span id="viewToggleIcon" style="display:inline-flex;align-items:center;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></span>
+          <span id="viewToggleLabel">Table</span>
+          <span class="view-switch-track" aria-hidden="true"><span class="view-switch-thumb"></span></span>
         </button>
-        <button class="segment-btn" data-view="grid">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-          Grid
-        </button>
-        <button class="segment-btn" data-view="stats">
+        <button type="button" class="analytics-toggle-btn" id="analyticsBtn" data-view="stats" aria-pressed="false" title="Toggle Performance Analytics">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
-          Analytics
+          <span>Analytics</span>
+        </button>
+        <button type="button" class="btn btn-sm controls-payments-btn" id="paymentsOverviewBtn" title="Check all remaining payments and balances">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+          <span>Remaining Payments</span>
+          <span class="badge-chip" id="headerPendingBadge">₹0</span>
         </button>
       </div>
-      <div class="segmented-group" id="statusFilterGroup">
-        <button class="segment-btn active" data-filter="all">All</button>
-        <button class="segment-btn" data-filter="upcoming">Upcoming</button>
-        <button class="segment-btn" data-filter="ongoing">Ongoing</button>
-        <button class="segment-btn" data-filter="pending">Pending</button>
-        <button class="segment-btn" data-filter="completed">Completed</button>
+      <div class="status-filter-dropdown" id="statusFilterDropdown">
+        <button type="button" class="status-filter-btn" id="statusFilterBtn" aria-haspopup="listbox" aria-expanded="false" title="Filter projects by status">
+          <span class="status-filter-btn-left">
+            <span class="status-filter-dot" id="statusFilterDot"></span>
+            <span id="statusFilterLabel">Status: All</span>
+          </span>
+          <span class="status-filter-chevron"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+        </button>
+        <div class="status-filter-menu" id="statusFilterMenu" role="listbox" aria-label="Filter projects by status">
+          <button type="button" class="status-filter-option active" role="option" aria-selected="true" data-filter="all">
+            <span class="status-filter-option-left"><span class="status-filter-dot" style="background:var(--accent);"></span><span>All</span></span>
+            <span class="status-filter-check"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+          </button>
+          <button type="button" class="status-filter-option" role="option" aria-selected="false" data-filter="upcoming">
+            <span class="status-filter-option-left"><span class="status-filter-dot" style="background:var(--status-upcoming);"></span><span>Upcoming</span></span>
+            <span class="status-filter-check"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+          </button>
+          <button type="button" class="status-filter-option" role="option" aria-selected="false" data-filter="ongoing">
+            <span class="status-filter-option-left"><span class="status-filter-dot" style="background:var(--status-ongoing);"></span><span>Ongoing</span></span>
+            <span class="status-filter-check"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+          </button>
+          <button type="button" class="status-filter-option" role="option" aria-selected="false" data-filter="pending">
+            <span class="status-filter-option-left"><span class="status-filter-dot" style="background:var(--status-pending);"></span><span>Pending</span></span>
+            <span class="status-filter-check"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+          </button>
+          <button type="button" class="status-filter-option" role="option" aria-selected="false" data-filter="completed">
+            <span class="status-filter-option-left"><span class="status-filter-dot" style="background:var(--status-completed);"></span><span>Completed</span></span>
+            <span class="status-filter-check"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+          </button>
+        </div>
       </div>
       <div class="date-filter-group">
         <span>Dates:</span>
@@ -1004,11 +1250,65 @@
           <tbody id="tableBody"></tbody>
         </table>
       </div>
+      <div class="completed-section" id="tableCompletedSection" style="display:none;">
+        <button type="button" class="completed-toggle-btn" id="tableCompletedToggleBtn" aria-expanded="false" onclick="window.toggleCompletedProjects()">
+          <span class="completed-toggle-left">
+            <span class="completed-toggle-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+            <span>Completed &amp; Settled Projects</span>
+            <span class="badge-chip success" id="tableCompletedCount">0</span>
+          </span>
+          <span class="completed-toggle-right">
+            <span id="tableCompletedHint">Show completed</span>
+            <span class="completed-toggle-chevron"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+          </span>
+        </button>
+        <div class="completed-drawer" id="tableCompletedDrawer">
+          <div class="completed-drawer-inner">
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th style="width:60px;text-align:center;">Status</th>
+                    <th style="width:60px;">ID</th>
+                    <th>Client / Project</th>
+                    <th>Dates</th>
+                    <th>Deliverables</th>
+                    <th style="width:110px;">Quotation</th>
+                    <th style="width:170px;">Payment Progress</th>
+                    <th style="width:105px;">Expenses</th>
+                    <th style="width:105px;">Net Profit</th>
+                    <th style="width:170px;text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="completedTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- GRID VIEW -->
     <div id="gridView" class="view-panel">
       <div class="projects-grid" id="projectsGrid"></div>
+      <div class="completed-section" id="gridCompletedSection" style="display:none;">
+        <button type="button" class="completed-toggle-btn" id="gridCompletedToggleBtn" aria-expanded="false" onclick="window.toggleCompletedProjects()">
+          <span class="completed-toggle-left">
+            <span class="completed-toggle-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+            <span>Completed &amp; Settled Projects</span>
+            <span class="badge-chip success" id="gridCompletedCount">0</span>
+          </span>
+          <span class="completed-toggle-right">
+            <span id="gridCompletedHint">Show completed</span>
+            <span class="completed-toggle-chevron"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
+          </span>
+        </button>
+        <div class="completed-drawer" id="gridCompletedDrawer">
+          <div class="completed-drawer-inner">
+            <div class="projects-grid" id="completedProjectsGrid"></div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- STATS VIEW -->
@@ -1033,12 +1333,18 @@
         </div>
         <div class="breakdown-section">
           <div class="breakdown-card">
-            <div class="breakdown-title"><span class="brand-mark" style="width:16px;height:16px;font-size:9px;border-radius:4px;display:inline-flex;">₹</span> Status Distribution</div>
-            <div style="display:flex;flex-direction:column;gap:14px;margin-top:8px;">
-              <div class="progress-item"><div class="progress-labels"><span style="color:var(--status-completed);">Completed</span><span id="statCountCompleted" class="table-mono">0</span></div><div class="progress-track"><div class="progress-fill" id="barCompleted" style="background:var(--status-completed);width:0%;"></div></div></div>
-              <div class="progress-item"><div class="progress-labels"><span style="color:var(--status-ongoing);">Ongoing</span><span id="statCountOngoing" class="table-mono">0</span></div><div class="progress-track"><div class="progress-fill" id="barOngoing" style="background:var(--status-ongoing);width:0%;"></div></div></div>
-              <div class="progress-item"><div class="progress-labels"><span style="color:var(--status-pending);">Payment Pending</span><span id="statCountPending" class="table-mono">0</span></div><div class="progress-track"><div class="progress-fill" id="barPending" style="background:var(--status-pending);width:0%;"></div></div></div>
-              <div class="progress-item"><div class="progress-labels"><span style="color:var(--status-upcoming);">Upcoming</span><span id="statCountUpcoming" class="table-mono">0</span></div><div class="progress-track"><div class="progress-fill" id="barUpcoming" style="background:var(--status-upcoming);width:0%;"></div></div></div>
+            <div class="breakdown-title"><span class="brand-mark" style="width:16px;height:16px;font-size:9px;border-radius:4px;display:inline-flex;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></span> Status Distribution</div>
+            <div class="status-pie-layout">
+              <div class="status-pie-wrap">
+                <svg class="status-pie-svg" id="statusPieSvg" viewBox="0 0 180 180" role="img" aria-label="Project status distribution pie chart"></svg>
+              </div>
+              <div class="status-pie-legend" id="statusPieLegend">
+                <div class="status-legend-row" data-status-slice="completed"><span class="status-legend-left"><span class="status-legend-swatch" style="background:var(--status-completed);"></span><span>Completed</span></span><span id="statCountCompleted" class="table-mono" style="font-size:12px;color:var(--text-secondary);">0 (0%)</span></div>
+                <div class="status-legend-row" data-status-slice="ongoing"><span class="status-legend-left"><span class="status-legend-swatch" style="background:var(--status-ongoing);"></span><span>Ongoing</span></span><span id="statCountOngoing" class="table-mono" style="font-size:12px;color:var(--text-secondary);">0 (0%)</span></div>
+                <div class="status-legend-row" data-status-slice="pending"><span class="status-legend-left"><span class="status-legend-swatch" style="background:var(--status-pending);"></span><span>Payment Pending</span></span><span id="statCountPending" class="table-mono" style="font-size:12px;color:var(--text-secondary);">0 (0%)</span></div>
+                <div class="status-legend-row" data-status-slice="upcoming"><span class="status-legend-left"><span class="status-legend-swatch" style="background:var(--status-upcoming);"></span><span>Upcoming</span></span><span id="statCountUpcoming" class="table-mono" style="font-size:12px;color:var(--text-secondary);">0 (0%)</span></div>
+                <div class="status-pie-readout" id="statusPieReadout">Hover a slice or status to inspect</div>
+              </div>
             </div>
           </div>
           <div class="breakdown-card">
@@ -1248,9 +1554,9 @@
         <div>
           <div class="payments-window-title">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent);"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
-            Remaining Payments &amp; Accounts
+            Remaining Payments
           </div>
-          <div style="font-size:12px;color:var(--text-secondary);font-family:var(--font-mono);margin-top:2px;">Track receivables, log partial installments, or settle balances across all projects.</div>
+          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px;">Click any project below to view payment history or log an installment.</div>
         </div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
           <input type="text" class="form-control" id="winSearchInput" placeholder="Search clients…" style="width:160px;font-size:12px;padding:5px 9px;">
@@ -1278,7 +1584,7 @@
           </div>
         </div>
 
-        <div id="paymentsListContainer" style="display:flex;flex-direction:column;gap:16px;"></div>
+        <div id="paymentsListContainer" style="display:flex;flex-direction:column;gap:10px;"></div>
       </div>
     </div>
   </div>
@@ -1445,14 +1751,16 @@
 
   let projects = [];
   function getDefaultViewForOrientation() {
-    const isPortrait = window.matchMedia
-      ? window.matchMedia('(orientation: portrait)').matches
-      : window.innerHeight > window.innerWidth;
+    const h = document.documentElement ? (document.documentElement.clientHeight || window.innerHeight) : window.innerHeight;
+    const w = document.documentElement ? (document.documentElement.clientWidth || window.innerWidth) : window.innerWidth;
+    const isPortrait = (window.matchMedia && window.matchMedia('(orientation: portrait)').matches) || (h > w);
     return isPortrait ? 'grid' : 'table';
   }
 
   let currentView = getDefaultViewForOrientation();
+  let lastListView = currentView;
   let hasManualViewSelection = false;
+  let showCompletedProjects = false;
   let currentFilter = 'all';
   let searchQuery = '';
   let editingId = null;
@@ -1460,6 +1768,7 @@
   let activeInvoiceProjectId = null;
   let payWindowFilter = 'pending';
   let payWindowSearch = '';
+  const expandedPayProjectIds = new Set();
   
   // Table Sorting state
   let sortColumn = 'date';
@@ -1471,6 +1780,8 @@
   // DOM elements
   const projectsGrid = $('#projectsGrid');
   const tableBody = $('#tableBody');
+  const completedTableBody = $('#completedTableBody');
+  const completedProjectsGrid = $('#completedProjectsGrid');
   const searchInput = $('#searchInput');
   const searchClearBtn = $('#searchClearBtn');
   const filterStart = $('#filterStart');
@@ -1559,6 +1870,23 @@
 
   function getProjectRemaining(p) {
     return Math.max(0, (Number(p.payment) || 0) - getProjectPaidTotal(p));
+  }
+
+  function isCompletedAndPaid(p) {
+    return Boolean(p && p.status === 'completed' && getProjectRemaining(p) <= 0);
+  }
+
+  function splitVisibleAndCompleted(list) {
+    if (currentFilter === 'completed') {
+      return { mainList: list, settledList: [] };
+    }
+    const mainList = [];
+    const settledList = [];
+    list.forEach(p => {
+      if (isCompletedAndPaid(p)) settledList.push(p);
+      else mainList.push(p);
+    });
+    return { mainList, settledList };
   }
 
   // Storage
@@ -1731,6 +2059,145 @@
     </div>`;
   }
 
+  function renderProjectTableRow(p, seqMap) {
+    const payment = Number(p.payment) || 0, expenses = getProjectExpensesTotal(p), profit = payment - expenses;
+    const profitClass = profit > 0 ? 'profit-pos' : (profit < 0 ? 'profit-neg' : '');
+    const st = STATUS[p.status] || STATUS.upcoming, seq = seqMap.get(p.id) || '001';
+    const { start, end } = getProjectDates(p);
+    const hasDate = Boolean(start || end);
+    const paid = getProjectPaidTotal(p);
+    const paidPct = payment > 0 ? Math.min(100, Math.round(paid / payment * 100)) : (paid > 0 ? 100 : 0);
+    const paidColor = paidPct >= 100 ? 'var(--status-completed)' : (paidPct > 0 ? 'var(--accent)' : 'var(--text-muted)');
+    const remaining = Math.max(0, payment - paid);
+
+    return `<tr>
+      <td style="text-align:center;">${renderStatusPickerHTML(p, st, 'tbl_' + p.id)}</td>
+      <td class="table-mono" style="color:var(--text-muted);">#${seq}</td>
+      <td><div class="table-title">${escapeHTML(p.title)}</div></td>
+      <td class="table-dates ${hasDate ? '' : 'no-date'}">${fmtDateRange(start, end)}</td>
+      <td style="max-width:180px;color:var(--text-secondary);font-size:12px;">${escapeHTML(p.deliverables || '—')}</td>
+      <td class="table-mono" style="font-weight:600;">${fmtMoney(payment)}</td>
+      <td>
+        <div class="pay-progress-mini" onclick="window.openPaymentRecorder('${p.id}')" title="Click to view &amp; record payments">
+          <div class="pay-progress-label">
+            <span style="color:${paidColor};font-weight:600;">${fmtMoney(paid)}</span>
+            <span style="color:var(--text-muted);font-size:10px;">${paidPct}%</span>
+          </div>
+          <div class="pay-progress-track">
+            <div class="pay-progress-fill" style="width:${paidPct}%;background:${paidColor};"></div>
+          </div>
+          ${remaining > 0 ? `<div style="font-size:10px;color:var(--status-pending);font-family:var(--font-mono);">${fmtMoney(remaining)} due</div>` : `<div style="font-size:10px;color:var(--status-completed);font-family:var(--font-mono);display:inline-flex;align-items:center;gap:3px;">Settled ${ICONS.check}</div>`}
+        </div>
+      </td>
+      <td class="table-mono">${fmtMoney(expenses)}</td>
+      <td class="table-mono ${profitClass}">${fmtMoney(profit)}</td>
+      <td style="text-align:right;white-space:nowrap;">
+        <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.openInInvoiceGenerator('${p.id}')" title="Generate Official Invoice">${ICONS.invoice} Inv ${ICONS.arrowUpRight}</button>
+        <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.openPaymentRecorder('${p.id}')" title="Record Payment">${ICONS.card} Pay</button>
+        <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.duplicateProject('${p.id}')" title="Duplicate Project">${ICONS.copy}</button>
+        <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.openEditProject('${p.id}')">Edit</button>
+        <button class="btn btn-sm btn-ghost btn-danger" style="padding:4px 6px;" onclick="window.confirmDeleteProject('${p.id}')" title="Delete Project">${ICONS.close}</button>
+      </td>
+    </tr>`;
+  }
+
+  function renderProjectGridCard(p, seqMap) {
+    const payment = Number(p.payment) || 0, expenses = getProjectExpensesTotal(p), profit = payment - expenses;
+    const profitClass = profit > 0 ? 'profit-pos' : (profit < 0 ? 'profit-neg' : '');
+    const st = STATUS[p.status] || STATUS.upcoming, seq = seqMap.get(p.id) || '001';
+    const { start, end } = getProjectDates(p);
+    const hasDate = Boolean(start || end);
+    const paid = getProjectPaidTotal(p);
+    const paidPct = payment > 0 ? Math.min(100, Math.round(paid / payment * 100)) : 0;
+    const remaining = Math.max(0, payment - paid);
+    const hasExp = Array.isArray(p.expenseItems) && p.expenseItems.length > 0;
+
+    return `<div class="project-card" style="--card-status-color:${st.color};">
+      <div class="project-card-top">
+        <div>
+          <div class="project-id">PROJECT #${seq}</div>
+          <div class="project-title">${escapeHTML(p.title)}</div>
+        </div>
+        ${renderStatusPickerHTML(p, st, 'grd_' + p.id)}
+      </div>
+      <div class="project-dates ${hasDate ? '' : 'no-date'}">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>${fmtDateRange(start, end)}</span>
+      </div>
+      ${p.deliverables ? `<div class="project-deliverables">${escapeHTML(p.deliverables)}</div>` : ''}
+      ${hasExp ? `
+        <div class="expense-breakdown-card">
+          <div class="expense-breakdown-title" onclick="window.toggleExpenseAccordion(this)">
+            <span>Expenses (${p.expenseItems.length})</span><span class="expense-chevron">${ICONS.chevronDown}</span>
+          </div>
+          <div class="expense-items-list">
+            ${p.expenseItems.map(i => `<div class="expense-item-row"><span>${escapeHTML(i.title || 'Expense')}</span><span class="expense-item-amt">${fmtMoney(i.amount)}</span></div>`).join('')}
+          </div>
+        </div>` : (expenses > 0 ? `
+        <div class="expense-breakdown-card">
+          <div class="expense-item-row"><span>General Expenses</span><span class="expense-item-amt">${fmtMoney(expenses)}</span></div>
+        </div>` : '')}
+      
+      <!-- Payment Bar -->
+      <div class="pay-progress-mini" onclick="window.openPaymentRecorder('${p.id}')" style="margin-top:4px;">
+        <div class="pay-progress-label">
+          <span>Collected: <strong style="color:${paidPct>=100?'var(--status-completed)':'var(--accent)'};">${fmtMoney(paid)}</strong> / ${fmtMoney(payment)}</span>
+          <span style="color:var(--text-muted);">${paidPct}%</span>
+        </div>
+        <div class="pay-progress-track">
+          <div class="pay-progress-fill" style="width:${paidPct}%;background:${paidPct>=100?'var(--status-completed)':'var(--accent)'};"></div>
+        </div>
+        <div style="font-size:10.5px;color:${remaining>0?'var(--status-pending)' : 'var(--status-completed)'};font-family:var(--font-mono);display:flex;justify-content:space-between;">
+          <span style="display:inline-flex;align-items:center;gap:4px;">${remaining > 0 ? `${fmtMoney(remaining)} Remaining` : `Fully Settled ${ICONS.check}`}</span>
+          <span style="text-decoration:underline;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">${ICONS.card} Manage Payments</span>
+        </div>
+      </div>
+
+      <div class="project-finances">
+        <div><div class="fin-label">Quotation</div><div class="fin-value">${fmtMoney(payment)}</div></div>
+        <div><div class="fin-label">Expenses</div><div class="fin-value">${fmtMoney(expenses)}</div></div>
+        <div><div class="fin-label">Net Profit</div><div class="fin-value ${profitClass}">${fmtMoney(profit)}</div></div>
+      </div>
+
+      <div class="project-card-bottom">
+        <div class="card-actions">
+          <button class="btn btn-sm btn-ghost" onclick="window.openInInvoiceGenerator('${p.id}')">${ICONS.invoice} Official Inv ${ICONS.arrowUpRight}</button>
+          <button class="btn btn-sm btn-ghost" onclick="window.openPaymentRecorder('${p.id}')">${ICONS.card} Pay</button>
+          <button class="btn btn-sm btn-ghost" onclick="window.duplicateProject('${p.id}')" title="Duplicate Project">${ICONS.copy} Clone</button>
+          <button class="btn btn-sm btn-ghost" onclick="window.openEditProject('${p.id}')">Edit</button>
+          <button class="btn btn-sm btn-ghost btn-danger" onclick="window.confirmDeleteProject('${p.id}')">Del</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function updateCompletedDrawerSection(prefix, settledList, renderItems) {
+    const section = $('#' + prefix + 'CompletedSection');
+    const toggleBtn = $('#' + prefix + 'CompletedToggleBtn');
+    const drawer = $('#' + prefix + 'CompletedDrawer');
+    const countEl = $('#' + prefix + 'CompletedCount');
+    const hintEl = $('#' + prefix + 'CompletedHint');
+    if (!section || !toggleBtn || !drawer) return;
+
+    if (!settledList.length) {
+      section.style.display = 'none';
+      return;
+    }
+
+    section.style.display = 'flex';
+    if (countEl) countEl.textContent = settledList.length;
+    if (hintEl) hintEl.textContent = showCompletedProjects ? 'Hide completed' : 'Show completed';
+    toggleBtn.classList.toggle('open', showCompletedProjects);
+    toggleBtn.setAttribute('aria-expanded', String(showCompletedProjects));
+    drawer.classList.toggle('open', showCompletedProjects);
+    renderItems();
+  }
+
+  window.toggleCompletedProjects = function() {
+    showCompletedProjects = !showCompletedProjects;
+    renderAll();
+  };
+
   // ---- TABLE VIEW RENDER ----
   function renderTable(list) {
     $$('.data-table th.sortable').forEach(th => {
@@ -1743,134 +2210,51 @@
       }
     });
 
-    if (!list.length) {
-      tableBody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:48px;color:var(--text-muted);">No projects found matching your filters.</td></tr>`;
-      return;
-    }
+    const { mainList, settledList } = splitVisibleAndCompleted(list);
     const seqMap = buildProjectSeqMap();
-    tableBody.innerHTML = list.map(p => {
-      const payment = Number(p.payment) || 0, expenses = getProjectExpensesTotal(p), profit = payment - expenses;
-      const profitClass = profit > 0 ? 'profit-pos' : (profit < 0 ? 'profit-neg' : '');
-      const st = STATUS[p.status] || STATUS.upcoming, seq = seqMap.get(p.id) || '001';
-      const { start, end } = getProjectDates(p);
-      const hasDate = Boolean(start || end);
-      const paid = getProjectPaidTotal(p);
-      const paidPct = payment > 0 ? Math.min(100, Math.round(paid / payment * 100)) : (paid > 0 ? 100 : 0);
-      const paidColor = paidPct >= 100 ? 'var(--status-completed)' : (paidPct > 0 ? 'var(--accent)' : 'var(--text-muted)');
-      const remaining = Math.max(0, payment - paid);
 
-      return `<tr>
-        <td style="text-align:center;">${renderStatusPickerHTML(p, st, 'tbl_' + p.id)}</td>
-        <td class="table-mono" style="color:var(--text-muted);">#${seq}</td>
-        <td><div class="table-title">${escapeHTML(p.title)}</div></td>
-        <td class="table-dates ${hasDate ? '' : 'no-date'}">${fmtDateRange(start, end)}</td>
-        <td style="max-width:180px;color:var(--text-secondary);font-size:12px;">${escapeHTML(p.deliverables || '—')}</td>
-        <td class="table-mono" style="font-weight:600;">${fmtMoney(payment)}</td>
-        <td>
-          <div class="pay-progress-mini" onclick="window.openPaymentRecorder('${p.id}')" title="Click to view &amp; record payments">
-            <div class="pay-progress-label">
-              <span style="color:${paidColor};font-weight:600;">${fmtMoney(paid)}</span>
-              <span style="color:var(--text-muted);font-size:10px;">${paidPct}%</span>
-            </div>
-            <div class="pay-progress-track">
-              <div class="pay-progress-fill" style="width:${paidPct}%;background:${paidColor};"></div>
-            </div>
-            ${remaining > 0 ? `<div style="font-size:10px;color:var(--status-pending);font-family:var(--font-mono);">${fmtMoney(remaining)} due</div>` : `<div style="font-size:10px;color:var(--status-completed);font-family:var(--font-mono);display:inline-flex;align-items:center;gap:3px;">Settled ${ICONS.check}</div>`}
-          </div>
-        </td>
-        <td class="table-mono">${fmtMoney(expenses)}</td>
-        <td class="table-mono ${profitClass}">${fmtMoney(profit)}</td>
-        <td style="text-align:right;white-space:nowrap;">
-          <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.openInInvoiceGenerator('${p.id}')" title="Generate Official Invoice">${ICONS.invoice} Inv ${ICONS.arrowUpRight}</button>
-          <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.openPaymentRecorder('${p.id}')" title="Record Payment">${ICONS.card} Pay</button>
-          <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.duplicateProject('${p.id}')" title="Duplicate Project">${ICONS.copy}</button>
-          <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.openEditProject('${p.id}')">Edit</button>
-          <button class="btn btn-sm btn-ghost btn-danger" style="padding:4px 6px;" onclick="window.confirmDeleteProject('${p.id}')" title="Delete Project">${ICONS.close}</button>
-        </td>
-      </tr>`;
-    }).join('');
+    if (!mainList.length) {
+      const emptyMsg = settledList.length
+        ? 'All matching projects are completed &amp; settled. Use the button below to view them.'
+        : 'No projects found matching your filters.';
+      tableBody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:48px;color:var(--text-muted);">${emptyMsg}</td></tr>`;
+    } else {
+      tableBody.innerHTML = mainList.map(p => renderProjectTableRow(p, seqMap)).join('');
+    }
+
+    updateCompletedDrawerSection('table', settledList, () => {
+      if (completedTableBody) {
+        completedTableBody.innerHTML = settledList.map(p => renderProjectTableRow(p, seqMap)).join('');
+      }
+    });
   }
 
   // ---- GRID VIEW RENDER ----
   function renderGrid(list) {
-    if (!list.length) {
-      projectsGrid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">
-        <div class="empty-icon">${ICONS.folder}</div>
-        <div class="empty-title">${projects.length ? 'No matching projects' : 'No projects logged yet'}</div>
-        <div class="empty-desc">${projects.length ? 'Try adjusting your search query or filters.' : 'Click the "New Project" droplet button below to add your first project or edit job.'}</div>
-      </div>`;
-      return;
-    }
+    const { mainList, settledList } = splitVisibleAndCompleted(list);
     const seqMap = buildProjectSeqMap();
-    projectsGrid.innerHTML = list.map(p => {
-      const payment = Number(p.payment) || 0, expenses = getProjectExpensesTotal(p), profit = payment - expenses;
-      const profitClass = profit > 0 ? 'profit-pos' : (profit < 0 ? 'profit-neg' : '');
-      const st = STATUS[p.status] || STATUS.upcoming, seq = seqMap.get(p.id) || '001';
-      const { start, end } = getProjectDates(p);
-      const hasDate = Boolean(start || end);
-      const paid = getProjectPaidTotal(p);
-      const paidPct = payment > 0 ? Math.min(100, Math.round(paid / payment * 100)) : 0;
-      const remaining = Math.max(0, payment - paid);
-      const hasExp = Array.isArray(p.expenseItems) && p.expenseItems.length > 0;
 
-      return `<div class="project-card" style="--card-status-color:${st.color};">
-        <div class="project-card-top">
-          <div>
-            <div class="project-id">PROJECT #${seq}</div>
-            <div class="project-title">${escapeHTML(p.title)}</div>
-          </div>
-          ${renderStatusPickerHTML(p, st, 'grd_' + p.id)}
-        </div>
-        <div class="project-dates ${hasDate ? '' : 'no-date'}">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          <span>${fmtDateRange(start, end)}</span>
-        </div>
-        ${p.deliverables ? `<div class="project-deliverables">${escapeHTML(p.deliverables)}</div>` : ''}
-        ${hasExp ? `
-          <div class="expense-breakdown-card">
-            <div class="expense-breakdown-title" onclick="window.toggleExpenseAccordion(this)">
-              <span>Expenses (${p.expenseItems.length})</span><span class="expense-chevron">${ICONS.chevronDown}</span>
-            </div>
-            <div class="expense-items-list">
-              ${p.expenseItems.map(i => `<div class="expense-item-row"><span>${escapeHTML(i.title || 'Expense')}</span><span class="expense-item-amt">${fmtMoney(i.amount)}</span></div>`).join('')}
-            </div>
-          </div>` : (expenses > 0 ? `
-          <div class="expense-breakdown-card">
-            <div class="expense-item-row"><span>General Expenses</span><span class="expense-item-amt">${fmtMoney(expenses)}</span></div>
-          </div>` : '')}
-        
-        <!-- Payment Bar -->
-        <div class="pay-progress-mini" onclick="window.openPaymentRecorder('${p.id}')" style="margin-top:4px;">
-          <div class="pay-progress-label">
-            <span>Collected: <strong style="color:${paidPct>=100?'var(--status-completed)':'var(--accent)'};">${fmtMoney(paid)}</strong> / ${fmtMoney(payment)}</span>
-            <span style="color:var(--text-muted);">${paidPct}%</span>
-          </div>
-          <div class="pay-progress-track">
-            <div class="pay-progress-fill" style="width:${paidPct}%;background:${paidPct>=100?'var(--status-completed)':'var(--accent)'};"></div>
-          </div>
-          <div style="font-size:10.5px;color:${remaining>0?'var(--status-pending)' : 'var(--status-completed)'};font-family:var(--font-mono);display:flex;justify-content:space-between;">
-            <span style="display:inline-flex;align-items:center;gap:4px;">${remaining > 0 ? `${fmtMoney(remaining)} Remaining` : `Fully Settled ${ICONS.check}`}</span>
-            <span style="text-decoration:underline;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">${ICONS.card} Manage Payments</span>
-          </div>
-        </div>
-
-        <div class="project-finances">
-          <div><div class="fin-label">Quotation</div><div class="fin-value">${fmtMoney(payment)}</div></div>
-          <div><div class="fin-label">Expenses</div><div class="fin-value">${fmtMoney(expenses)}</div></div>
-          <div><div class="fin-label">Net Profit</div><div class="fin-value ${profitClass}">${fmtMoney(profit)}</div></div>
-        </div>
-
-        <div class="project-card-bottom">
-          <div class="card-actions">
-            <button class="btn btn-sm btn-ghost" onclick="window.openInInvoiceGenerator('${p.id}')">${ICONS.invoice} Official Inv ${ICONS.arrowUpRight}</button>
-            <button class="btn btn-sm btn-ghost" onclick="window.openPaymentRecorder('${p.id}')">${ICONS.card} Pay</button>
-            <button class="btn btn-sm btn-ghost" onclick="window.duplicateProject('${p.id}')" title="Duplicate Project">${ICONS.copy} Clone</button>
-            <button class="btn btn-sm btn-ghost" onclick="window.openEditProject('${p.id}')">Edit</button>
-            <button class="btn btn-sm btn-ghost btn-danger" onclick="window.confirmDeleteProject('${p.id}')">Del</button>
-          </div>
-        </div>
+    if (!mainList.length) {
+      const emptyTitle = settledList.length
+        ? 'All matching projects completed & settled'
+        : (projects.length ? 'No matching projects' : 'No projects logged yet');
+      const emptyDesc = settledList.length
+        ? 'Expand the Completed & Settled Projects section below to view archived jobs.'
+        : (projects.length ? 'Try adjusting your search query or filters.' : 'Click the "New Project" droplet button below to add your first project or edit job.');
+      projectsGrid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">
+        <div class="empty-icon">${settledList.length ? ICONS.checkLg : ICONS.folder}</div>
+        <div class="empty-title">${emptyTitle}</div>
+        <div class="empty-desc">${emptyDesc}</div>
       </div>`;
-    }).join('');
+    } else {
+      projectsGrid.innerHTML = mainList.map(p => renderProjectGridCard(p, seqMap)).join('');
+    }
+
+    updateCompletedDrawerSection('grid', settledList, () => {
+      if (completedProjectsGrid) {
+        completedProjectsGrid.innerHTML = settledList.map(p => renderProjectGridCard(p, seqMap)).join('');
+      }
+    });
   }
 
   window.toggleExpenseAccordion = function(titleEl) {
@@ -1878,6 +2262,75 @@
     const list = titleEl.nextElementSibling;
     if (list) list.classList.toggle('hidden-exp');
   };
+
+  function buildPieSlicePath(cx, cy, r, startAngle, endAngle) {
+    const x1 = cx + r * Math.cos(startAngle);
+    const y1 = cy + r * Math.sin(startAngle);
+    const x2 = cx + r * Math.cos(endAngle);
+    const y2 = cy + r * Math.sin(endAngle);
+    const largeArc = (endAngle - startAngle) > Math.PI ? 1 : 0;
+    return `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+  }
+
+  function setPieHighlight(key, slices, totalCount) {
+    const svg = $('#statusPieSvg');
+    const readout = $('#statusPieReadout');
+    if (svg) svg.classList.toggle('has-highlight', Boolean(key));
+    $$('#statusPieSvg .status-pie-slice').forEach(el => {
+      el.classList.toggle('highlighted', Boolean(key && el.dataset.statusSlice === key));
+    });
+    $$('#statusPieLegend .status-legend-row').forEach(row => {
+      row.classList.toggle('highlighted', Boolean(key && row.dataset.statusSlice === key));
+    });
+    if (readout) {
+      if (!key) {
+        readout.textContent = totalCount > 0 ? `${totalCount} total project${totalCount === 1 ? '' : 's'} ? hover to inspect` : 'No projects in current timeframe';
+      } else {
+        const s = slices.find(x => x.key === key);
+        const pct = s && totalCount > 0 ? Math.round(s.count / totalCount * 100) : 0;
+        readout.textContent = s ? `${s.label}: ${s.count} project${s.count === 1 ? '' : 's'} (${pct}%)` : '';
+      }
+    }
+  }
+
+  function renderStatusPieChart(slices, totalCount) {
+    const svg = $('#statusPieSvg');
+    if (!svg) return;
+    const cx = 90, cy = 90, r = 78;
+
+    if (totalCount <= 0) {
+      svg.innerHTML = `
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
+        <text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="#7a7568" font-size="12" font-family="JetBrains Mono, monospace">No Data</text>
+      `;
+      setPieHighlight(null, slices, 0);
+      return;
+    }
+
+    let angle = -Math.PI / 2;
+    const shapes = [];
+    slices.forEach(s => {
+      if (s.count <= 0) return;
+      const frac = s.count / totalCount;
+      const pct = Math.round(frac * 100);
+      if (frac >= 0.9999) {
+        shapes.push(`<circle class="status-pie-slice" data-status-slice="${s.key}" cx="${cx}" cy="${cy}" r="${r}" fill="${s.color}" stroke="#1c1a17" stroke-width="2"><title>${s.label}: ${s.count} (${pct}%)</title></circle>`);
+      } else {
+        const nextAngle = angle + frac * Math.PI * 2;
+        const d = buildPieSlicePath(cx, cy, r, angle, nextAngle);
+        shapes.push(`<path class="status-pie-slice" data-status-slice="${s.key}" d="${d}" fill="${s.color}" stroke="#1c1a17" stroke-width="2" stroke-linejoin="round"><title>${s.label}: ${s.count} (${pct}%)</title></path>`);
+        angle = nextAngle;
+      }
+    });
+
+    svg.innerHTML = shapes.join('');
+    setPieHighlight(null, slices, totalCount);
+
+    $$('#statusPieSvg .status-pie-slice, #statusPieLegend .status-legend-row').forEach(el => {
+      el.onmouseenter = () => setPieHighlight(el.dataset.statusSlice, slices, totalCount);
+      el.onmouseleave = () => setPieHighlight(null, slices, totalCount);
+    });
+  }
 
   // ---- STATS VIEW RENDER ----
   function renderStats(list) {
@@ -1905,12 +2358,19 @@
     $('#kpiTotalProjects').textContent = list.length;
     $('#kpiCompletedProjects').textContent = cC + ' Completed';
 
-    const t = list.length || 1;
-    ['Completed', 'Ongoing', 'Pending', 'Upcoming'].forEach((lbl, i) => {
-      const c = [cC, cO, cP, cU][i], pct = Math.round(c / t * 100);
-      $(`#statCount${lbl}`).textContent = c + ' (' + pct + '%)';
-      $(`#bar${lbl}`).style.width = pct + '%';
+    const statusSlices = [
+      { key: 'completed', idSuffix: 'Completed', label: 'Completed',       count: cC, color: '#68bb76' },
+      { key: 'ongoing',   idSuffix: 'Ongoing',   label: 'Ongoing',         count: cO, color: '#4da8da' },
+      { key: 'pending',   idSuffix: 'Pending',   label: 'Payment Pending', count: cP, color: '#d9a463' },
+      { key: 'upcoming',  idSuffix: 'Upcoming',  label: 'Upcoming',        count: cU, color: '#e07a5f' }
+    ];
+    const totalCount = list.length;
+    statusSlices.forEach(slice => {
+      const pct = totalCount > 0 ? Math.round(slice.count / totalCount * 100) : 0;
+      const el = $(`#statCount${slice.idSuffix}`);
+      if (el) el.textContent = `${slice.count} (${pct}%)`;
     });
+    renderStatusPieChart(statusSlices, totalCount);
 
     $('#statCashCollected').textContent = fmtMoney(totalPaidInflow);
     $('#statPendingMoney').textContent = fmtMoney(Math.max(0, pendingMoney));
@@ -1933,8 +2393,62 @@
     headerPendingBadge.className = 'badge-chip' + (totalPending > 0 ? '' : ' success');
   }
 
+  const FILTER_META = {
+    all:       { label: 'All',       color: 'var(--accent)' },
+    upcoming:  { label: 'Upcoming',  color: 'var(--status-upcoming)' },
+    ongoing:   { label: 'Ongoing',   color: 'var(--status-ongoing)' },
+    pending:   { label: 'Pending',   color: 'var(--status-pending)' },
+    completed: { label: 'Completed', color: 'var(--status-completed)' }
+  };
+
+  function syncStatusFilterUI() {
+    const meta = FILTER_META[currentFilter] || FILTER_META.all;
+    const labelEl = $('#statusFilterLabel');
+    const dotEl = $('#statusFilterDot');
+    if (labelEl) labelEl.textContent = 'Status: ' + meta.label;
+    if (dotEl) dotEl.style.background = meta.color;
+    $$('#statusFilterMenu .status-filter-option').forEach(opt => {
+      const isSelected = opt.dataset.filter === currentFilter;
+      opt.classList.toggle('active', isSelected);
+      opt.setAttribute('aria-selected', String(isSelected));
+    });
+  }
+
+  function closeStatusFilterDropdown() {
+    const dd = $('#statusFilterDropdown');
+    const btn = $('#statusFilterBtn');
+    if (dd) dd.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  const VIEW_TOGGLE_ICONS = {
+    table: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>',
+    grid: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>'
+  };
+
   function syncActiveViewUI() {
-    $$('.controls-card .segmented-group:first-child .segment-btn').forEach(b => b.classList.toggle('active', b.dataset.view === currentView));
+    const isStats = currentView === 'stats';
+    const activeListMode = isStats ? lastListView : currentView;
+    const toggleBtn = $('#viewToggleBtn');
+    const toggleIcon = $('#viewToggleIcon');
+    const toggleLabel = $('#viewToggleLabel');
+    const analyticsBtn = $('#analyticsBtn');
+
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('active', !isStats);
+      toggleBtn.classList.toggle('is-grid', activeListMode === 'grid');
+      toggleBtn.setAttribute('aria-pressed', String(activeListMode === 'grid'));
+      toggleBtn.title = isStats
+        ? `Return to ${activeListMode === 'grid' ? 'Grid' : 'Table'} View`
+        : `Switch to ${activeListMode === 'grid' ? 'Table' : 'Grid'} View`;
+    }
+    if (toggleIcon) toggleIcon.innerHTML = VIEW_TOGGLE_ICONS[activeListMode] || VIEW_TOGGLE_ICONS.table;
+    if (toggleLabel) toggleLabel.textContent = activeListMode === 'grid' ? 'Grid' : 'Table';
+    if (analyticsBtn) {
+      analyticsBtn.classList.toggle('active', isStats);
+      analyticsBtn.setAttribute('aria-pressed', String(isStats));
+    }
+
     $$('.view-panel').forEach(p => p.classList.remove('active'));
     const ap = $('#' + currentView + 'View');
     if (ap) ap.classList.add('active');
@@ -1947,7 +2461,7 @@
     renderStats(list);
     updateHeaderBadge();
 
-    $$('#statusFilterGroup .segment-btn').forEach(b => b.classList.toggle('active', b.dataset.filter === currentFilter));
+    syncStatusFilterUI();
     syncActiveViewUI();
 
     if (searchClearBtn) {
@@ -2323,22 +2837,37 @@
   // =========================================================================
   // OUTSTANDING PAYMENTS & RECEIVABLES WINDOW LOGIC
   // =========================================================================
+  window.togglePayProjectDetails = function(id) {
+    if (expandedPayProjectIds.has(id)) expandedPayProjectIds.delete(id);
+    else expandedPayProjectIds.add(id);
+    const card = document.querySelector(`.pay-project-card[data-pay-id="${id}"]`);
+    if (card) {
+      const isExpanded = expandedPayProjectIds.has(id);
+      card.classList.toggle('expanded', isExpanded);
+      const btn = card.querySelector('.pay-project-summary');
+      if (btn) btn.setAttribute('aria-expanded', String(isExpanded));
+    } else {
+      renderPaymentsModal();
+    }
+  };
+
   function renderPaymentsModal() {
-    let pendingProjects = projects.filter(p => {
+    const seqMap = buildProjectSeqMap();
+    const pendingProjects = projects.filter(p => {
       const total = Number(p.payment) || 0, paid = getProjectPaidTotal(p);
       return total > paid;
     });
-    let settledProjects = projects.filter(p => {
+    const settledProjects = projects.filter(p => {
       const total = Number(p.payment) || 0, paid = getProjectPaidTotal(p);
       return total > 0 && paid >= total;
     });
 
-    let totalPendingSum = pendingProjects.reduce((a, p) => a + getProjectRemaining(p), 0);
-    let totalCollectedSum = projects.reduce((a, p) => a + getProjectPaidTotal(p), 0);
+    const totalPendingSum = pendingProjects.reduce((a, p) => a + getProjectRemaining(p), 0);
+    const totalCollectedSum = projects.reduce((a, p) => a + getProjectPaidTotal(p), 0);
 
     $('#winKpiPending').textContent = fmtMoney(totalPendingSum);
     $('#winKpiCollected').textContent = fmtMoney(totalCollectedSum);
-    $('#winKpiCount').textContent = pendingProjects.length + ' projects';
+    $('#winKpiCount').textContent = pendingProjects.length + (pendingProjects.length === 1 ? ' project' : ' projects');
 
     let displayList = [];
     if (payWindowFilter === 'pending') displayList = pendingProjects;
@@ -2368,73 +2897,96 @@
       const paidPct = total > 0 ? Math.min(100, Math.round(paid / total * 100)) : 0;
       const isSettled = paid >= total && total > 0;
       const { start, end } = getProjectDates(p);
+      const seq = seqMap.get(p.id) || '001';
+      const st = STATUS[p.status] || STATUS.upcoming;
+      const isExpanded = expandedPayProjectIds.has(p.id);
+      const records = Array.isArray(p.paymentRecords) ? p.paymentRecords : [];
 
       return `
-        <div class="pay-project-card ${isSettled ? 'settled' : 'pending'}">
-          <div class="pay-project-head">
-            <div>
-              <div class="pay-project-title">${escapeHTML(p.title)}</div>
+        <div class="pay-project-card ${isSettled ? 'settled' : 'pending'}${isExpanded ? ' expanded' : ''}" data-pay-id="${p.id}">
+          <button type="button" class="pay-project-summary" aria-expanded="${isExpanded}" onclick="window.togglePayProjectDetails('${p.id}')">
+            <div class="pay-project-main">
+              <div class="pay-project-title-row">
+                <span class="pay-project-seq">#${seq}</span>
+                <span class="pay-project-title">${escapeHTML(p.title)}</span>
+              </div>
               <div class="pay-project-meta">
-                <span>Dates: <strong>${fmtDateRange(start, end)}</strong></span> &bull; 
-                <span>Status: <strong style="color:${(STATUS[p.status]||STATUS.upcoming).color};">${(STATUS[p.status]||STATUS.upcoming).label}</strong></span>
+                <span>${fmtDateRange(start, end)}</span>
+                <span>&bull;</span>
+                <span style="color:${st.color};">${st.label}</span>
+                ${records.length ? `<span>&bull;</span><span>${records.length} payment${records.length === 1 ? '' : 's'}</span>` : ''}
               </div>
             </div>
-            <div class="pay-figure-item">
-              <span class="pay-figure-label">Total Fee</span>
-              <span class="pay-figure-val">${fmtMoney(total)}</span>
+            <div class="pay-summary-right">
+              <span class="pay-summary-due" style="color:${remaining > 0 ? 'var(--status-pending)' : 'var(--status-completed)'};">
+                ${remaining > 0 ? `${fmtMoney(remaining)} due` : `Settled ${ICONS.check}`}
+              </span>
+              <span class="pay-summary-sub">${fmtMoney(paid)} / ${fmtMoney(total)} (${paidPct}%)</span>
+              <div class="pay-summary-bar">
+                <div class="pay-summary-bar-fill" style="width:${paidPct}%;background:${isSettled ? 'var(--status-completed)' : 'var(--accent)'};"></div>
+              </div>
             </div>
-            <div class="pay-figure-item">
-              <span class="pay-figure-label">Collected</span>
-              <span class="pay-figure-val" style="color:var(--status-completed);">${fmtMoney(paid)}</span>
-            </div>
-            <div class="pay-figure-item">
-              <span class="pay-figure-label">Remaining</span>
-              <span class="pay-figure-val" style="color:${remaining > 0 ? 'var(--status-pending)' : 'var(--status-completed)'};display:inline-flex;align-items:center;gap:4px;">${remaining > 0 ? fmtMoney(remaining) : `Settled ${ICONS.check}`}</span>
-            </div>
-          </div>
+            <span class="pay-expand-chevron" title="View payment details">${ICONS.chevronDown}</span>
+          </button>
 
-          <div class="progress-track" style="height:6px;background:rgba(255,255,255,0.06);">
-            <div class="progress-fill" style="width:${paidPct}%;background:${isSettled ? 'var(--status-completed)' : 'var(--accent)'};"></div>
-          </div>
-
-          ${Array.isArray(p.paymentRecords) && p.paymentRecords.length ? `
-            <div class="pay-history-container">
-              <div class="pay-history-title"><span>Payment History</span><span>${p.paymentRecords.length} records</span></div>
-              ${p.paymentRecords.map(r => `
-                <div class="pay-record-row">
-                  <span class="pr-date">${fmtDateSingle(r.date)}</span>
-                  <span class="pr-method">${escapeHTML(r.method || 'UPI')}</span>
-                  <span class="pr-note" title="${escapeHTML(r.note || '')}">${escapeHTML(r.note || '—')}</span>
-                  <span class="pr-amt">${fmtMoney(r.amount)}</span>
-                  <button type="button" class="btn-icon-del" style="height:22px;width:22px;font-size:11px;" title="Delete" onclick="window.winDeletePay('${p.id}','${r.id}')">&times;</button>
+          <div class="pay-project-details">
+            <div class="pay-project-details-inner">
+              <div class="pay-project-details-body">
+                <div class="pay-figures-grid">
+                  <div class="pay-figure-item">
+                    <span class="pay-figure-label">Total Fee</span>
+                    <span class="pay-figure-val">${fmtMoney(total)}</span>
+                  </div>
+                  <div class="pay-figure-item">
+                    <span class="pay-figure-label">Collected</span>
+                    <span class="pay-figure-val" style="color:var(--status-completed);">${fmtMoney(paid)}</span>
+                  </div>
+                  <div class="pay-figure-item">
+                    <span class="pay-figure-label">Remaining</span>
+                    <span class="pay-figure-val" style="color:${remaining > 0 ? 'var(--status-pending)' : 'var(--status-completed)'};display:inline-flex;align-items:center;gap:4px;">${remaining > 0 ? fmtMoney(remaining) : `Settled ${ICONS.check}`}</span>
+                  </div>
                 </div>
-              `).join('')}
-            </div>` : ''}
 
-          <!-- Quick Record Payment Form -->
-          <div class="quick-pay-form">
-            <input type="number" class="form-control" id="winAmt_${p.id}" min="0.01" step="0.01" placeholder="₹ Amount" value="${remaining > 0 ? remaining : ''}">
-            <input type="date" class="form-control" id="winDate_${p.id}" value="${today}">
-            <select class="form-control" id="winMethod_${p.id}">
-              ${PAYMENT_METHODS.map(m => `<option value="${m}">${m}</option>`).join('')}
-            </select>
-            <input type="text" class="form-control" id="winNote_${p.id}" placeholder="Ref / note (e.g. Final Settlement)">
-            <button class="btn btn-primary btn-sm" onclick="window.winAddPayment('${p.id}')">
-              + Record Pay
-            </button>
-            ${remaining > 0 ? `<button class="btn btn-sm btn-ghost" style="color:var(--accent);border-color:var(--border-accent);" title="Quickly settle the full ${fmtMoney(remaining)} balance" onclick="window.quickSettleProject('${p.id}')">${ICONS.zap} Settle All</button>` : ''}
-          </div>
+                ${records.length ? `
+                  <div class="pay-history-container">
+                    <div class="pay-history-title"><span>Payment History</span><span>${records.length} record${records.length === 1 ? '' : 's'}</span></div>
+                    ${records.map(r => `
+                      <div class="pay-record-row">
+                        <span class="pr-date">${fmtDateSingle(r.date)}</span>
+                        <span class="pr-method">${escapeHTML(r.method || 'UPI')}</span>
+                        <span class="pr-note" title="${escapeHTML(r.note || '')}">${escapeHTML(r.note || '—')}</span>
+                        <span class="pr-amt">${fmtMoney(r.amount)}</span>
+                        <button type="button" class="btn-icon-del" style="height:22px;width:22px;font-size:11px;" title="Delete" onclick="window.winDeletePay('${p.id}','${r.id}')">&times;</button>
+                      </div>
+                    `).join('')}
+                  </div>` : `<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No installments logged yet.</div>`}
 
-          <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:4px;flex-wrap:wrap;">
-            <button class="btn btn-sm btn-primary" onclick="window.openInInvoiceGenerator('${p.id}')">
-              ${ICONS.invoice} Official Invoice ${ICONS.arrowUpRight}
-            </button>
-            <button class="btn btn-sm btn-ghost" onclick="window.openInvoiceSummary('${p.id}')">
-              Summary
-            </button>
-            <button class="btn btn-sm btn-ghost" onclick="window.closePaymentsModal();window.openEditProject('${p.id}');">
-              ${ICONS.edit} Edit Details
-            </button>
+                <div class="quick-pay-form">
+                  <input type="number" class="form-control" id="winAmt_${p.id}" min="0.01" step="0.01" placeholder="₹ Amount" value="${remaining > 0 ? remaining : ''}">
+                  <input type="date" class="form-control" id="winDate_${p.id}" value="${today}">
+                  <select class="form-control" id="winMethod_${p.id}">
+                    ${PAYMENT_METHODS.map(m => `<option value="${m}">${m}</option>`).join('')}
+                  </select>
+                  <input type="text" class="form-control" id="winNote_${p.id}" placeholder="Ref / note">
+                  <button type="button" class="btn btn-primary btn-sm" onclick="window.winAddPayment('${p.id}')">
+                    + Record Pay
+                  </button>
+                  ${remaining > 0 ? `<button type="button" class="btn btn-sm btn-ghost" style="color:var(--accent);border-color:var(--border-accent);" title="Quickly settle the full ${fmtMoney(remaining)} balance" onclick="window.quickSettleProject('${p.id}')">${ICONS.zap} Settle All</button>` : ''}
+                </div>
+
+                <div class="pay-details-actions">
+                  <button type="button" class="btn btn-sm btn-primary" onclick="window.openInInvoiceGenerator('${p.id}')">
+                    ${ICONS.invoice} Official Invoice ${ICONS.arrowUpRight}
+                  </button>
+                  <button type="button" class="btn btn-sm btn-ghost" onclick="window.openInvoiceSummary('${p.id}')">
+                    Summary
+                  </button>
+                  <button type="button" class="btn btn-sm btn-ghost" onclick="window.closePaymentsModal();window.openEditProject('${p.id}');">
+                    ${ICONS.edit} Edit Details
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       `;
@@ -2669,16 +3221,33 @@
   });
 
   // View & Filter Toggles
-  $$('.segmented-group button[data-view]').forEach(b => b.addEventListener('click', () => {
+  $('#viewToggleBtn')?.addEventListener('click', () => {
     hasManualViewSelection = true;
-    currentView = b.dataset.view;
+    if (currentView === 'stats') {
+      currentView = lastListView;
+    } else {
+      currentView = currentView === 'table' ? 'grid' : 'table';
+      lastListView = currentView;
+    }
     renderAll();
-  }));
+  });
+
+  $('#analyticsBtn')?.addEventListener('click', () => {
+    hasManualViewSelection = true;
+    if (currentView === 'stats') {
+      currentView = lastListView;
+    } else {
+      lastListView = currentView;
+      currentView = 'stats';
+    }
+    renderAll();
+  });
 
   const orientationMql = window.matchMedia ? window.matchMedia('(orientation: portrait)') : null;
   function handleOrientationChange() {
     if (hasManualViewSelection) return;
     const nextView = getDefaultViewForOrientation();
+    lastListView = nextView;
     if (nextView !== currentView) {
       currentView = nextView;
       renderAll();
@@ -2687,11 +3256,22 @@
   if (orientationMql) {
     if (orientationMql.addEventListener) orientationMql.addEventListener('change', handleOrientationChange);
     else if (orientationMql.addListener) orientationMql.addListener(handleOrientationChange);
-  } else {
-    window.addEventListener('resize', handleOrientationChange);
   }
-  $$('#statusFilterGroup button[data-filter]').forEach(b => b.addEventListener('click', () => {
-    currentFilter = b.dataset.filter;
+  window.addEventListener('resize', handleOrientationChange);
+  window.addEventListener('orientationchange', handleOrientationChange);
+  const statusFilterDropdown = $('#statusFilterDropdown');
+  const statusFilterBtn = $('#statusFilterBtn');
+  if (statusFilterBtn && statusFilterDropdown) {
+    statusFilterBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      const willOpen = !statusFilterDropdown.classList.contains('open');
+      statusFilterDropdown.classList.toggle('open', willOpen);
+      statusFilterBtn.setAttribute('aria-expanded', String(willOpen));
+    });
+  }
+  $$('#statusFilterMenu .status-filter-option').forEach(opt => opt.addEventListener('click', () => {
+    currentFilter = opt.dataset.filter;
+    closeStatusFilterDropdown();
     renderAll();
   }));
   $$('#payWindowFilterGroup button[data-pfilter]').forEach(b => b.addEventListener('click', () => {
@@ -3056,12 +3636,16 @@
     if (!e.target.closest('.status-picker-wrapper')) {
       $$('.status-navbar-popup').forEach(p => p.classList.remove('open'));
     }
+    if (!e.target.closest('#statusFilterDropdown')) {
+      closeStatusFilterDropdown();
+    }
   });
 
   // Global keybindings
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
       $$('.status-navbar-popup').forEach(p => p.classList.remove('open'));
+      closeStatusFilterDropdown();
       closeDropletModal();
       closeAllModalsInternal();
     }
@@ -3078,6 +3662,7 @@
       hasManualViewSelection = true;
       const views = ['table', 'grid', 'stats'];
       currentView = views[parseInt(e.key, 10) - 1];
+      if (currentView !== 'stats') lastListView = currentView;
       renderAll();
     }
     if ((e.key === 'n' || e.key === 'N') && !document.activeElement.closest('input, textarea, select') && !dropletOverlay.classList.contains('open') && !paymentsModalOverlay.classList.contains('open') && !paymentLedgerModalOverlay.classList.contains('open')) {
