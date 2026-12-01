@@ -625,8 +625,8 @@
 
     // 1. Tactile Button Confirmation (0ms)
     loginBtn.classList.add('authenticating');
-    loginBtnText.textContent = 'ACCESS GRANTED ✓';
-    loginBtnArrow.style.display = 'none';
+    loginBtnText.textContent = 'ACCESS GRANTED';
+    loginBtnArrow.innerHTML = '<polyline points="20 6 9 17 4 12"/>';
 
     // 2. Card Graceful Recess + HUD Lock-On (140ms)
     setTimeout(() => {

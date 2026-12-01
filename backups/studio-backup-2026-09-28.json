@@ -1,0 +1,405 @@
+{
+  "app": "luminosity-studio-suite",
+  "version": 6,
+  "exportedAt": "2026-09-28T14:49:18.559Z",
+  "projects": [
+    {
+      "id": "prj_muknouwcijji4",
+      "title": "Adani Marathon - Ketan",
+      "startDate": "2026-11-29",
+      "endDate": "2026-11-29",
+      "deliverables": "Raw Photos",
+      "payment": 5500,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "upcoming",
+      "paymentRecords": [],
+      "createdAt": 1790564194668,
+      "updatedAt": 1790564194668
+    },
+    {
+      "id": "prj_muknh8uoagdew",
+      "title": "Devil’s Circuit Photography - Ketan",
+      "startDate": "2026-10-25",
+      "endDate": "2026-10-25",
+      "deliverables": "Raw Photos",
+      "payment": 5000,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "upcoming",
+      "paymentRecords": [],
+      "createdAt": 1790563839504,
+      "updatedAt": 1790563839504
+    },
+    {
+      "id": "prj_muegauslrpq06",
+      "title": "Bday - Kalpana Kachoriya",
+      "startDate": "2026-07-26",
+      "endDate": "2026-07-26",
+      "deliverables": "Raw Photos + Video\nHighlight Reel\nFew Edited Stills",
+      "payment": 10000,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "completed",
+      "paymentRecords": [
+        {
+          "id": "py_muegbczq4qtvc",
+          "date": "2026-07-26",
+          "note": "Gpay",
+          "amount": 10000,
+          "method": "UPI",
+          "createdAt": 1790189010566
+        }
+      ],
+      "createdAt": 1790188986981,
+      "updatedAt": 1790189010566
+    },
+    {
+      "id": "prj_mueg8wzg8p5wf",
+      "title": "Feet Beat and Dance - Pakshal Shah",
+      "startDate": "2026-07-07",
+      "endDate": "2026-07-07",
+      "deliverables": "Raw Videos | Highlight | Full Dance Performances Video",
+      "payment": 12000,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "completed",
+      "paymentRecords": [
+        {
+          "id": "py_mueg9pa4h50p6",
+          "date": "2026-07-16",
+          "note": "Gpay",
+          "amount": 12000,
+          "method": "UPI",
+          "createdAt": 1790188933180
+        }
+      ],
+      "createdAt": 1790188896508,
+      "updatedAt": 1790189127733
+    },
+    {
+      "id": "prj_muefn48ntvpef",
+      "title": "2026 Mark Tailor Catalogue",
+      "startDate": "2026-07-30",
+      "endDate": "2026-09-20",
+      "deliverables": "527 Raw Videos",
+      "payment": 91010,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "pending",
+      "paymentRecords": [
+        {
+          "id": "py_muefnqzywf1e8",
+          "date": "2026-09-20",
+          "note": "Kirtan Gpay",
+          "amount": 5000,
+          "method": "UPI",
+          "createdAt": 1790187908974
+        },
+        {
+          "id": "py_muefocleugwsy",
+          "date": "2026-08-13",
+          "note": "Gpay Harsh",
+          "amount": 10000,
+          "method": "UPI",
+          "createdAt": 1790187936962
+        },
+        {
+          "id": "py_muefp2pe85x32",
+          "date": "2026-08-07",
+          "note": "Harsh",
+          "amount": 10000,
+          "method": "Cash",
+          "createdAt": 1790187970802
+        },
+        {
+          "id": "py_mulbly51oxuja",
+          "date": "2026-09-28",
+          "note": "Harsh Gpay",
+          "amount": 19500,
+          "method": "UPI",
+          "createdAt": 1790604369685
+        }
+      ],
+      "createdAt": 1790187879479,
+      "updatedAt": 1790604369685
+    },
+    {
+      "id": "prj_mueffmia5hh4y",
+      "title": "Chirag Suthar 2025 Cinematic Exposing",
+      "startDate": "",
+      "endDate": "",
+      "deliverables": "",
+      "payment": 72000,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "pending",
+      "paymentRecords": [
+        {
+          "id": "py_muefhh3j8jip0",
+          "date": "2025-12-07",
+          "note": "Gpay",
+          "amount": 5000,
+          "method": "UPI",
+          "createdAt": 1790187616207
+        },
+        {
+          "id": "py_muefhwp6mjiix",
+          "date": "2025-12-28",
+          "note": "Gpay",
+          "amount": 9000,
+          "method": "UPI",
+          "createdAt": 1790187636426
+        },
+        {
+          "id": "py_muefivj7uza5o",
+          "date": "2026-03-02",
+          "note": "Gpay",
+          "amount": 5000,
+          "method": "UPI",
+          "createdAt": 1790187681571
+        }
+      ],
+      "createdAt": 1790187529906,
+      "updatedAt": 1790187681571
+    },
+    {
+      "id": "prj_mt78vsmd53jtf",
+      "title": "Tirth Wedding Film Edit",
+      "startDate": "",
+      "endDate": "",
+      "deliverables": "Film",
+      "payment": 3500,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "ongoing",
+      "paymentRecords": [],
+      "createdAt": 1787576481445,
+      "updatedAt": 1787576481445
+    },
+    {
+      "id": "sh_mt78m0z5q9o31",
+      "title": "Orante Shoot - Brown Ion",
+      "startDate": "2026-08-23",
+      "endDate": "2026-08-23",
+      "deliverables": "Raw Data",
+      "payment": 5000,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "completed",
+      "paymentRecords": [
+        {
+          "id": "py_muefkns3smz3e",
+          "date": "2026-09-14",
+          "note": "Gpay",
+          "amount": 5000,
+          "method": "UPI",
+          "createdAt": 1790187764835
+        }
+      ],
+      "createdAt": 1787576025713,
+      "updatedAt": 1790187764835
+    }
+  ],
+  "shoots": [
+    {
+      "id": "prj_muknouwcijji4",
+      "title": "Adani Marathon - Ketan",
+      "startDate": "2026-11-29",
+      "endDate": "2026-11-29",
+      "deliverables": "Raw Photos",
+      "payment": 5500,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "upcoming",
+      "paymentRecords": [],
+      "createdAt": 1790564194668,
+      "updatedAt": 1790564194668
+    },
+    {
+      "id": "prj_muknh8uoagdew",
+      "title": "Devil’s Circuit Photography - Ketan",
+      "startDate": "2026-10-25",
+      "endDate": "2026-10-25",
+      "deliverables": "Raw Photos",
+      "payment": 5000,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "upcoming",
+      "paymentRecords": [],
+      "createdAt": 1790563839504,
+      "updatedAt": 1790563839504
+    },
+    {
+      "id": "prj_muegauslrpq06",
+      "title": "Bday - Kalpana Kachoriya",
+      "startDate": "2026-07-26",
+      "endDate": "2026-07-26",
+      "deliverables": "Raw Photos + Video\nHighlight Reel\nFew Edited Stills",
+      "payment": 10000,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "completed",
+      "paymentRecords": [
+        {
+          "id": "py_muegbczq4qtvc",
+          "date": "2026-07-26",
+          "note": "Gpay",
+          "amount": 10000,
+          "method": "UPI",
+          "createdAt": 1790189010566
+        }
+      ],
+      "createdAt": 1790188986981,
+      "updatedAt": 1790189010566
+    },
+    {
+      "id": "prj_mueg8wzg8p5wf",
+      "title": "Feet Beat and Dance - Pakshal Shah",
+      "startDate": "2026-07-07",
+      "endDate": "2026-07-07",
+      "deliverables": "Raw Videos | Highlight | Full Dance Performances Video",
+      "payment": 12000,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "completed",
+      "paymentRecords": [
+        {
+          "id": "py_mueg9pa4h50p6",
+          "date": "2026-07-16",
+          "note": "Gpay",
+          "amount": 12000,
+          "method": "UPI",
+          "createdAt": 1790188933180
+        }
+      ],
+      "createdAt": 1790188896508,
+      "updatedAt": 1790189127733
+    },
+    {
+      "id": "prj_muefn48ntvpef",
+      "title": "2026 Mark Tailor Catalogue",
+      "startDate": "2026-07-30",
+      "endDate": "2026-09-20",
+      "deliverables": "527 Raw Videos",
+      "payment": 91010,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "pending",
+      "paymentRecords": [
+        {
+          "id": "py_muefnqzywf1e8",
+          "date": "2026-09-20",
+          "note": "Kirtan Gpay",
+          "amount": 5000,
+          "method": "UPI",
+          "createdAt": 1790187908974
+        },
+        {
+          "id": "py_muefocleugwsy",
+          "date": "2026-08-13",
+          "note": "Gpay Harsh",
+          "amount": 10000,
+          "method": "UPI",
+          "createdAt": 1790187936962
+        },
+        {
+          "id": "py_muefp2pe85x32",
+          "date": "2026-08-07",
+          "note": "Harsh",
+          "amount": 10000,
+          "method": "Cash",
+          "createdAt": 1790187970802
+        },
+        {
+          "id": "py_mulbly51oxuja",
+          "date": "2026-09-28",
+          "note": "Harsh Gpay",
+          "amount": 19500,
+          "method": "UPI",
+          "createdAt": 1790604369685
+        }
+      ],
+      "createdAt": 1790187879479,
+      "updatedAt": 1790604369685
+    },
+    {
+      "id": "prj_mueffmia5hh4y",
+      "title": "Chirag Suthar 2025 Cinematic Exposing",
+      "startDate": "",
+      "endDate": "",
+      "deliverables": "",
+      "payment": 72000,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "pending",
+      "paymentRecords": [
+        {
+          "id": "py_muefhh3j8jip0",
+          "date": "2025-12-07",
+          "note": "Gpay",
+          "amount": 5000,
+          "method": "UPI",
+          "createdAt": 1790187616207
+        },
+        {
+          "id": "py_muefhwp6mjiix",
+          "date": "2025-12-28",
+          "note": "Gpay",
+          "amount": 9000,
+          "method": "UPI",
+          "createdAt": 1790187636426
+        },
+        {
+          "id": "py_muefivj7uza5o",
+          "date": "2026-03-02",
+          "note": "Gpay",
+          "amount": 5000,
+          "method": "UPI",
+          "createdAt": 1790187681571
+        }
+      ],
+      "createdAt": 1790187529906,
+      "updatedAt": 1790187681571
+    },
+    {
+      "id": "prj_mt78vsmd53jtf",
+      "title": "Tirth Wedding Film Edit",
+      "startDate": "",
+      "endDate": "",
+      "deliverables": "Film",
+      "payment": 3500,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "ongoing",
+      "paymentRecords": [],
+      "createdAt": 1787576481445,
+      "updatedAt": 1787576481445
+    },
+    {
+      "id": "sh_mt78m0z5q9o31",
+      "title": "Orante Shoot - Brown Ion",
+      "startDate": "2026-08-23",
+      "endDate": "2026-08-23",
+      "deliverables": "Raw Data",
+      "payment": 5000,
+      "expenses": 0,
+      "expenseItems": [],
+      "status": "completed",
+      "paymentRecords": [
+        {
+          "id": "py_muefkns3smz3e",
+          "date": "2026-09-14",
+          "note": "Gpay",
+          "amount": 5000,
+          "method": "UPI",
+          "createdAt": 1790187764835
+        }
+      ],
+      "createdAt": 1787576025713,
+      "updatedAt": 1790187764835
+    }
+  ],
+  "invoicesData": {},
+  "data": {}
+}

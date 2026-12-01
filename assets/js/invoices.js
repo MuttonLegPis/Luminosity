@@ -366,7 +366,7 @@
         });
         bindClick('btnSaveInvoice', async () => {
           const ok = await saveCurrentInvoiceToHistory();
-          flashButton('btnSaveInvoice', ok ? 'Saved ✓' : 'Saved Locally ⚠');
+          flashButton('btnSaveInvoice', ok ? 'Saved' : 'Saved Locally');
         });
         bindClick('btnResetForm', startNewInvoice);
       }
@@ -415,7 +415,7 @@
         const ok = await storeSet('settings', JSON.stringify(settings));
         const cloudConnected = window.StudioDB && window.StudioDB.state && window.StudioDB.state.status === 'connected';
         if (ok) {
-          setSettingsStatus(cloudConnected ? 'All changes synced to cloud ✓' : 'All changes saved locally ✓');
+          setSettingsStatus(cloudConnected ? 'All changes synced to cloud' : 'All changes saved locally');
         } else {
           setSettingsStatus('Cloud sync failed — saved locally only.');
         }
@@ -483,7 +483,7 @@
           const ok = await persistSettingsNow();
           renderPreview();
           populateSettingsForm();
-          flashButton('btnSaveSettings', ok ? 'Saved ✓' : 'Saved Locally ⚠');
+          flashButton('btnSaveSettings', ok ? 'Saved' : 'Saved Locally');
         });
         document.getElementById('btnResetAll')?.addEventListener('click', async () => {
           if (!confirm('This clears saved defaults, invoice history and month counters. Continue?')) return;
@@ -501,7 +501,7 @@
           const monKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
           const seqStorageKey = `seq:${monKey}`;
           await storeSet(seqStorageKey, '0');
-          flashButton('btnResetSeq', 'Reset ✓');
+          flashButton('btnResetSeq', 'Reset');
         });
         document.getElementById('btnExportBackup')?.addEventListener('click', exportAllDataBackup);
         document.getElementById('btnExportBackup2')?.addEventListener('click', exportAllDataBackup);
