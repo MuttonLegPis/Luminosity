@@ -31,17 +31,21 @@
         return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
       }
       async function storeSet(key, value) {
+        if (value === undefined || value === null) return false;
+        const valStr = typeof value === 'string' ? value : JSON.stringify(value);
+        if (typeof valStr !== 'string') return false;
+
         if (window.StudioDB) {
-          await window.StudioDB.storeSet(key, value);
+          return await window.StudioDB.storeSet(key, valStr);
         }
         if (hasLocalStorage) {
-          try { localStorage.setItem(STORAGE_PREFIX + key, value); return true; } catch (e) { return false; }
+          try { localStorage.setItem(STORAGE_PREFIX + key, valStr); return true; } catch (e) { return false; }
         }
-        memoryStore[key] = value; return true;
+        memoryStore[key] = valStr; return true;
       }
       async function storeDelete(key) {
         if (window.StudioDB) {
-          await window.StudioDB.storeDelete(key);
+          return await window.StudioDB.storeDelete(key);
         }
         if (hasLocalStorage) { localStorage.removeItem(STORAGE_PREFIX + key); return true; }
         delete memoryStore[key]; return true;
@@ -121,6 +125,9 @@
       }
 
       function parseISO(iso) {
+        if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+          return new Date();
+        }
         const [y, m, day] = iso.split('-').map(Number);
         return new Date(y, m - 1, day);
       }
@@ -358,8 +365,8 @@
           renderPreview();
         });
         bindClick('btnSaveInvoice', async () => {
-          await saveCurrentInvoiceToHistory();
-          flashButton('btnSaveInvoice', 'Saved ✓');
+          const ok = await saveCurrentInvoiceToHistory();
+          flashButton('btnSaveInvoice', ok ? 'Saved ✓' : 'Saved Locally ⚠');
         });
         bindClick('btnResetForm', startNewInvoice);
       }
@@ -406,7 +413,12 @@
 
       async function persistSettingsNow() {
         const ok = await storeSet('settings', JSON.stringify(settings));
-        setSettingsStatus(ok ? 'All changes saved to this PC ✓' : 'Could not save — see the note at the bottom of the sidebar.');
+        const cloudConnected = window.StudioDB && window.StudioDB.state && window.StudioDB.state.status === 'connected';
+        if (ok) {
+          setSettingsStatus(cloudConnected ? 'All changes synced to cloud ✓' : 'All changes saved locally ✓');
+        } else {
+          setSettingsStatus('Cloud sync failed — saved locally only.');
+        }
         return ok;
       }
 
@@ -468,15 +480,19 @@
         document.getElementById('btnSaveSettings')?.addEventListener('click', async () => {
           clearTimeout(settingsSaveTimer);
           readSettingsFieldsIntoState();
-          await persistSettingsNow();
+          const ok = await persistSettingsNow();
           renderPreview();
           populateSettingsForm();
-          flashButton('btnSaveSettings', 'Saved ✓');
+          flashButton('btnSaveSettings', ok ? 'Saved ✓' : 'Saved Locally ⚠');
         });
         document.getElementById('btnResetAll')?.addEventListener('click', async () => {
-          if (!confirm('This clears saved defaults, invoice history and month counters on this PC. Continue?')) return;
-          const keys = await listAllKeys();
-          for (const k of keys) await storeDelete(k);
+          if (!confirm('This clears saved defaults, invoice history and month counters. Continue?')) return;
+          if (window.StudioDB && window.StudioDB.replaceInvoiceKV) {
+            await window.StudioDB.replaceInvoiceKV({}, true);
+          } else {
+            const keys = await listAllKeys();
+            for (const k of keys) await storeDelete(k);
+          }
           location.reload();
         });
         document.getElementById('btnResetSeq')?.addEventListener('click', async () => {
@@ -564,22 +580,38 @@
         }
         if (!confirm('Import this backup? This will restore your saved invoices and project records on this PC.')) return;
 
+        let kvCloudSynced = true;
+        let prjCloudSynced = true;
+
         if (data && typeof data === 'object') {
-          const existingKeys = await listAllKeys();
-          for (const k of existingKeys) {
-            await storeDelete(k);
-          }
-          for (const k of Object.keys(data)) {
-            await storeSet(k, data[k]);
+          if (window.StudioDB && window.StudioDB.replaceInvoiceKV) {
+            const res = await window.StudioDB.replaceInvoiceKV(data, true);
+            kvCloudSynced = res.cloudSynced;
+          } else {
+            const existingKeys = await listAllKeys();
+            for (const k of existingKeys) {
+              await storeDelete(k);
+            }
+            for (const k of Object.keys(data)) {
+              await storeSet(k, data[k]);
+            }
           }
         }
 
-        if (Array.isArray(projectsList) && projectsList.length > 0 && hasLocalStorage) {
-          try {
-            const projectsJson = JSON.stringify(projectsList);
-            localStorage.setItem('projects-data', projectsJson);
-            localStorage.setItem('shoots-data', projectsJson);
-          } catch(e) {}
+        if (Array.isArray(projectsList)) {
+          if (window.StudioDB && window.StudioDB.replaceAllProjects) {
+            prjCloudSynced = await window.StudioDB.replaceAllProjects(projectsList);
+          } else if (projectsList.length > 0 && hasLocalStorage) {
+            try {
+              const projectsJson = JSON.stringify(projectsList);
+              localStorage.setItem('projects-data', projectsJson);
+              localStorage.setItem('shoots-data', projectsJson);
+            } catch(e) {}
+          }
+        }
+
+        if (!kvCloudSynced || !prjCloudSynced) {
+          alert('Backup restored locally, but syncing to the cloud database failed. Check your connection in the Project Tracker.');
         }
 
         location.reload();
@@ -620,9 +652,10 @@
             await storeDelete('invoice:' + item.id);
           }
         }
-        await storeSet('invoice-history', JSON.stringify(index));
-        await storeSet('invoice:' + invoice.id, JSON.stringify(invoice));
+        const histOk = await storeSet('invoice-history', JSON.stringify(index));
+        const invOk = await storeSet('invoice:' + invoice.id, JSON.stringify(invoice));
         await updateSidebarSummary();
+        return Boolean(histOk && invOk);
       }
 
       async function updateSidebarSummary() {
@@ -947,6 +980,7 @@
             try { settings = Object.assign(settings, JSON.parse(s)); populateSettingsForm(); } catch (e) { }
           }
           await updateSidebarSummary();
+          await renderDatabaseView();
         });
 
         const savedSettings = await storeGet('settings');
