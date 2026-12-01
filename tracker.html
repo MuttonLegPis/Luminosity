@@ -1579,10 +1579,11 @@
   }
 
   // Storage
-  async function loadProjects() {
+  async function loadProjects(options) {
+    const throwOnError = Boolean(options && options.throwOnError);
     try {
       if (window.StudioDB) {
-        projects = await window.StudioDB.loadProjects();
+        projects = await window.StudioDB.loadProjects(options);
       } else {
         const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
         projects = JSON.parse(saved) || [];
@@ -1594,6 +1595,7 @@
         }
       });
     } catch(e) {
+      if (throwOnError) throw e;
       projects = [];
     }
   }
@@ -1601,7 +1603,11 @@
   async function saveProjects() {
     try {
       if (window.StudioDB) {
-        await window.StudioDB.saveProjects(projects);
+        const ok = await window.StudioDB.saveProjects(projects);
+        if (!ok) {
+          showToast('Saved locally, but cloud sync failed', 'error');
+          return false;
+        }
       } else {
         const json = JSON.stringify(projects);
         localStorage.setItem(STORAGE_KEY, json);
@@ -2565,11 +2571,19 @@
 
   window.executeDelete = async function(id) {
     projects = projects.filter(x => x.id !== id);
-    if (window.StudioDB) await window.StudioDB.deleteProject(id);
-    await saveProjects();
+    let ok = true;
+    if (window.StudioDB) {
+      ok = await window.StudioDB.deleteProject(id);
+    } else {
+      ok = await saveProjects();
+    }
     closeAllModalsInternal();
     renderAll();
-    showToast('Project deleted');
+    if (ok) {
+      showToast('Project deleted');
+    } else {
+      showToast('Deleted locally, but cloud sync failed', 'error');
+    }
   };
 
   // Close all modal instances cleanly
@@ -2733,10 +2747,16 @@
     modalText.textContent = window.StudioDB.state.statusMessage;
 
     if (statsText) {
-      if (window.StudioDB.state.status === 'connected') {
+      if (window.StudioDB.state.status === 'connected' || window.StudioDB.state.status === 'syncing') {
         statsText.textContent = 'Fetching counts...';
         const stats = await window.StudioDB.refreshCloudStats();
-        statsText.textContent = `${stats.projectsCount} project${stats.projectsCount === 1 ? '' : 's'}, ${stats.invoicesCount} invoice${stats.invoicesCount === 1 ? '' : 's'}`;
+        if (stats.error) {
+          statsText.textContent = 'Stats error: ' + stats.error;
+        } else {
+          statsText.textContent = `${stats.projectsCount} project${stats.projectsCount === 1 ? '' : 's'}, ${stats.invoicesCount} invoice${stats.invoicesCount === 1 ? '' : 's'}`;
+        }
+      } else if (window.StudioDB.state.status === 'error') {
+        statsText.textContent = 'Sync error — check connection/schema';
       } else {
         statsText.textContent = 'Not connected';
       }
@@ -2803,7 +2823,7 @@
       showToast('Sync failed: ' + err.message, 'error');
     } finally {
       btn.disabled = false;
-      btn.textContent = '🚀 Sync Studio Backup (4 Projects & Invoices) to Supabase';
+      btn.textContent = '🚀 Sync Studio Backup to Supabase';
     }
   });
 
@@ -2828,11 +2848,15 @@
     btn.disabled = true;
     btn.textContent = 'Fetching...';
     try {
-      await loadProjects();
+      if (window.StudioDB && window.StudioDB.pullCloudToLocal) {
+        await window.StudioDB.pullCloudToLocal();
+      }
+      await loadProjects({ throwOnError: true });
       renderAll();
       await updateCloudModalStatus();
       showToast('Synced fresh data from Supabase cloud database!', 'success');
     } catch(err) {
+      await updateCloudModalStatus();
       showToast('Fetch failed: ' + err.message, 'error');
     } finally {
       btn.disabled = false;
@@ -2892,8 +2916,11 @@
     return 0;
   }
 
-  function restoreInvoiceDatabase(invMap, replaceExisting = false) {
-    if (!invMap || typeof invMap !== 'object') return 0;
+  async function restoreInvoiceDatabase(invMap, replaceExisting = false) {
+    if (!invMap || typeof invMap !== 'object') return { count: 0, cloudSynced: true };
+    if (window.StudioDB && window.StudioDB.replaceInvoiceKV) {
+      return await window.StudioDB.replaceInvoiceKV(invMap, replaceExisting);
+    }
     const prefix = 'invoiceApp:';
     try {
       if (replaceExisting) {
@@ -2907,6 +2934,7 @@
         existingKeys.forEach(k => localStorage.removeItem(k));
       }
       Object.keys(invMap).forEach(k => {
+        if (invMap[k] === undefined || invMap[k] === null) return;
         const fullKey = k.indexOf(prefix) === 0 ? k : prefix + k;
         if (typeof invMap[k] === 'string') {
           localStorage.setItem(fullKey, invMap[k]);
@@ -2914,9 +2942,9 @@
           localStorage.setItem(fullKey, JSON.stringify(invMap[k]));
         }
       });
-      return getInvoiceCountFromBackup(invMap);
+      return { count: getInvoiceCountFromBackup(invMap), cloudSynced: true };
     } catch(e) {
-      return 0;
+      return { count: 0, cloudSynced: false };
     }
   }
 
@@ -3032,6 +3060,8 @@
         document.body.classList.add('modal-open');
 
         $('#mergeBtn').onclick = async () => {
+          let prjOk = true;
+          let invRes = { cloudSynced: true };
           if (hasProjects) {
             const ids = new Set(projects.map(p => p.id));
             const prepared = list.map(p => {
@@ -3041,30 +3071,44 @@
               return copy;
             });
             projects = projects.concat(prepared);
-            await saveProjects();
+            prjOk = await saveProjects();
           }
           if (hasInvoices) {
-            restoreInvoiceDatabase(invoiceData, false);
+            invRes = await restoreInvoiceDatabase(invoiceData, false);
           }
           closeAllModalsInternal();
           renderAll();
-          showToast(`Merged backup (${hasProjects ? `${list.length} projects` : ''}${hasProjects && hasInvoices ? ', ' : ''}${hasInvoices ? (invoiceCount ? `${invoiceCount} invoices` : 'invoice db') : ''})`, 'success');
+          if (prjOk && invRes.cloudSynced) {
+            showToast(`Merged backup (${hasProjects ? `${list.length} projects` : ''}${hasProjects && hasInvoices ? ', ' : ''}${hasInvoices ? (invoiceCount ? `${invoiceCount} invoices` : 'invoice db') : ''})`, 'success');
+          } else {
+            showToast('Merged backup locally, but cloud sync failed', 'error');
+          }
         };
 
         $('#replaceBtn').onclick = async () => {
+          let prjOk = true;
+          let invRes = { cloudSynced: true };
           if (hasProjects) {
             projects = list.map(p => {
               if (!Array.isArray(p.paymentRecords)) p.paymentRecords = [];
               return p;
             });
-            await saveProjects();
+            if (window.StudioDB && window.StudioDB.replaceAllProjects) {
+              prjOk = await window.StudioDB.replaceAllProjects(projects);
+            } else {
+              prjOk = await saveProjects();
+            }
           }
           if (hasInvoices) {
-            restoreInvoiceDatabase(invoiceData, true);
+            invRes = await restoreInvoiceDatabase(invoiceData, true);
           }
           closeAllModalsInternal();
           renderAll();
-          showToast(`Replaced database (${hasProjects ? `${list.length} projects` : ''}${hasProjects && hasInvoices ? ', ' : ''}${hasInvoices ? (invoiceCount ? `${invoiceCount} invoices` : 'invoice db') : ''})`, 'success');
+          if (prjOk && invRes.cloudSynced) {
+            showToast(`Replaced database (${hasProjects ? `${list.length} projects` : ''}${hasProjects && hasInvoices ? ', ' : ''}${hasInvoices ? (invoiceCount ? `${invoiceCount} invoices` : 'invoice db') : ''})`, 'success');
+          } else {
+            showToast('Replaced locally, but cloud sync failed', 'error');
+          }
         };
       } catch(err) {
         showToast('Invalid JSON backup file: ' + err.message, 'error');
@@ -3098,10 +3142,16 @@
 
   window.executeReset = async function() {
     projects = [];
-    await saveProjects();
+    const ok = window.StudioDB && window.StudioDB.clearAllProjects
+      ? await window.StudioDB.clearAllProjects()
+      : await saveProjects();
     closeAllModalsInternal();
     renderAll();
-    showToast('All projects cleared');
+    if (ok) {
+      showToast('All projects cleared');
+    } else {
+      showToast('Cleared locally, but cloud wipe failed', 'error');
+    }
   };
 
   // Click outside to dismiss popups
@@ -3183,6 +3233,7 @@
 
   // Re-sync automatically whenever the browser tab or window is focused
   window.addEventListener('focus', async () => {
+    if (window.StudioDB && window.StudioDB.state && window.StudioDB.state.isSyncing) return;
     await loadProjects();
     renderAll();
   });

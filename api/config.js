@@ -1,6 +1,6 @@
 // Vercel Serverless Function to securely serve public Supabase credentials
 // Pre-configured with your Supabase Project credentials for seamless deployment
-export default function handler(req, res) {
+module.exports = function handler(req, res) {
   res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate');
   res.setHeader('Content-Type', 'application/json');
 
