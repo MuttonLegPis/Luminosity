@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LUMINOSITY — Studio Project Log &amp; Financials</title>
+<script src="assets/js/auth.js"></script>
+<script>
+  if (window.LuminosityAuth) window.LuminosityAuth.requireSession();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&family=Urbanist:ital,wght@0,300..900;1,300..900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -836,6 +840,25 @@
     0% { transform: scale(0.9); opacity: 0.6; }
     100% { transform: scale(1.25); opacity: 1; }
   }
+  .cloud-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    user-select: none;
+  }
+  .cloud-status-pill .cloud-status-text {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/js/db.js"></script>
@@ -853,11 +876,11 @@
         </div>
       </div>
       <div class="header-actions">
-        <!-- Supabase Cloud Database Status & Config Button -->
-        <button class="btn btn-sm btn-ghost" id="cloudDbBtn" title="Supabase Cloud Database Settings &amp; Sync Status" style="display:flex;align-items:center;gap:7px;border:1px solid var(--border-subtle);">
+        <!-- Connection Status -->
+        <div class="cloud-status-pill" id="headerCloudStatus" title="Connection Status" aria-live="polite">
           <span class="cloud-status-dot unconfigured" id="headerCloudDot"></span>
-          <span class="cloud-status-text" style="font-size:11.5px;font-weight:600;">Cloud DB</span>
-        </button>
+          <span class="cloud-status-text">Checking...</span>
+        </div>
 
         <!-- Unified Import/Export / CSV Button -->
         <button class="btn btn-sm" id="dataBtn" title="Backup, Export CSV &amp; Restore Data">
@@ -1351,73 +1374,6 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="15"/></svg>
           Import JSON Backup
         </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- =========================================================================
-       SUPABASE CLOUD DATABASE SETTINGS & MIGRATION MODAL
-       ========================================================================= -->
-  <div class="modal-overlay" id="cloudModalOverlay">
-    <div class="modal-container" role="dialog" style="max-width:540px;">
-      <div class="modal-head">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span class="cloud-status-dot unconfigured" id="modalCloudDot"></span>
-          <div class="modal-title">Supabase Cloud Database</div>
-        </div>
-        <button type="button" class="modal-close" onclick="window.closeAllModals()">&times;</button>
-      </div>
-
-      <div style="background:var(--bg-surface-elevated);border:1px solid var(--border-subtle);border-radius:10px;padding:12px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;">
-        <span style="font-size:13px;color:var(--text-secondary);">Connection Status:</span>
-        <span class="cloud-status-text" id="modalCloudStatusText" style="font-size:12px;font-weight:700;color:var(--accent);">Checking...</span>
-      </div>
-
-      <div id="cloudStatsBox" style="font-size:12px;color:var(--text-secondary);background:rgba(217,164,99,0.08);border:1px solid rgba(217,164,99,0.25);border-radius:8px;padding:9px 12px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;">
-        <span>Cloud Database Records:</span>
-        <span id="cloudStatsText" style="font-weight:700;color:var(--accent);">0 projects, 0 invoices</span>
-      </div>
-
-      <p style="color:var(--text-secondary);font-size:13px;margin-bottom:16px;line-height:1.5;">
-        Connect to your Supabase PostgreSQL project to automatically save all projects, payments, expenses, and invoices in real-time across all your devices.
-      </p>
-
-      <div class="form-group" style="margin-bottom:14px;">
-        <label class="form-label" style="font-size:12px;font-weight:600;margin-bottom:6px;display:block;color:var(--text-primary);">Supabase Project URL</label>
-        <input type="url" class="form-control" id="cloudSupabaseUrl" placeholder="https://your-project.supabase.co" style="font-family:var(--font-mono);font-size:12px;padding:10px 12px;">
-      </div>
-
-      <div class="form-group" style="margin-bottom:18px;">
-        <label class="form-label" style="font-size:12px;font-weight:600;margin-bottom:6px;display:block;color:var(--text-primary);">Supabase Anon Public API Key</label>
-        <input type="password" class="form-control" id="cloudSupabaseKey" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." style="font-family:var(--font-mono);font-size:12px;padding:10px 12px;">
-      </div>
-
-      <div style="display:flex;gap:10px;margin-bottom:20px;">
-        <button class="btn btn-primary" id="btnSaveCloudConfig" style="flex:1;padding:11px;justify-content:center;">
-          Save &amp; Connect
-        </button>
-        <button class="btn btn-ghost" id="btnDisconnectCloud" style="padding:11px;justify-content:center;" title="Reset to browser local storage only">
-          Disconnect
-        </button>
-      </div>
-
-      <!-- Cloud Migration Card -->
-      <div style="border-top:1px solid var(--border-subtle);padding-top:16px;">
-        <div style="font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:4px;">Studio Records Sync &amp; Migration</div>
-        <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">
-          Push existing studio records (projects, expenses, installment payments, and invoices) directly to Supabase:
-        </p>
-        <button class="btn btn-primary btn-block" id="btnSyncBackupToCloud" style="margin-bottom:10px;padding:11px 14px;font-size:12.5px;justify-content:center;background:linear-gradient(135deg, #d9a463, #b9803c);color:#12100e;font-weight:700;">
-          🚀 Sync Studio Backup to Supabase
-        </button>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <button class="btn btn-sm btn-ghost" id="btnUploadLocalToCloud" style="padding:10px 12px;font-size:12px;justify-content:center;border:1px solid var(--border-subtle);">
-            ⬆️ Push Local to Cloud
-          </button>
-          <button class="btn btn-sm btn-ghost" id="btnPullCloudToLocal" style="padding:10px 12px;font-size:12px;justify-content:center;border:1px solid var(--border-subtle);">
-            ⬇️ Pull Cloud to Local
-          </button>
-        </div>
       </div>
     </div>
   </div>
@@ -2592,7 +2548,6 @@
     paymentLedgerModalOverlay.classList.remove('open');
     confirmModalOverlay.classList.remove('open');
     dataModalOverlay.classList.remove('open');
-    if (window.cloudModalOverlay) window.cloudModalOverlay.classList.remove('open');
     paymentsModalOverlay.classList.remove('open');
     invoiceModalOverlay.classList.remove('open');
     shortcutsModalOverlay.classList.remove('open');
@@ -2732,135 +2687,11 @@
     });
   });
 
-  // ---- SUPABASE CLOUD DATABASE HUB ----
-  const cloudModalOverlay = $('#cloudModalOverlay');
-  window.cloudModalOverlay = cloudModalOverlay;
-  const cloudSupabaseUrl = $('#cloudSupabaseUrl');
-  const cloudSupabaseKey = $('#cloudSupabaseKey');
-
-  async function updateCloudModalStatus() {
-    const modalDot = $('#modalCloudDot');
-    const modalText = $('#modalCloudStatusText');
-    const statsText = $('#cloudStatsText');
-    if (!window.StudioDB || !modalDot || !modalText) return;
-    modalDot.className = 'cloud-status-dot ' + window.StudioDB.state.status;
-    modalText.textContent = window.StudioDB.state.statusMessage;
-
-    if (statsText) {
-      if (window.StudioDB.state.status === 'connected' || window.StudioDB.state.status === 'syncing') {
-        statsText.textContent = 'Fetching counts...';
-        const stats = await window.StudioDB.refreshCloudStats();
-        if (stats.error) {
-          statsText.textContent = 'Stats error: ' + stats.error;
-        } else {
-          statsText.textContent = `${stats.projectsCount} project${stats.projectsCount === 1 ? '' : 's'}, ${stats.invoicesCount} invoice${stats.invoicesCount === 1 ? '' : 's'}`;
-        }
-      } else if (window.StudioDB.state.status === 'error') {
-        statsText.textContent = 'Sync error — check connection/schema';
-      } else {
-        statsText.textContent = 'Not connected';
-      }
-    }
-  }
-
-  $('#cloudDbBtn').addEventListener('click', () => {
-    if (window.StudioDB) {
-      cloudSupabaseUrl.value = window.StudioDB.state.url || '';
-      cloudSupabaseKey.value = window.StudioDB.state.key || '';
-      updateCloudModalStatus();
-    }
-    cloudModalOverlay.classList.add('open');
-    document.body.classList.add('modal-open');
-  });
-
-  $('#btnSaveCloudConfig').addEventListener('click', async () => {
-    const url = cloudSupabaseUrl.value.trim();
-    const key = cloudSupabaseKey.value.trim();
-    if (!url || !key) {
-      showToast('Please provide both Supabase URL and Anon Key', 'error');
-      return;
-    }
-    const saveBtn = $('#btnSaveCloudConfig');
-    saveBtn.disabled = true;
-    saveBtn.textContent = 'Connecting...';
-    try {
-      const res = await window.StudioDB.configureCredentials(url, key);
-      await updateCloudModalStatus();
-      if (res.success) {
-        showToast(res.message, 'success');
-        await loadProjects();
-        renderAll();
-      } else {
-        showToast(res.message, 'error');
-      }
-    } finally {
-      saveBtn.disabled = false;
-      saveBtn.textContent = 'Save & Connect';
-    }
-  });
-
-  $('#btnDisconnectCloud').addEventListener('click', async () => {
-    if (confirm('Disconnect from Supabase? The studio will switch to browser local storage.')) {
-      await window.StudioDB.configureCredentials('', '');
-      cloudSupabaseUrl.value = '';
-      cloudSupabaseKey.value = '';
-      await updateCloudModalStatus();
-      showToast('Disconnected from Supabase. In local storage mode.');
-    }
-  });
-
-  $('#btnSyncBackupToCloud')?.addEventListener('click', async () => {
-    const btn = $('#btnSyncBackupToCloud');
-    btn.disabled = true;
-    btn.textContent = '🚀 Syncing Studio Backup to Supabase...';
-    try {
-      const res = await window.StudioDB.syncStudioBackupToCloud();
-      showToast(`🎉 Uploaded ${res.projectsCount} projects and studio records to Supabase!`, 'success');
-      await loadProjects();
-      renderAll();
-      await updateCloudModalStatus();
-    } catch(err) {
-      showToast('Sync failed: ' + err.message, 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = '🚀 Sync Studio Backup to Supabase';
-    }
-  });
-
-  $('#btnUploadLocalToCloud').addEventListener('click', async () => {
-    const btn = $('#btnUploadLocalToCloud');
-    btn.disabled = true;
-    btn.textContent = 'Uploading...';
-    try {
-      const res = await window.StudioDB.migrateLocalDataToCloud();
-      showToast(`Uploaded ${res.projectsCount} projects and ${res.kvCount} settings/invoices to cloud!`, 'success');
-      await updateCloudModalStatus();
-    } catch(err) {
-      showToast('Upload failed: ' + err.message, 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = '⬆️ Push Local to Cloud';
-    }
-  });
-
-  $('#btnPullCloudToLocal').addEventListener('click', async () => {
-    const btn = $('#btnPullCloudToLocal');
-    btn.disabled = true;
-    btn.textContent = 'Fetching...';
-    try {
-      if (window.StudioDB && window.StudioDB.pullCloudToLocal) {
-        await window.StudioDB.pullCloudToLocal();
-      }
-      await loadProjects({ throwOnError: true });
-      renderAll();
-      await updateCloudModalStatus();
-      showToast('Synced fresh data from Supabase cloud database!', 'success');
-    } catch(err) {
-      await updateCloudModalStatus();
-      showToast('Fetch failed: ' + err.message, 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = '⬇️ Pull Cloud to Local';
+  // Keep header connection status tooltip in sync
+  window.addEventListener('studio:db-status', (e) => {
+    const statusPill = $('#headerCloudStatus');
+    if (statusPill && e.detail && e.detail.message) {
+      statusPill.title = e.detail.message;
     }
   });
 
@@ -2869,10 +2700,6 @@
     await loadProjects();
     renderAll();
     showToast('⚡ Live sync: records updated from cloud', 'normal');
-  });
-
-  window.addEventListener('studio:db-status', () => {
-    updateCloudModalStatus();
   });
 
   // ---- UNIFIED DATA & CSV HUB ----
@@ -3199,9 +3026,6 @@
   });
   dataModalOverlay.addEventListener('click', e => {
     if (e.target === dataModalOverlay) closeAllModalsInternal();
-  });
-  cloudModalOverlay.addEventListener('click', e => {
-    if (e.target === cloudModalOverlay) closeAllModalsInternal();
   });
   invoiceModalOverlay.addEventListener('click', e => {
     if (e.target === invoiceModalOverlay) window.closeInvoiceModal();

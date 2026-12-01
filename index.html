@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LUMINOSITY — Studio Portal</title>
+<script src="assets/js/auth.js"></script>
+<script>
+  if (window.LuminosityAuth) window.LuminosityAuth.clearSession();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&family=Urbanist:wght@400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -179,7 +183,7 @@
   .portal-input {
     width: 100%; background: #141210;
     border: 1px solid var(--border-highlight);
-    border-radius: 10px; padding: 12px 16px;
+    border-radius: 10px; padding: 12px 44px 12px 16px;
     color: var(--text-primary); font-family: var(--font-mono); font-size: 14px;
     outline: none; transition: all 0.25s var(--ease-out);
     letter-spacing: 0.1em;
@@ -187,6 +191,49 @@
   .portal-input:focus {
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-dim), 0 0 20px rgba(217, 164, 99, 0.2);
+  }
+
+  .input-field-box {
+    position: relative;
+    width: 100%;
+  }
+  .portal-input.is-error {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18), 0 0 18px rgba(239, 68, 68, 0.22);
+    animation: inputShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  }
+  @keyframes inputShake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+  }
+  .toggle-pass-btn {
+    position: absolute; top: 50%; right: 10px;
+    transform: translateY(-50%);
+    background: transparent; border: none;
+    color: var(--text-muted); cursor: pointer;
+    padding: 4px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    transition: color 0.2s ease, background-color 0.2s ease;
+  }
+  .toggle-pass-btn:hover {
+    color: var(--accent);
+    background: rgba(217, 164, 99, 0.08);
+  }
+  .input-error {
+    min-height: 16px;
+    margin-top: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: #f87171;
+    letter-spacing: 0.02em;
+    opacity: 0;
+    transform: translateY(-2px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .input-error.visible {
+    opacity: 1;
+    transform: translateY(0);
   }
 
   /* Center Enter Portal Button */
@@ -399,7 +446,13 @@
       <form class="login-form" id="loginForm" onsubmit="event.preventDefault(); triggerCinematicLogin();">
         <div class="input-wrapper">
           <label class="input-label" for="passKey">Studio Access Passcode</label>
-          <input type="password" id="passKey" class="portal-input" placeholder="••••••••••••" value="luminav2026" autocomplete="current-password">
+          <div class="input-field-box">
+            <input type="password" id="passKey" class="portal-input" placeholder="Enter passcode" autocomplete="current-password" autofocus>
+            <button type="button" class="toggle-pass-btn" id="togglePassBtn" aria-label="Show passcode" title="Show passcode">
+              <svg id="togglePassEye" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <div class="input-error" id="loginError" role="alert" aria-live="polite"></div>
         </div>
 
         <button type="submit" class="portal-btn" id="loginBtn" title="Launch Luminosity Studio">
@@ -506,9 +559,56 @@
 
   // ---- 2. CINEMATIC LUXURY SHUTTER REVEAL ENGINE ----
   let isNavigating = false;
+  const passInput = document.getElementById('passKey');
+  const loginError = document.getElementById('loginError');
+  const togglePassBtn = document.getElementById('togglePassBtn');
+  const togglePassEye = document.getElementById('togglePassEye');
+
+  function clearLoginError() {
+    passInput.classList.remove('is-error');
+    loginError.classList.remove('visible');
+    loginError.textContent = '';
+  }
+
+  function showLoginError(message) {
+    passInput.classList.remove('is-error');
+    void passInput.offsetWidth; // Force reflow so repeated invalid submits replay shake
+    passInput.classList.add('is-error');
+    loginError.textContent = message;
+    loginError.classList.add('visible');
+    passInput.focus();
+    if (passInput.value.length > 0) passInput.select();
+  }
+
+  passInput.addEventListener('input', clearLoginError);
+
+  togglePassBtn.addEventListener('click', function() {
+    const showing = passInput.type === 'text';
+    passInput.type = showing ? 'password' : 'text';
+    togglePassBtn.setAttribute('aria-label', showing ? 'Show passcode' : 'Hide passcode');
+    togglePassBtn.title = showing ? 'Show passcode' : 'Hide passcode';
+    togglePassEye.innerHTML = showing
+      ? '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'
+      : '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>';
+  });
+
+  window.addEventListener('pageshow', function() {
+    if (window.LuminosityAuth) window.LuminosityAuth.clearSession();
+    isNavigating = false;
+  });
 
   window.triggerCinematicLogin = function() {
     if (isNavigating) return;
+    const enteredPasscode = passInput.value;
+    if (!window.LuminosityAuth || !window.LuminosityAuth.verifyPasscode(enteredPasscode)) {
+      showLoginError(enteredPasscode.length === 0
+        ? 'Please enter the studio passcode.'
+        : 'Incorrect passcode. Access denied.');
+      return;
+    }
+
+    clearLoginError();
+    window.LuminosityAuth.grantSession();
     isNavigating = true;
 
     const loginBtn = document.getElementById('loginBtn');
