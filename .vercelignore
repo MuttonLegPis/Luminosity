@@ -1,0 +1,7 @@
+.git
+.planning
+backups
+builds
+README.md
+LICENSE
+supabase-schema.sql
