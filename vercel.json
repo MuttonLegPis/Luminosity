@@ -8,8 +8,9 @@
   "rewrites": [
     { "source": "/", "destination": "/index.html" },
     { "source": "/tracker", "destination": "/tracker.html" },
-    { "source": "/invoices", "destination": "/invoices.html" }
-  ],
+    { "source": "/invoices", "destination": "/invoices.html" },
+    {"source": "/special","destination": "https://MuttonLegPis.github.io/Birthday-assignment/"}
+    ],
   "headers": [
     {
       "source": "/(.*)",
