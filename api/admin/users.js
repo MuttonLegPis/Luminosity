@@ -243,6 +243,151 @@ async function handlePost(req, res, supabaseUrl, serviceRoleKey) {
   return res.status(201).json({ user });
 }
 
+async function handlePatch(req, res, supabaseUrl, serviceRoleKey) {
+  const body = await readJsonBody(req);
+  if (!body || typeof body !== 'object') {
+    return res.status(400).json({ error: 'Invalid JSON request body.' });
+  }
+
+  const userId = String(body.userId || '').trim();
+  if (!userId) {
+    return res.status(400).json({ error: 'Missing userId.' });
+  }
+
+  const hasPassword = body.password !== undefined;
+  const hasIsActive = body.isActive !== undefined;
+  const hasDisplayName = body.displayName !== undefined;
+
+  if (!hasPassword && !hasIsActive && !hasDisplayName) {
+    return res.status(400).json({ error: 'No fields to update.' });
+  }
+
+  if (hasPassword && (typeof body.password !== 'string' || body.password.length < 8)) {
+    return res.status(400).json({ error: PASSWORD_MIN_LEN_ERROR });
+  }
+
+  if (hasIsActive && typeof body.isActive !== 'boolean') {
+    return res.status(400).json({ error: 'isActive must be a boolean.' });
+  }
+
+  const authPatch = {};
+  if (hasPassword) {
+    authPatch.password = body.password;
+  }
+  if (hasIsActive) {
+    authPatch.ban_duration = body.isActive === false ? '876000h' : 'none';
+  }
+  if (hasDisplayName) {
+    authPatch.user_metadata = {
+      display_name: String(body.displayName || '').trim().slice(0, 120)
+    };
+  }
+
+  if (Object.keys(authPatch).length > 0) {
+    const authUpdateRes = await fetch(`${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+      method: 'PUT',
+      headers: serviceHeaders(serviceRoleKey, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify(authPatch)
+    });
+
+    if (!authUpdateRes.ok) {
+      const errData = await parseJsonSafe(authUpdateRes);
+      if (authUpdateRes.status === 404) {
+        return res.status(404).json({ error: 'Studio user not found.' });
+      }
+      return res.status(502).json({
+        error: (errData && (errData.msg || errData.message || errData.error)) || 'Failed to update studio authentication record.'
+      });
+    }
+  }
+
+  let updatedRow = null;
+  if (hasIsActive || hasDisplayName) {
+    const profilePatch = {};
+    if (hasIsActive) profilePatch.is_active = body.isActive;
+    if (hasDisplayName) profilePatch.display_name = String(body.displayName || '').trim().slice(0, 120);
+
+    const profileRes = await fetch(
+      `${supabaseUrl}/rest/v1/studio_profiles?user_id=eq.${encodeURIComponent(userId)}`,
+      {
+        method: 'PATCH',
+        headers: serviceHeaders(serviceRoleKey, {
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation'
+        }),
+        body: JSON.stringify(profilePatch)
+      }
+    );
+
+    if (!profileRes.ok) {
+      return res.status(502).json({ error: 'Failed to update studio profile.' });
+    }
+
+    const profileRows = await parseJsonSafe(profileRes);
+    updatedRow = Array.isArray(profileRows) ? profileRows[0] : profileRows;
+  } else {
+    const lookupRes = await fetch(
+      `${supabaseUrl}/rest/v1/studio_profiles?user_id=eq.${encodeURIComponent(userId)}&select=user_id,studio_user_id,display_name,is_active,created_at&limit=1`,
+      {
+        method: 'GET',
+        headers: serviceHeaders(serviceRoleKey)
+      }
+    );
+    if (lookupRes.ok) {
+      const rows = await parseJsonSafe(lookupRes);
+      if (Array.isArray(rows) && rows.length > 0) {
+        updatedRow = rows[0];
+      }
+    }
+  }
+
+  return res.status(200).json({
+    user: mapProfileRow(updatedRow, { id: userId })
+  });
+}
+
+async function handleDelete(req, res, supabaseUrl, serviceRoleKey) {
+  let userId = req && req.query && req.query.userId ? String(req.query.userId).trim() : '';
+
+  if (!userId && req && req.url && req.url.includes('?')) {
+    try {
+      const parsed = new URL(req.url, 'http://localhost');
+      userId = String(parsed.searchParams.get('userId') || '').trim();
+    } catch (_) {
+      userId = '';
+    }
+  }
+
+  if (!userId) {
+    const body = await readJsonBody(req);
+    if (!body || typeof body !== 'object') {
+      return res.status(400).json({ error: 'Invalid JSON request body.' });
+    }
+    userId = String(body.userId || '').trim();
+  }
+
+  if (!userId) {
+    return res.status(400).json({ error: 'Missing userId.' });
+  }
+
+  const deleteRes = await fetch(`${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+    headers: serviceHeaders(serviceRoleKey)
+  });
+
+  if (!deleteRes.ok) {
+    if (deleteRes.status === 404) {
+      return res.status(404).json({ error: 'Studio user not found.' });
+    }
+    return res.status(502).json({ error: 'Failed to delete studio user.' });
+  }
+
+  return res.status(200).json({
+    success: true,
+    deletedUserId: userId
+  });
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Type', 'application/json');
@@ -272,6 +417,12 @@ module.exports = async function handler(req, res) {
     }
     if (method === 'POST') {
       return await handlePost(req, res, supabaseUrl, serviceRoleKey);
+    }
+    if (method === 'PATCH') {
+      return await handlePatch(req, res, supabaseUrl, serviceRoleKey);
+    }
+    if (method === 'DELETE') {
+      return await handleDelete(req, res, supabaseUrl, serviceRoleKey);
     }
     return res.status(405).json({ error: 'Method not allowed.' });
   } catch (_) {

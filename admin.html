@@ -579,6 +579,56 @@
     </main>
   </div>
 
+  <!-- RESET PASSWORD MODAL -->
+  <div class="modal-overlay" id="resetPasswordModalOverlay">
+    <div class="modal-container" role="dialog" aria-modal="true" aria-labelledby="resetPasswordTitle">
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title" id="resetPasswordTitle">Reset Password</h2>
+          <div class="section-caption" id="resetTargetStudioId"></div>
+        </div>
+        <button type="button" class="modal-close" id="closeResetModalBtn" aria-label="Close dialog" title="Close dialog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <form id="resetPasswordForm" novalidate>
+        <div class="input-wrapper">
+          <label class="input-label" for="resetNewPassword">New Password</label>
+          <div class="input-field-box">
+            <input type="password" id="resetNewPassword" class="portal-input portal-input--with-toggle" minlength="8" autocomplete="new-password" placeholder="Minimum 8 characters">
+            <button type="button" class="toggle-pass-btn" id="toggleResetPassBtn" aria-label="Show password" title="Show password">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <div class="input-error" id="resetPasswordError" role="alert" aria-live="polite"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="cancelResetPasswordBtn">Keep Current Password</button>
+          <button type="submit" class="btn btn-primary" id="confirmResetPasswordBtn">Update Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DELETE USER CONFIRMATION MODAL -->
+  <div class="modal-overlay" id="deleteUserModalOverlay">
+    <div class="modal-container confirm-box" role="dialog" aria-modal="true" aria-labelledby="deleteUserTitle">
+      <div class="modal-head">
+        <h2 class="modal-title" id="deleteUserTitle">Delete Studio User</h2>
+        <button type="button" class="modal-close" id="closeDeleteModalBtn" aria-label="Close dialog" title="Close dialog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p class="confirm-msg" id="deleteUserMessage"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="cancelDeleteUserBtn">Keep User</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteUserBtn">Confirm Delete</button>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST CONTAINER -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
@@ -596,7 +646,9 @@
   const state = {
     secret: '',
     users: [],
-    loadingUsers: false
+    loadingUsers: false,
+    activeResetUser: null,
+    activeDeleteUser: null
   };
 
   const dom = {
@@ -620,6 +672,20 @@
     usersTableWrapper: document.getElementById('usersTableWrapper'),
     usersTableBody: document.getElementById('usersTableBody'),
     usersEmptyState: document.getElementById('usersEmptyState'),
+    resetPasswordModalOverlay: document.getElementById('resetPasswordModalOverlay'),
+    resetTargetStudioId: document.getElementById('resetTargetStudioId'),
+    closeResetModalBtn: document.getElementById('closeResetModalBtn'),
+    resetPasswordForm: document.getElementById('resetPasswordForm'),
+    resetNewPassword: document.getElementById('resetNewPassword'),
+    toggleResetPassBtn: document.getElementById('toggleResetPassBtn'),
+    resetPasswordError: document.getElementById('resetPasswordError'),
+    cancelResetPasswordBtn: document.getElementById('cancelResetPasswordBtn'),
+    confirmResetPasswordBtn: document.getElementById('confirmResetPasswordBtn'),
+    deleteUserModalOverlay: document.getElementById('deleteUserModalOverlay'),
+    closeDeleteModalBtn: document.getElementById('closeDeleteModalBtn'),
+    deleteUserMessage: document.getElementById('deleteUserMessage'),
+    cancelDeleteUserBtn: document.getElementById('cancelDeleteUserBtn'),
+    confirmDeleteUserBtn: document.getElementById('confirmDeleteUserBtn'),
     toastContainer: document.getElementById('toastContainer')
   };
 
@@ -751,6 +817,8 @@
         : '<span class="badge-chip muted">Disabled</span>';
       const safeDate = escapeHTML(formatDateOnly(u.createdAt));
 
+      const toggleLabel = u.isActive ? 'Disable' : 'Enable';
+
       return (
         '<tr>' +
           '<td class="user-handle">' + safeHandle + '</td>' +
@@ -760,6 +828,7 @@
           '<td>' +
             '<div class="row-actions">' +
               '<button type="button" class="btn btn-sm" data-action="reset-password" data-user-id="' + safeId + '" data-studio-id="' + safeHandle + '">Reset Password</button>' +
+              '<button type="button" class="btn btn-sm" data-action="toggle-status" data-user-id="' + safeId + '" data-studio-id="' + safeHandle + '" data-is-active="' + (u.isActive ? 'true' : 'false') + '">' + toggleLabel + '</button>' +
               '<button type="button" class="btn btn-sm btn-danger" data-action="delete-user" data-user-id="' + safeId + '" data-studio-id="' + safeHandle + '">Delete User</button>' +
             '</div>' +
           '</td>' +
@@ -800,6 +869,7 @@
   }
 
   function lockConsole(errorMsg) {
+    closeAllModals();
     state.secret = '';
     state.users = [];
     safeSessionRemove(SESSION_ADMIN_SECRET_KEY);
@@ -812,6 +882,70 @@
     } else {
       clearAlert(dom.adminGateError, [dom.adminSecretInput]);
       dom.adminSecretInput.focus();
+    }
+  }
+
+  function closeAllModals() {
+    state.activeResetUser = null;
+    state.activeDeleteUser = null;
+    dom.resetPasswordModalOverlay.classList.remove('open');
+    dom.deleteUserModalOverlay.classList.remove('open');
+    document.body.classList.remove('modal-open');
+    dom.resetNewPassword.value = '';
+    dom.resetNewPassword.type = 'password';
+    dom.toggleResetPassBtn.setAttribute('aria-label', 'Show password');
+    dom.toggleResetPassBtn.title = 'Show password';
+    dom.toggleResetPassBtn.innerHTML = EYE_OPEN_SVG;
+    clearAlert(dom.resetPasswordError, [dom.resetNewPassword]);
+  }
+
+  function openResetPasswordModal(userId, studioUserId) {
+    closeAllModals();
+    state.activeResetUser = { id: userId, studioUserId: studioUserId };
+    dom.resetTargetStudioId.textContent = 'Account: ' + studioUserId;
+    dom.resetPasswordModalOverlay.classList.add('open');
+    document.body.classList.add('modal-open');
+    dom.resetNewPassword.focus();
+  }
+
+  function openDeleteUserModal(userId, studioUserId) {
+    closeAllModals();
+    state.activeDeleteUser = { id: userId, studioUserId: studioUserId };
+    dom.deleteUserMessage.textContent =
+      'Permanently delete user "' + studioUserId + '" and revoke studio access? All records owned by this user will be removed or inaccessible. This action cannot be undone.';
+    dom.deleteUserModalOverlay.classList.add('open');
+    document.body.classList.add('modal-open');
+    dom.cancelDeleteUserBtn.focus();
+  }
+
+  async function handleStatusToggle(btn, userId, studioUserId, currentActive) {
+    const nextActive = !currentActive;
+    btn.disabled = true;
+    try {
+      const resp = await apiRequest('PATCH', {
+        userId: userId,
+        isActive: nextActive
+      });
+
+      if (resp.status === 401) {
+        lockConsole(resp.data.error || 'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.');
+        return;
+      }
+
+      if (!resp.ok) {
+        showToast(resp.data.error || 'Failed to update account status.', 'error');
+        return;
+      }
+
+      showToast(
+        (nextActive ? 'Enabled' : 'Disabled') + ' studio account "' + studioUserId + '".',
+        'success'
+      );
+      await fetchUsersList();
+    } catch (_) {
+      showToast('Unable to reach studio authentication service. Refresh the page or check server configuration.', 'error');
+    } finally {
+      btn.disabled = false;
     }
   }
 
@@ -940,6 +1074,134 @@
 
   wirePasswordToggle(dom.toggleAdminKeyBtn, dom.adminSecretInput, 'Show admin key', 'Hide admin key');
   wirePasswordToggle(dom.toggleCreatePassBtn, dom.newPassword, 'Show password', 'Hide password');
+  wirePasswordToggle(dom.toggleResetPassBtn, dom.resetNewPassword, 'Show password', 'Hide password');
+
+  dom.usersTableBody.addEventListener('click', function (event) {
+    const btn = event.target.closest('button[data-action]');
+    if (!btn) return;
+    const action = btn.getAttribute('data-action');
+    const userId = btn.getAttribute('data-user-id') || '';
+    const studioUserId = btn.getAttribute('data-studio-id') || '';
+    if (!userId) return;
+
+    if (action === 'reset-password') {
+      openResetPasswordModal(userId, studioUserId);
+    } else if (action === 'toggle-status') {
+      const currentActive = btn.getAttribute('data-is-active') !== 'false';
+      handleStatusToggle(btn, userId, studioUserId, currentActive);
+    } else if (action === 'delete-user') {
+      openDeleteUserModal(userId, studioUserId);
+    }
+  });
+
+  dom.resetNewPassword.addEventListener('input', function () {
+    clearAlert(dom.resetPasswordError, [dom.resetNewPassword]);
+  });
+
+  dom.resetPasswordForm.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    if (!state.activeResetUser) return;
+
+    const newPassword = dom.resetNewPassword.value;
+    if (newPassword.length < 8) {
+      showAlert(dom.resetPasswordError, PASSWORD_MIN_ERROR, dom.resetNewPassword);
+      return;
+    }
+
+    clearAlert(dom.resetPasswordError, [dom.resetNewPassword]);
+    dom.confirmResetPasswordBtn.disabled = true;
+    dom.confirmResetPasswordBtn.textContent = 'Updating...';
+
+    const target = state.activeResetUser;
+    try {
+      const resp = await apiRequest('PATCH', {
+        userId: target.id,
+        password: newPassword
+      });
+
+      if (resp.status === 401) {
+        lockConsole(resp.data.error || 'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.');
+        return;
+      }
+
+      if (!resp.ok) {
+        showAlert(
+          dom.resetPasswordError,
+          resp.data.error || 'Failed to update password.',
+          dom.resetNewPassword
+        );
+        return;
+      }
+
+      closeAllModals();
+      showToast('Password updated for "' + target.studioUserId + '".', 'success');
+    } catch (_) {
+      showAlert(
+        dom.resetPasswordError,
+        'Unable to reach studio authentication service. Refresh the page or check server configuration.',
+        dom.resetNewPassword
+      );
+    } finally {
+      dom.confirmResetPasswordBtn.disabled = false;
+      dom.confirmResetPasswordBtn.textContent = 'Update Password';
+    }
+  });
+
+  dom.confirmDeleteUserBtn.addEventListener('click', async function () {
+    if (!state.activeDeleteUser) return;
+    const target = state.activeDeleteUser;
+    dom.confirmDeleteUserBtn.disabled = true;
+    dom.confirmDeleteUserBtn.textContent = 'Deleting...';
+
+    try {
+      const resp = await apiRequest('DELETE', { userId: target.id });
+
+      if (resp.status === 401) {
+        lockConsole(resp.data.error || 'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.');
+        return;
+      }
+
+      if (!resp.ok) {
+        showToast(resp.data.error || 'Failed to delete studio user.', 'error');
+        return;
+      }
+
+      closeAllModals();
+      showToast('Deleted studio user "' + target.studioUserId + '".', 'success');
+      await fetchUsersList();
+    } catch (_) {
+      showToast('Unable to reach studio authentication service. Refresh the page or check server configuration.', 'error');
+    } finally {
+      dom.confirmDeleteUserBtn.disabled = false;
+      dom.confirmDeleteUserBtn.textContent = 'Confirm Delete';
+    }
+  });
+
+  [
+    dom.closeResetModalBtn,
+    dom.cancelResetPasswordBtn,
+    dom.closeDeleteModalBtn,
+    dom.cancelDeleteUserBtn
+  ].forEach(function (btn) {
+    btn.addEventListener('click', closeAllModals);
+  });
+
+  [dom.resetPasswordModalOverlay, dom.deleteUserModalOverlay].forEach(function (overlay) {
+    overlay.addEventListener('click', function (event) {
+      if (event.target === overlay) {
+        closeAllModals();
+      }
+    });
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && (
+      dom.resetPasswordModalOverlay.classList.contains('open') ||
+      dom.deleteUserModalOverlay.classList.contains('open')
+    )) {
+      closeAllModals();
+    }
+  });
 
   // Restore unlocked console if tab session already holds a valid secret
   (async function bootstrapAdminSession() {
