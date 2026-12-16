@@ -14,16 +14,11 @@
   const STORAGE_BACKUP_KEY = 'projects-data-backup';
   const STORAGE_PREFIX = 'invoiceApp:';
 
-  const LS_URL_KEY = 'luminosity_supabase_url';
-  const LS_KEY_KEY = 'luminosity_supabase_key';
   const LS_DISABLED_KEY = 'luminosity_cloud_disabled';
   const LS_PROJECTS_DIRTY_KEY = 'luminosity_projects_dirty';
   const LS_DELETED_PROJECTS_KEY = 'luminosity_deleted_projects';
   const LS_CLEAR_PENDING_KEY = 'luminosity_projects_clear_pending';
   const TRANSIENT_KV_KEYS = new Set(['diagnostic:write-test', 'diagnostic:last-load', 'incoming_project']);
-
-  const HARDCODED_SUPABASE_URL = 'https://gtffdgujtkoqaprkohca.supabase.co';
-  const HARDCODED_SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd0ZmZkZ3VqdGtvcWFwcmtvaGNhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxODIwNzcsImV4cCI6MjEwNTc1ODA3N30.atwFY20fXNW3bOwEYp7DqmLghkVWfvGQNHcoDfPIIWc';
 
   const TAB_CLIENT_ID = 'tab_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
   const MAX_TRACKED_ECHOES = 250;
@@ -31,6 +26,7 @@
   const state = {
     url: '',
     key: '',
+    userId: null,
     client: null,
     status: 'unconfigured', // 'unconfigured' | 'connecting' | 'connected' | 'syncing' | 'offline' | 'error'
     statusMessage: 'Connecting to Cloud Database...',
@@ -41,6 +37,7 @@
   };
 
   let initPromise = null;
+  let initInFlight = false;
   let activeSyncPromise = null;
 
   const localProjectWrites = new Map(); // id -> updated_at
@@ -269,13 +266,13 @@
   }
 
   async function ensureReady() {
-    if (state.status === 'error') {
+    if (state.status === 'error' && !initInFlight) {
       initPromise = null;
     }
 
     if (activeSyncPromise) {
       try { await activeSyncPromise; } catch (e) {}
-      if (state.status === 'error') {
+      if (state.status === 'error' && !initInFlight) {
         initPromise = null;
       }
     }
@@ -289,80 +286,117 @@
 
   // ---- INITIALIZATION ----
   async function init() {
-    migrateLegacyProjectsCache();
-
     if (initPromise) return initPromise;
 
+    initInFlight = true;
     initPromise = (async () => {
-      if (isCloudDisabled()) {
-        removeRealtimeChannel();
-        state.client = null;
+      try {
+        if (isCloudDisabled()) {
+          removeRealtimeChannel();
+          state.client = null;
+          state.userId = null;
+          state.url = '';
+          state.key = '';
+          setStatus('unconfigured', 'Cloud Not Configured (Using Local Storage)');
+          initPromise = null;
+          return false;
+        }
+
+        const auth = window.LuminosityAuth;
+        const session = auth && typeof auth.getSession === 'function' ? auth.getSession() : null;
+        const isAuthValid = auth && typeof auth.isAuthenticated === 'function'
+          ? auth.isAuthenticated()
+          : Boolean(session && session.access_token && session.user && session.user.id);
+
+        if (!isAuthValid || !session || !session.access_token || !session.user || !session.user.id) {
+          removeRealtimeChannel();
+          state.client = null;
+          state.userId = null;
+          setStatus('error', 'Authentication required');
+          initPromise = null;
+          return false;
+        }
+
+        if (typeof auth.ensureUserCacheIsolation === 'function') {
+          auth.ensureUserCacheIsolation();
+        }
+        state.userId = session.user.id;
+        migrateLegacyProjectsCache();
+
+        setStatus('connecting', 'Connecting to Supabase...');
         state.url = '';
         state.key = '';
-        setStatus('unconfigured', 'Cloud Not Configured (Using Local Storage)');
-        initPromise = null;
-        return false;
-      }
+        let configErrorMessage = '';
 
-      const savedUrl = (safeLSGet(LS_URL_KEY) || '').trim();
-      const savedKey = (safeLSGet(LS_KEY_KEY) || '').trim();
-
-      if (savedUrl && savedKey) {
-        state.url = savedUrl;
-        state.key = savedKey;
-      } else {
-        // 1. Try runtime environment config from Vercel /api/config
         try {
           const res = await fetch('/api/config');
-          if (res.ok) {
-            const cfg = await res.json();
-            if (cfg && cfg.supabaseUrl && cfg.supabaseAnonKey) {
-              state.url = String(cfg.supabaseUrl).trim();
-              state.key = String(cfg.supabaseAnonKey).trim();
-            }
+          let cfg = null;
+          try {
+            cfg = await res.json();
+          } catch (_) {
+            cfg = null;
+          }
+          if (res.ok && cfg && cfg.configured && cfg.supabaseUrl && cfg.supabaseAnonKey) {
+            state.url = String(cfg.supabaseUrl).trim();
+            state.key = String(cfg.supabaseAnonKey).trim();
+          } else if (cfg && cfg.error) {
+            configErrorMessage = String(cfg.error);
           }
         } catch (e) {
-          // Direct file launch or API endpoint unavailable
+          configErrorMessage = 'Unable to reach studio authentication service. Refresh the page or check server configuration.';
         }
 
-        // 2. Fallback to bundled Supabase project config (until SEC-05)
         if (!state.url || !state.key) {
-          state.url = HARDCODED_SUPABASE_URL;
-          state.key = HARDCODED_SUPABASE_KEY;
+          removeRealtimeChannel();
+          state.client = null;
+          setStatus('error', configErrorMessage || 'Supabase runtime environment variables are not configured.');
+          initPromise = null;
+          return false;
         }
-      }
 
-      if (typeof window.supabase === 'undefined') {
-        state.client = null;
-        setStatus('offline', 'Supabase JS library not loaded');
-        initPromise = null;
-        return false;
-      }
-
-      try {
-        setStatus('connecting', 'Connecting to Supabase...');
-        removeRealtimeChannel();
-        const client = window.supabase.createClient(state.url, state.key, {
-          auth: { persistSession: false }
-        });
-
-        await verifyCloudSchema(client);
-
-        state.client = client;
-        setStatus('connected', 'Cloud Database Active');
-        setupRealtime();
-        await refreshCloudStats();
-        return true;
-      } catch (err) {
-        console.error('Failed to initialize Supabase client:', err);
-        state.client = null;
-        if (err && err.isSchemaMissing) {
-          setStatus('error', 'Schema missing: run supabase-schema.sql');
-        } else {
-          setStatus('error', 'Cloud Connection Error: ' + (err?.message || 'Check network/credentials'));
+        if (typeof window.supabase === 'undefined') {
+          state.client = null;
+          setStatus('offline', 'Supabase JS library not loaded');
+          initPromise = null;
+          return false;
         }
-        initPromise = null;
-        return false;
+
+        try {
+          removeRealtimeChannel();
+          const client = window.supabase.createClient(state.url, state.key, {
+            auth: { persistSession: false, autoRefreshToken: false }
+          });
+
+          const { error: sessionErr } = await client.auth.setSession({
+            access_token: session.access_token,
+            refresh_token: session.refresh_token || ''
+          });
+          if (sessionErr) throw sessionErr;
+
+          if (client.realtime && typeof client.realtime.setAuth === 'function') {
+            client.realtime.setAuth(session.access_token);
+          }
+
+          await verifyCloudSchema(client);
+
+          state.client = client;
+          setStatus('connected', 'Cloud Database Active');
+          setupRealtime();
+          await refreshCloudStats();
+          return true;
+        } catch (err) {
+          console.error('Failed to initialize Supabase client:', err);
+          state.client = null;
+          if (err && err.isSchemaMissing) {
+            setStatus('error', 'Schema missing: run supabase-schema.sql');
+          } else {
+            setStatus('error', 'Cloud Connection Error: ' + (err?.message || 'Check network/credentials'));
+          }
+          initPromise = null;
+          return false;
+        }
+      } finally {
+        initInFlight = false;
       }
     })();
 
@@ -381,6 +415,8 @@
           const eventType = payload && payload.eventType ? payload.eventType : '';
 
           if (eventType === 'DELETE') {
+            const oldUserId = payload.old && payload.old.user_id ? String(payload.old.user_id) : '';
+            if (oldUserId && state.userId && oldUserId !== state.userId) return;
             const delId = payload.old && payload.old.id ? String(payload.old.id) : '';
             if (delId && localProjectDeletes.has(delId)) {
               localProjectDeletes.delete(delId);
@@ -398,6 +434,9 @@
           }
 
           const row = payload && payload.new;
+          if (row && row.user_id && state.userId && String(row.user_id) !== state.userId) {
+            return;
+          }
           if (row && row.id) {
             const rowId = String(row.id);
             const trackedUpdatedAt = localProjectWrites.get(rowId);
@@ -431,6 +470,8 @@
           const eventType = payload && payload.eventType ? payload.eventType : '';
 
           if (eventType === 'DELETE') {
+            const oldUserId = payload.old && payload.old.user_id ? String(payload.old.user_id) : '';
+            if (oldUserId && state.userId && oldUserId !== state.userId) return;
             const delKey = payload.old && payload.old.key ? String(payload.old.key) : '';
             if (delKey && localKvDeletes.has(delKey)) {
               localKvDeletes.delete(delKey);
@@ -446,6 +487,9 @@
           }
 
           const row = payload && payload.new;
+          if (row && row.user_id && state.userId && String(row.user_id) !== state.userId) {
+            return;
+          }
           if (row && row.key) {
             const rowKey = String(row.key);
             const rowVal = row.value !== undefined && row.value !== null ? String(row.value) : '';
@@ -541,7 +585,7 @@
   function mapProjectToDb(p) {
     const id = ensureProjectId(p);
     if (p && !p.id) p.id = id;
-    return {
+    const row = {
       id: id,
       title: String((p && p.title) || ''),
       start_date: String((p && p.startDate) || ''),
@@ -555,6 +599,10 @@
       created_at: toDbTimestamp(p && p.createdAt),
       updated_at: toDbTimestamp(p && p.updatedAt)
     };
+    if (state.userId) {
+      row.user_id = state.userId;
+    }
+    return row;
   }
 
   function writeLocalProjectsCache(projectsList) {
@@ -601,7 +649,7 @@
 
       let { error } = await state.client.rpc('clear_all_projects');
       if (error && isMissingRpcError(error)) {
-        const res = await state.client.from('projects').delete().not('id', 'is', null);
+        const res = await state.client.from('projects').delete().eq('user_id', state.userId);
         error = res.error;
       }
       if (error) throw error;
@@ -688,7 +736,7 @@
         if (pendingDeletes.length > 0) {
           try {
             pendingDeletes.forEach(id => recordLocalProjectDelete(id));
-            const { error: delErr } = await state.client.from('projects').delete().in('id', pendingDeletes);
+            const { error: delErr } = await state.client.from('projects').delete().eq('user_id', state.userId).in('id', pendingDeletes);
             if (!delErr) {
               pendingDeletes.forEach(id => flushedDeleteIds.add(id));
               clearPendingDeletes();
@@ -721,6 +769,7 @@
           const { data, error } = await state.client
             .from('projects')
             .select('*')
+            .eq('user_id', state.userId)
             .order('created_at', { ascending: false });
 
           if (error) {
@@ -862,7 +911,7 @@
         if (rpcErr) {
           if (!isMissingRpcError(rpcErr)) throw rpcErr;
 
-          const { data: existing, error: listErr } = await state.client.from('projects').select('id');
+          const { data: existing, error: listErr } = await state.client.from('projects').select('id').eq('user_id', state.userId);
           if (listErr) throw listErr;
 
           const keepIds = new Set(dbRows.map(r => r.id));
@@ -870,7 +919,7 @@
 
           if (staleIds.length > 0) {
             staleIds.forEach(id => recordLocalProjectDelete(id));
-            const { error: delErr } = await state.client.from('projects').delete().in('id', staleIds);
+            const { error: delErr } = await state.client.from('projects').delete().eq('user_id', state.userId).in('id', staleIds);
             if (delErr) throw delErr;
           }
 
@@ -918,7 +967,7 @@
       try {
         setStatus('syncing', 'Deleting project...');
         recordLocalProjectDelete(cleanId);
-        const { error } = await state.client.from('projects').delete().eq('id', cleanId);
+        const { error } = await state.client.from('projects').delete().eq('user_id', state.userId).eq('id', cleanId);
         if (error) throw error;
 
         removePendingDelete(cleanId);
@@ -948,7 +997,7 @@
       const discount = Number(inv.discount) || 0;
       const advance = Number(inv.advance) || 0;
 
-      return {
+      const row = {
         id: String(inv.id),
         date: String(inv.date || ''),
         bill_name: String(inv.billName || ''),
@@ -962,6 +1011,10 @@
         total: subtotal - discount - advance,
         saved_at: Date.now()
       };
+      if (state.userId) {
+        row.user_id = state.userId;
+      }
+      return row;
     } catch (e) {
       return null;
     }
@@ -991,6 +1044,7 @@
         const { data, error } = await state.client
           .from('studio_kv')
           .select('value')
+          .eq('user_id', state.userId)
           .eq('key', key)
           .maybeSingle();
 
@@ -1037,11 +1091,12 @@
 
           const { error: kvErr } = await state.client.from('studio_kv').upsert(
             {
+              user_id: state.userId,
               key: key,
               value: valStr,
               updated_at: new Date().toISOString()
             },
-            { onConflict: 'key' }
+            { onConflict: 'user_id,key' }
           );
           if (kvErr) throw kvErr;
 
@@ -1051,11 +1106,12 @@
       } else {
         const { error } = await state.client.from('studio_kv').upsert(
           {
+            user_id: state.userId,
             key: key,
             value: valStr,
             updated_at: new Date().toISOString()
           },
-          { onConflict: 'key' }
+          { onConflict: 'user_id,key' }
         );
         if (error) throw error;
       }
@@ -1093,14 +1149,14 @@
         if (rpcErr) {
           if (!isMissingRpcError(rpcErr)) throw rpcErr;
 
-          const { error: kvErr } = await state.client.from('studio_kv').delete().eq('key', key);
+          const { error: kvErr } = await state.client.from('studio_kv').delete().eq('user_id', state.userId).eq('key', key);
           if (kvErr) throw kvErr;
 
-          const { error: invErr } = await state.client.from('invoices').delete().eq('id', invId);
+          const { error: invErr } = await state.client.from('invoices').delete().eq('user_id', state.userId).eq('id', invId);
           if (invErr) throw invErr;
         }
       } else {
-        const { error: kvErr } = await state.client.from('studio_kv').delete().eq('key', key);
+        const { error: kvErr } = await state.client.from('studio_kv').delete().eq('user_id', state.userId).eq('key', key);
         if (kvErr) throw kvErr;
       }
       return true;
@@ -1160,7 +1216,7 @@
 
     if (state.client) {
       try {
-        const { data, error } = await state.client.from('studio_kv').select('key');
+        const { data, error } = await state.client.from('studio_kv').select('key').eq('user_id', state.userId);
         if (error) {
           console.warn('Supabase listAllKeys error:', error.message);
         } else if (Array.isArray(data)) {
@@ -1205,7 +1261,7 @@
         if (typeof valStr !== 'string') continue;
 
         safeLSSet(STORAGE_PREFIX + relKey, valStr);
-        kvRows.push({ key: relKey, value: valStr, updated_at: nowIso });
+        kvRows.push({ user_id: state.userId, key: relKey, value: valStr, updated_at: nowIso });
 
         if (relKey.startsWith('invoice:') && relKey !== 'invoice:draft') {
           const invRow = buildInvoiceRow(valStr);
@@ -1239,14 +1295,14 @@
           if (!isMissingRpcError(rpcErr)) throw rpcErr;
 
           if (replaceExisting) {
-            const { error: delKvErr } = await state.client.from('studio_kv').delete().not('key', 'is', null);
+            const { error: delKvErr } = await state.client.from('studio_kv').delete().eq('user_id', state.userId);
             if (delKvErr) throw delKvErr;
-            const { error: delInvErr } = await state.client.from('invoices').delete().not('id', 'is', null);
+            const { error: delInvErr } = await state.client.from('invoices').delete().eq('user_id', state.userId);
             if (delInvErr) throw delInvErr;
           }
 
           if (kvRows.length > 0) {
-            const { error: kvErr } = await state.client.from('studio_kv').upsert(kvRows, { onConflict: 'key' });
+            const { error: kvErr } = await state.client.from('studio_kv').upsert(kvRows, { onConflict: 'user_id,key' });
             if (kvErr) throw kvErr;
           }
 
@@ -1266,9 +1322,6 @@
       }
     });
   }
-
-  // Run one-time legacy project cache migration immediately
-  migrateLegacyProjectsCache();
 
   // Public API exported to window
   window.StudioDB = {
