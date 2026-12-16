@@ -26,14 +26,14 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **SEC-01**: Eliminate DOM/stored XSS by validating `logoDataUrl` mime/base64 and assigning `.src` via DOM properties instead of `innerHTML` (`assets/js/invoices.js`)
 - [ ] **SEC-02**: Eliminate inline `onclick="...('${id}')"` interpolation XSS in `tracker.html` by switching to `data-*` attributes and delegated event listeners
 - [ ] **SEC-03**: Neutralize CSV formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`) on all CSV exports (`tracker.html`, `assets/js/invoices.js`)
-- [ ] **SEC-04**: Pin `@supabase/supabase-js` to an exact version with SRI `integrity` attributes, and add `Content-Security-Policy`, `Referrer-Policy`, and `Strict-Transport-Security` headers in `vercel.json`
+- [x] **SEC-04**: Pin `@supabase/supabase-js` to an exact version with SRI `integrity` attributes, and add `Content-Security-Policy`, `Referrer-Policy`, and `Strict-Transport-Security` headers in `vercel.json`
 - [x] **SEC-05**: Remove hardcoded Supabase fallback credentials from client JS (`assets/js/db.js`) and rely on `/api/config` (`api/config.js`) environment configuration
 
 ### Multi-User Authentication & Data Isolation
 
 - [x] **AUTH-01**: Admin can create and manage studio user accounts with unique user IDs and securely hashed passwords stored in PostgreSQL (no open self-registration)
-- [ ] **AUTH-02**: User can log in with user ID and password verified server-side, receiving an authenticated session that protects `tracker.html` and `invoices.html` (replacing hardcoded `'1234'` and client-only `sessionStorage`)
-- [ ] **AUTH-03**: User can log out cleanly, clearing session credentials and local user cache so switching users never leaks prior data
+- [x] **AUTH-02**: User can log in with user ID and password verified server-side, receiving an authenticated session that protects `tracker.html` and `invoices.html` (replacing hardcoded `'1234'` and client-only `sessionStorage`)
+- [x] **AUTH-03**: User can log out cleanly, clearing session credentials and local user cache so switching users never leaks prior data
 - [x] **AUTH-04**: Each user's projects, invoices, settings (`studio_kv`), and clients are strictly scoped by `user_id` and enforced by Supabase Row-Level Security (RLS) so users can only view and mutate their own records
 
 ### Quality-of-Life & New Features
@@ -83,11 +83,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SEC-01 | Phase 2 | Pending |
 | SEC-02 | Phase 2 | Pending |
 | SEC-03 | Phase 2 | Pending |
-| SEC-04 | Phase 1 | Pending |
+| SEC-04 | Phase 1 | Complete |
 | SEC-05 | Phase 1 | Complete |
 | AUTH-01 | Phase 1 | Complete |
-| AUTH-02 | Phase 1 | Pending |
-| AUTH-03 | Phase 1 | Pending |
+| AUTH-02 | Phase 1 | Complete |
+| AUTH-03 | Phase 1 | Complete |
 | AUTH-04 | Phase 1 | Complete |
 | QOL-01 | Phase 3 | Pending |
 | QOL-02 | Phase 3 | Pending |
