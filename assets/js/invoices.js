@@ -1084,11 +1084,19 @@
       }
 
       async function init() {
-        if (window.LuminosityAuth && typeof window.LuminosityAuth.ensureUserCacheIsolation === 'function') {
-          window.LuminosityAuth.ensureUserCacheIsolation();
+        const auth = window.LuminosityAuth;
+        if (auth && typeof auth.ensureUserCacheIsolation === 'function') {
+          auth.ensureUserCacheIsolation();
         }
-        if (window.LuminosityAuth && typeof window.LuminosityAuth.verifyServerSession === 'function') {
-          window.LuminosityAuth.verifyServerSession().catch(() => {});
+        if (auth && typeof auth.verifyServerSession === 'function') {
+          const nearExpiry = typeof auth.isSessionNearExpiry === 'function' && auth.isSessionNearExpiry(60);
+          const needsAuth = typeof auth.isAuthenticated === 'function' && !auth.isAuthenticated();
+          if (nearExpiry || needsAuth) {
+            const verifyRes = await auth.verifyServerSession();
+            if (verifyRes && verifyRes.valid === false) return;
+          } else {
+            auth.verifyServerSession().catch(() => {});
+          }
         }
 
         const logoutBtn = document.getElementById('logoutBtn');
