@@ -167,6 +167,38 @@
         });
       }
 
+      function isSafeLogoDataUrl(dataUrl) {
+        return typeof dataUrl === 'string' &&
+          /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl);
+      }
+
+      function renderLogoImage(container, dataUrl) {
+        if (!container) return;
+        container.textContent = '';
+        const img = document.createElement('img');
+        if (isSafeLogoDataUrl(dataUrl)) {
+          img.src = dataUrl;
+          img.alt = 'logo';
+        } else {
+          img.src = 'assets/images/logo-dark.png';
+          img.alt = 'Luminav Logo';
+          img.className = 'brand-logo-img';
+        }
+        container.appendChild(img);
+      }
+
+      function mergeSettingsFromJson(raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            settings = Object.assign(settings, parsed);
+            if (!isSafeLogoDataUrl(settings.logoDataUrl)) {
+              settings.logoDataUrl = '';
+            }
+          }
+        } catch (e) {}
+      }
+
       function initials(name) {
         if (!name) return 'L';
         const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -246,11 +278,7 @@
           : '<span class="empty-hint">Add your company details in Defaults</span>';
 
         const logoBox = document.getElementById('logoBox');
-        if (logoBox) {
-          logoBox.innerHTML = settings.logoDataUrl
-            ? `<img src="${settings.logoDataUrl}" alt="logo">`
-            : `<img src="assets/images/logo-dark.png" alt="Luminav Logo" class="brand-logo-img">`;
-        }
+        renderLogoImage(logoBox, settings.logoDataUrl);
 
         document.getElementById('metaDate').textContent = formatDisplayDate(invoice.date);
         document.getElementById('metaId').textContent = '#' + (invoice.id || '—');
@@ -408,11 +436,7 @@
         setVal('setCompanyEmail', settings.companyEmail || '');
         setVal('setTerms', settings.terms || '');
         const preview = document.getElementById('settingsLogoPreview');
-        if (preview) {
-          preview.innerHTML = settings.logoDataUrl
-            ? `<img src="${settings.logoDataUrl}" alt="logo">`
-            : `<img src="assets/images/logo-dark.png" alt="Luminav Logo" class="brand-logo-img">`;
-        }
+        renderLogoImage(preview, settings.logoDataUrl);
       }
 
       function setSettingsStatus(text) {
@@ -1104,7 +1128,8 @@
         window.addEventListener('studio:remote-kv-change', async () => {
           const s = await storeGet('settings');
           if (s) {
-            try { settings = Object.assign(settings, JSON.parse(s)); populateSettingsForm(); } catch (e) { }
+            mergeSettingsFromJson(s);
+            populateSettingsForm();
           }
           await updateSidebarSummary();
           const dbPanel = document.getElementById('panel-database');
@@ -1118,7 +1143,7 @@
 
         const savedSettings = await storeGet('settings');
         if (savedSettings) {
-          try { settings = Object.assign(settings, JSON.parse(savedSettings)); } catch (e) { }
+          mergeSettingsFromJson(savedSettings);
         }
         populateSettingsForm();
 
