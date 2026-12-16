@@ -18,10 +18,12 @@
     if (typeof html2pdf === 'undefined') {
       const s = document.createElement('script');
       s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+      s.integrity = 'sha384-Yv5O+t3uE3hunW8uyrbpPW3iw6/5/Y7HitWJBLgqfMoA36NogMmy+8wWZMpn3HWc';
+      s.crossOrigin = 'anonymous';
       document.head.appendChild(s);
     }
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js" integrity="sha384-V+KTTH5qFQ2FKXkwDJbJkd5KhuoOBeWMCGwL6IS/ahG129RyLqS6OGJVfo2DPCyJ" crossorigin="anonymous"></script>
   <script src="assets/js/db.js"></script>
   <link rel="stylesheet" href="assets/css/invoices.css">
 
@@ -166,10 +168,10 @@
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:6px;margin-left:auto;">
-          <a href="index.html" class="btn btn-ghost" style="font-size:11px;padding:4px 9px;border:1px solid rgba(255,255,255,0.12);border-radius:6px;text-decoration:none;color:var(--sidebar-text-dim);display:inline-flex;align-items:center;gap:4px;" title="Log Out of Luminosity">
+          <button type="button" id="logoutBtn" class="btn btn-ghost" style="font-size:11px;padding:4px 9px;border:1px solid rgba(255,255,255,0.12);border-radius:6px;color:var(--sidebar-text-dim);display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="Log Out of Luminosity">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
             Log Out
-          </a>
+          </button>
         </div>
       </div>
 

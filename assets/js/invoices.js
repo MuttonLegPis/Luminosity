@@ -1060,6 +1060,30 @@
       }
 
       async function init() {
+        if (window.LuminosityAuth && typeof window.LuminosityAuth.ensureUserCacheIsolation === 'function') {
+          window.LuminosityAuth.ensureUserCacheIsolation();
+        }
+        if (window.LuminosityAuth && typeof window.LuminosityAuth.verifyServerSession === 'function') {
+          window.LuminosityAuth.verifyServerSession().catch(() => {});
+        }
+
+        const logoutBtn = document.getElementById('logoutBtn');
+        if (logoutBtn) {
+          logoutBtn.addEventListener('click', async () => {
+            if (logoutBtn.disabled) return;
+            logoutBtn.disabled = true;
+            try {
+              if (window.LuminosityAuth && typeof window.LuminosityAuth.logout === 'function') {
+                await window.LuminosityAuth.logout();
+              } else {
+                window.location.replace('index.html');
+              }
+            } finally {
+              logoutBtn.disabled = false;
+            }
+          });
+        }
+
         const persistNote = document.getElementById('persistNote');
         const diag = await runPersistenceDiagnostic();
         if (persistNote) {
