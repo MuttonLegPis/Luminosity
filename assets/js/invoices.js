@@ -20,13 +20,30 @@
       }
       const hasLocalStorage = lsAvailable();
 
+      function getScopedStorageKey(baseKey) {
+        if (!baseKey) return null;
+        if (window.LuminosityAuth && typeof window.LuminosityAuth.getUserStorageKey === 'function') {
+          return window.LuminosityAuth.getUserStorageKey(baseKey);
+        }
+        return baseKey;
+      }
+
+      function getScopedStoragePrefix(basePrefix) {
+        if (window.LuminosityAuth && typeof window.LuminosityAuth.getUserStoragePrefix === 'function') {
+          const userPrefix = window.LuminosityAuth.getUserStoragePrefix();
+          return userPrefix ? (userPrefix + basePrefix) : null;
+        }
+        return basePrefix;
+      }
+
       async function storeGet(key) {
         if (window.StudioDB) {
           const val = await window.StudioDB.storeGet(key);
           if (val !== null && val !== undefined) return val;
         }
         if (hasLocalStorage) {
-          return localStorage.getItem(STORAGE_PREFIX + key);
+          const scopedKey = getScopedStorageKey(STORAGE_PREFIX + key);
+          return scopedKey ? localStorage.getItem(scopedKey) : null;
         }
         return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
       }
@@ -39,7 +56,9 @@
           return await window.StudioDB.storeSet(key, valStr);
         }
         if (hasLocalStorage) {
-          try { localStorage.setItem(STORAGE_PREFIX + key, valStr); return true; } catch (e) { return false; }
+          const scopedKey = getScopedStorageKey(STORAGE_PREFIX + key);
+          if (!scopedKey) return false;
+          try { localStorage.setItem(scopedKey, valStr); return true; } catch (e) { return false; }
         }
         memoryStore[key] = valStr; return true;
       }
@@ -47,7 +66,11 @@
         if (window.StudioDB) {
           return await window.StudioDB.storeDelete(key);
         }
-        if (hasLocalStorage) { localStorage.removeItem(STORAGE_PREFIX + key); return true; }
+        if (hasLocalStorage) {
+          const scopedKey = getScopedStorageKey(STORAGE_PREFIX + key);
+          if (scopedKey) localStorage.removeItem(scopedKey);
+          return true;
+        }
         delete memoryStore[key]; return true;
       }
       async function listAllKeys() {
@@ -55,10 +78,12 @@
           return await window.StudioDB.listAllKeys();
         }
         if (hasLocalStorage) {
+          const scopedPrefix = getScopedStoragePrefix(STORAGE_PREFIX);
+          if (!scopedPrefix) return [];
           const keys = [];
           for (let i = 0; i < localStorage.length; i++) {
             const k = localStorage.key(i);
-            if (k && k.indexOf(STORAGE_PREFIX) === 0) keys.push(k.slice(STORAGE_PREFIX.length));
+            if (k && k.indexOf(scopedPrefix) === 0) keys.push(k.slice(scopedPrefix.length));
           }
           return keys;
         }
@@ -583,7 +608,9 @@
           if (window.StudioDB && typeof window.StudioDB.loadProjects === 'function') {
             projectsList = await window.StudioDB.loadProjects();
           } else if (hasLocalStorage) {
-            const raw = localStorage.getItem('projects-data') || localStorage.getItem('shoots-data');
+            const projectsKey = getScopedStorageKey('projects-data');
+            const legacyKey = getScopedStorageKey('shoots-data');
+            const raw = (projectsKey && localStorage.getItem(projectsKey)) || (legacyKey && localStorage.getItem(legacyKey));
             if (raw) projectsList = JSON.parse(raw) || [];
           }
         } catch (e) {}
@@ -651,8 +678,11 @@
             prjCloudSynced = await window.StudioDB.replaceAllProjects(projectsList);
           } else if (projectsList.length > 0 && hasLocalStorage) {
             try {
-              const projectsJson = JSON.stringify(projectsList);
-              localStorage.setItem('projects-data', projectsJson);
+              const projectsKey = getScopedStorageKey('projects-data');
+              if (projectsKey) {
+                const projectsJson = JSON.stringify(projectsList);
+                localStorage.setItem(projectsKey, projectsJson);
+              }
             } catch(e) {}
           }
         }
@@ -1070,15 +1100,19 @@
       --------------------------------------------------------------- */
       async function runPersistenceDiagnostic() {
         let workingNow = false;
+        const writeTestKey = getScopedStorageKey(STORAGE_PREFIX + 'diagnostic:write-test');
+        const lastLoadKey = getScopedStorageKey(STORAGE_PREFIX + 'diagnostic:last-load');
         try {
-          const marker = 'ok-' + Date.now();
-          localStorage.setItem(STORAGE_PREFIX + 'diagnostic:write-test', marker);
-          workingNow = localStorage.getItem(STORAGE_PREFIX + 'diagnostic:write-test') === marker;
+          if (writeTestKey) {
+            const marker = 'ok-' + Date.now();
+            localStorage.setItem(writeTestKey, marker);
+            workingNow = localStorage.getItem(writeTestKey) === marker;
+          }
         } catch (e) { workingNow = false; }
 
-        const previousLoadMarker = workingNow ? localStorage.getItem(STORAGE_PREFIX + 'diagnostic:last-load') : null;
-        if (workingNow) {
-          try { localStorage.setItem(STORAGE_PREFIX + 'diagnostic:last-load', String(Date.now())); } catch (e) { }
+        const previousLoadMarker = (workingNow && lastLoadKey) ? localStorage.getItem(lastLoadKey) : null;
+        if (workingNow && lastLoadKey) {
+          try { localStorage.setItem(lastLoadKey, String(Date.now())); } catch (e) { }
         }
         return { workingNow, survivedRefresh: !!previousLoadMarker };
       }
@@ -1158,10 +1192,12 @@
         // Check for incoming project from Project Tracker
         let incomingProject = null;
         try {
-          const incomingRaw = localStorage.getItem('invoiceApp:incoming_project') || sessionStorage.getItem('invoiceApp:incoming_project');
+          const incomingLsKey = getScopedStorageKey('invoiceApp:incoming_project');
+          const incomingRaw = sessionStorage.getItem('invoiceApp:incoming_project') ||
+            (incomingLsKey ? localStorage.getItem(incomingLsKey) : null);
           if (incomingRaw) {
             incomingProject = JSON.parse(incomingRaw);
-            localStorage.removeItem('invoiceApp:incoming_project');
+            if (incomingLsKey) localStorage.removeItem(incomingLsKey);
             sessionStorage.removeItem('invoiceApp:incoming_project');
           }
         } catch(e) {}

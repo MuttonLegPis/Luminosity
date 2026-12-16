@@ -36,6 +36,22 @@
     }
   }
 
+  function getScopedStorageKey(baseKey) {
+    if (!baseKey) return null;
+    if (window.LuminosityAuth && typeof window.LuminosityAuth.getUserStorageKey === 'function') {
+      return window.LuminosityAuth.getUserStorageKey(baseKey);
+    }
+    return baseKey;
+  }
+
+  function getScopedStoragePrefix(basePrefix) {
+    if (window.LuminosityAuth && typeof window.LuminosityAuth.getUserStoragePrefix === 'function') {
+      const userPrefix = window.LuminosityAuth.getUserStoragePrefix();
+      return userPrefix ? (userPrefix + basePrefix) : null;
+    }
+    return basePrefix;
+  }
+
   async function getInvoiceDatabaseBackup() {
     const invoiceData = {};
     const transient = new Set(['diagnostic:write-test', 'diagnostic:last-load', 'incoming_project']);
@@ -54,7 +70,8 @@
       } catch (e) {}
     }
 
-    const prefix = 'invoiceApp:';
+    const prefix = getScopedStoragePrefix('invoiceApp:');
+    if (!prefix) return invoiceData;
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
@@ -86,7 +103,8 @@
     if (window.StudioDB && window.StudioDB.replaceInvoiceKV) {
       return await window.StudioDB.replaceInvoiceKV(invMap, replaceExisting);
     }
-    const prefix = 'invoiceApp:';
+    const prefix = getScopedStoragePrefix('invoiceApp:');
+    if (!prefix) return { count: 0, cloudSynced: false };
     try {
       if (replaceExisting) {
         const existingKeys = [];
@@ -100,7 +118,9 @@
       }
       Object.keys(invMap).forEach(k => {
         if (invMap[k] === undefined || invMap[k] === null) return;
-        const fullKey = k.indexOf(prefix) === 0 ? k : prefix + k;
+        const relKey = k.indexOf('invoiceApp:') === 0 ? k.slice('invoiceApp:'.length) : k;
+        const fullKey = getScopedStorageKey('invoiceApp:' + relKey);
+        if (!fullKey) return;
         if (typeof invMap[k] === 'string') {
           localStorage.setItem(fullKey, invMap[k]);
         } else {

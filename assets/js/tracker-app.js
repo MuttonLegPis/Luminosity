@@ -456,7 +456,10 @@
       if (typeof T.migrateLegacyLocalProjects === 'function') {
         T.migrateLegacyLocalProjects();
       }
-      const cached = localStorage.getItem('projects-data');
+      const projectsLsKey = (auth && typeof auth.getUserStorageKey === 'function')
+        ? auth.getUserStorageKey('projects-data')
+        : 'projects-data';
+      const cached = projectsLsKey ? localStorage.getItem(projectsLsKey) : null;
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) {

@@ -11,6 +11,7 @@
   const SESSION_STORAGE_KEY = 'luminosity:auth_session';
   const LEGACY_SESSION_KEY = 'luminosity:authenticated';
   const ACTIVE_USER_LS_KEY = 'luminosity:active_user_id';
+  const USER_STORAGE_PREFIX = 'luminosity:u:';
   const EXPIRY_SKEW_SECONDS = 30;
   const REFRESH_LEAD_SECONDS = 60;
   const REFRESH_RETRY_MS = 30000;
@@ -109,12 +110,26 @@
     }
   }
 
-  /**
-   * Remove all user-scoped data from localStorage without touching non-data settings.
-   */
-  function clearUserCache() {
+  function getUserStoragePrefix(userId) {
+    let uid = userId ? String(userId).trim() : '';
+    if (!uid) {
+      const activeUser = getActiveUser();
+      uid = activeUser && activeUser.id ? String(activeUser.id).trim() : '';
+    }
+    return uid ? (USER_STORAGE_PREFIX + uid + ':') : null;
+  }
+
+  function getUserStorageKey(baseKey, userId) {
+    if (!baseKey) return null;
+    const prefix = getUserStoragePrefix(userId);
+    return prefix ? (prefix + String(baseKey)) : null;
+  }
+
+  function clearLegacyUnnamespacedCache() {
     for (let i = 0; i < USER_SCOPED_LOCAL_KEYS.length; i++) {
-      safeLocalRemove(USER_SCOPED_LOCAL_KEYS[i]);
+      if (USER_SCOPED_LOCAL_KEYS[i] !== ACTIVE_USER_LS_KEY) {
+        safeLocalRemove(USER_SCOPED_LOCAL_KEYS[i]);
+      }
     }
     try {
       const ls = window.localStorage;
@@ -123,6 +138,75 @@
       for (let i = 0; i < ls.length; i++) {
         const k = ls.key(i);
         if (k && k.indexOf('invoiceApp:') === 0) {
+          toDelete.push(k);
+        }
+      }
+      for (let i = 0; i < toDelete.length; i++) {
+        safeLocalRemove(toDelete[i]);
+      }
+    } catch (_) {
+      // Ignore storage failures in restricted contexts
+    }
+  }
+
+  function migrateLegacyCacheToUser(userId) {
+    const prefix = getUserStoragePrefix(userId);
+    if (!prefix) return;
+    try {
+      const ls = window.localStorage;
+      if (!ls) return;
+      for (let i = 0; i < USER_SCOPED_LOCAL_KEYS.length; i++) {
+        const k = USER_SCOPED_LOCAL_KEYS[i];
+        if (k === ACTIVE_USER_LS_KEY) continue;
+        const legacyVal = ls.getItem(k);
+        if (legacyVal !== null) {
+          if (ls.getItem(prefix + k) === null) {
+            ls.setItem(prefix + k, legacyVal);
+          }
+          ls.removeItem(k);
+        }
+      }
+      const legacyInvoiceKeys = [];
+      for (let i = 0; i < ls.length; i++) {
+        const k = ls.key(i);
+        if (k && k.indexOf('invoiceApp:') === 0) {
+          legacyInvoiceKeys.push(k);
+        }
+      }
+      for (let i = 0; i < legacyInvoiceKeys.length; i++) {
+        const k = legacyInvoiceKeys[i];
+        const legacyVal = ls.getItem(k);
+        if (legacyVal !== null && ls.getItem(prefix + k) === null) {
+          ls.setItem(prefix + k, legacyVal);
+        }
+        ls.removeItem(k);
+      }
+    } catch (_) {
+      // Ignore storage failures in restricted contexts
+    }
+  }
+
+  /**
+   * Remove user-scoped data from localStorage without touching other users' namespaces.
+   * @param {string} [userId]
+   */
+  function clearUserCache(userId) {
+    clearLegacyUnnamespacedCache();
+    const activeUser = getActiveUser();
+    const targetUserId = userId ? String(userId).trim() : (activeUser && activeUser.id ? String(activeUser.id).trim() : '');
+    const targetPrefix = targetUserId ? (USER_STORAGE_PREFIX + targetUserId + ':') : USER_STORAGE_PREFIX;
+
+    if (!targetUserId || safeLocalGet(ACTIVE_USER_LS_KEY) === targetUserId) {
+      safeLocalRemove(ACTIVE_USER_LS_KEY);
+    }
+
+    try {
+      const ls = window.localStorage;
+      if (!ls) return;
+      const toDelete = [];
+      for (let i = 0; i < ls.length; i++) {
+        const k = ls.key(i);
+        if (k && k.indexOf(targetPrefix) === 0) {
           toDelete.push(k);
         }
       }
@@ -265,9 +349,11 @@
     if (!activeUser || !activeUser.id) return false;
 
     const cachedUserId = safeLocalGet(ACTIVE_USER_LS_KEY);
-    if (cachedUserId !== activeUser.id) {
+    if (cachedUserId === activeUser.id) {
+      migrateLegacyCacheToUser(activeUser.id);
+    } else {
       if (cachedUserId || hasAnyUserScopedLocalKeys()) {
-        clearUserCache();
+        clearLegacyUnnamespacedCache();
       }
       safeLocalSet(ACTIVE_USER_LS_KEY, activeUser.id);
     }
@@ -368,8 +454,9 @@
       }
     }
 
+    const activeUser = getActiveUser();
     clearSession();
-    clearUserCache();
+    clearUserCache(activeUser && activeUser.id);
 
     if (!options || !options.noRedirect) {
       window.location.replace('index.html');
@@ -579,6 +666,8 @@
     logout: logout,
     getSession: getSession,
     getActiveUser: getActiveUser,
+    getUserStoragePrefix: getUserStoragePrefix,
+    getUserStorageKey: getUserStorageKey,
     isAuthenticated: isAuthenticated,
     isSessionNearExpiry: isSessionNearExpiry,
     refreshSession: refreshSession,

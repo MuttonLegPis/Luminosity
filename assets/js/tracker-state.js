@@ -389,16 +389,27 @@
     }, 3200);
   }
 
+  function getScopedStorageKey(baseKey) {
+    if (!baseKey) return null;
+    if (window.LuminosityAuth && typeof window.LuminosityAuth.getUserStorageKey === 'function') {
+      return window.LuminosityAuth.getUserStorageKey(baseKey);
+    }
+    return baseKey;
+  }
+
   function migrateLegacyLocalProjects() {
     if (typeof localStorage === 'undefined') return;
     try {
-      if (localStorage.getItem(STORAGE_KEY) === null) {
-        const legacy = localStorage.getItem(LEGACY_KEY);
+      const scopedStorageKey = getScopedStorageKey(STORAGE_KEY);
+      const scopedLegacyKey = getScopedStorageKey(LEGACY_KEY);
+      if (!scopedStorageKey) return;
+      if (localStorage.getItem(scopedStorageKey) === null && scopedLegacyKey) {
+        const legacy = localStorage.getItem(scopedLegacyKey);
         if (legacy !== null && legacy.trim()) {
-          localStorage.setItem(STORAGE_KEY, legacy);
+          localStorage.setItem(scopedStorageKey, legacy);
         }
       }
-      localStorage.removeItem(LEGACY_KEY);
+      if (scopedLegacyKey) localStorage.removeItem(scopedLegacyKey);
     } catch (e) {}
   }
 
@@ -409,7 +420,8 @@
         state.projects = await window.StudioDB.loadProjects(options);
       } else if (typeof localStorage !== 'undefined') {
         migrateLegacyLocalProjects();
-        const saved = localStorage.getItem(STORAGE_KEY);
+        const scopedStorageKey = getScopedStorageKey(STORAGE_KEY);
+        const saved = scopedStorageKey ? localStorage.getItem(scopedStorageKey) : null;
         state.projects = JSON.parse(saved) || [];
       } else {
         state.projects = [];
@@ -443,7 +455,8 @@
           return false;
         }
       } else if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.projects));
+        const scopedStorageKey = getScopedStorageKey(STORAGE_KEY);
+        if (scopedStorageKey) localStorage.setItem(scopedStorageKey, JSON.stringify(state.projects));
       }
       return true;
     } catch (e) {
@@ -461,8 +474,11 @@
           return false;
         }
       } else if (typeof localStorage !== 'undefined') {
-        const json = JSON.stringify(state.projects);
-        localStorage.setItem(STORAGE_KEY, json);
+        const scopedStorageKey = getScopedStorageKey(STORAGE_KEY);
+        if (scopedStorageKey) {
+          const json = JSON.stringify(state.projects);
+          localStorage.setItem(scopedStorageKey, json);
+        }
       }
       return true;
     } catch (e) {
