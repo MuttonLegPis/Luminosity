@@ -71,7 +71,12 @@
       paid: paid
     };
     try {
-      localStorage.setItem('invoiceApp:incoming_project', JSON.stringify(payload));
+      const incomingLsKey = (window.LuminosityAuth && typeof window.LuminosityAuth.getUserStorageKey === 'function')
+        ? window.LuminosityAuth.getUserStorageKey('invoiceApp:incoming_project')
+        : 'invoiceApp:incoming_project';
+      if (incomingLsKey) {
+        localStorage.setItem(incomingLsKey, JSON.stringify(payload));
+      }
       sessionStorage.setItem('invoiceApp:incoming_project', JSON.stringify(payload));
     } catch (e) {}
     window.slideTransitionToInvoice();

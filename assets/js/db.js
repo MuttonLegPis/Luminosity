@@ -47,13 +47,28 @@
   const localKvDeletes = new Set(); // key
 
   function safeLSGet(key) {
+    if (!key) return null;
     try { return localStorage.getItem(key); } catch (e) { return null; }
   }
   function safeLSSet(key, val) {
+    if (!key) return;
     try { localStorage.setItem(key, val); } catch (e) {}
   }
   function safeLSRemove(key) {
+    if (!key) return;
     try { localStorage.removeItem(key); } catch (e) {}
+  }
+
+  function userKey(baseKey) {
+    if (!baseKey) return null;
+    const auth = window.LuminosityAuth;
+    const activeUser = auth && typeof auth.getActiveUser === 'function' ? auth.getActiveUser() : null;
+    const uid = state.userId || (activeUser && activeUser.id ? String(activeUser.id) : '');
+    if (!uid) return null;
+    if (auth && typeof auth.getUserStorageKey === 'function') {
+      return auth.getUserStorageKey(baseKey, uid);
+    }
+    return 'luminosity:u:' + uid + ':' + baseKey;
   }
 
   function trackMapSet(map, key, val) {
@@ -100,17 +115,21 @@
 
   function migrateLegacyProjectsCache() {
     try {
-      const canonical = safeLSGet(STORAGE_PROJECTS_KEY);
+      const projectsKey = userKey(STORAGE_PROJECTS_KEY);
+      const legacyKey = userKey(STORAGE_LEGACY_KEY);
+      const backupKey = userKey(STORAGE_BACKUP_KEY);
+      if (!projectsKey) return;
+      const canonical = safeLSGet(projectsKey);
       if (canonical === null) {
-        const legacy = safeLSGet(STORAGE_LEGACY_KEY);
-        const backup = safeLSGet(STORAGE_BACKUP_KEY);
+        const legacy = safeLSGet(legacyKey);
+        const backup = safeLSGet(backupKey);
         const candidate = (legacy && legacy.trim()) ? legacy : ((backup && backup.trim()) ? backup : null);
         if (candidate !== null) {
-          safeLSSet(STORAGE_PROJECTS_KEY, candidate);
+          safeLSSet(projectsKey, candidate);
         }
       }
-      safeLSRemove(STORAGE_LEGACY_KEY);
-      safeLSRemove(STORAGE_BACKUP_KEY);
+      safeLSRemove(legacyKey);
+      safeLSRemove(backupKey);
     } catch (e) {
       console.warn('Legacy cache migration warning:', e);
     }
@@ -118,7 +137,7 @@
 
   function readPendingDeletes() {
     try {
-      const raw = safeLSGet(LS_DELETED_PROJECTS_KEY);
+      const raw = safeLSGet(userKey(LS_DELETED_PROJECTS_KEY));
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
@@ -138,11 +157,13 @@
   }
 
   function writePendingDeletes(ids) {
+    const key = userKey(LS_DELETED_PROJECTS_KEY);
+    if (!key) return;
     if (!Array.isArray(ids) || ids.length === 0) {
-      safeLSRemove(LS_DELETED_PROJECTS_KEY);
+      safeLSRemove(key);
       return;
     }
-    safeLSSet(LS_DELETED_PROJECTS_KEY, JSON.stringify(ids));
+    safeLSSet(key, JSON.stringify(ids));
   }
 
   function addPendingDelete(id) {
@@ -174,7 +195,7 @@
   }
 
   function clearPendingDeletes() {
-    safeLSRemove(LS_DELETED_PROJECTS_KEY);
+    safeLSRemove(userKey(LS_DELETED_PROJECTS_KEY));
   }
 
   function isCloudDisabled() {
@@ -326,6 +347,20 @@
 
     const auth = window.LuminosityAuth;
     if (state.client && (state.status === 'connected' || state.status === 'syncing')) {
+      if (auth && typeof auth.getActiveUser === 'function') {
+        const activeUser = auth.getActiveUser();
+        if (!activeUser || !activeUser.id) {
+          removeRealtimeChannel();
+          state.client = null;
+          lastSyncedAccessToken = '';
+          state.userId = null;
+          setStatus('error', 'Authentication required');
+          return false;
+        }
+        if (state.userId && state.userId !== activeUser.id) {
+          await syncSession();
+        }
+      }
       if (auth && typeof auth.isSessionNearExpiry === 'function' && auth.isSessionNearExpiry(60) && typeof auth.verifyServerSession === 'function') {
         const verifyRes = await auth.verifyServerSession();
         if (verifyRes && verifyRes.valid === false) {
@@ -346,11 +381,22 @@
     initInFlight = true;
     initPromise = (async () => {
       try {
+        const auth = window.LuminosityAuth;
+        let session = auth && typeof auth.getSession === 'function' ? auth.getSession() : null;
+
         if (isCloudDisabled()) {
           removeRealtimeChannel();
           state.client = null;
           lastSyncedAccessToken = '';
-          state.userId = null;
+          if (session && session.user && session.user.id) {
+            if (typeof auth.ensureUserCacheIsolation === 'function') {
+              auth.ensureUserCacheIsolation();
+            }
+            state.userId = session.user.id;
+            migrateLegacyProjectsCache();
+          } else {
+            state.userId = null;
+          }
           state.url = '';
           state.key = '';
           setStatus('unconfigured', 'Cloud Not Configured (Using Local Storage)');
@@ -358,8 +404,6 @@
           return false;
         }
 
-        const auth = window.LuminosityAuth;
-        let session = auth && typeof auth.getSession === 'function' ? auth.getSession() : null;
         const needsRefresh = Boolean(
           auth &&
           typeof auth.verifyServerSession === 'function' &&
@@ -555,7 +599,7 @@
               return;
             }
             if (delKey) {
-              safeLSRemove(STORAGE_PREFIX + delKey);
+              safeLSRemove(userKey(STORAGE_PREFIX + delKey));
             }
             window.dispatchEvent(new CustomEvent('studio:remote-kv-change', {
               detail: { eventType: 'DELETE', key: delKey, value: null, tabClientId: TAB_CLIENT_ID, payload }
@@ -576,7 +620,7 @@
               return;
             }
             if (row.value !== undefined && row.value !== null) {
-              safeLSSet(STORAGE_PREFIX + rowKey, rowVal);
+              safeLSSet(userKey(STORAGE_PREFIX + rowKey), rowVal);
             }
             window.dispatchEvent(new CustomEvent('studio:remote-kv-change', {
               detail: { eventType, key: rowKey, value: rowVal, tabClientId: TAB_CLIENT_ID, payload }
@@ -685,7 +729,7 @@
   function writeLocalProjectsCache(projectsList) {
     try {
       const json = JSON.stringify(projectsList);
-      safeLSSet(STORAGE_PROJECTS_KEY, json);
+      safeLSSet(userKey(STORAGE_PROJECTS_KEY), json);
     } catch (e) {
       console.warn('Local storage write error:', e);
     }
@@ -694,7 +738,7 @@
   function readLocalProjectsCache() {
     try {
       migrateLegacyProjectsCache();
-      const saved = safeLSGet(STORAGE_PROJECTS_KEY);
+      const saved = safeLSGet(userKey(STORAGE_PROJECTS_KEY));
       if (!saved) return [];
       const list = JSON.parse(saved);
       return Array.isArray(list) ? list : [];
@@ -713,19 +757,19 @@
     ));
 
     writeLocalProjectsCache([]);
-    safeLSSet(LS_CLEAR_PENDING_KEY, '1');
+    safeLSSet(userKey(LS_CLEAR_PENDING_KEY), '1');
     deletedIds.forEach(id => recordLocalProjectDelete(id));
 
     if (isCloudDisabled()) {
       clearPendingDeletes();
-      safeLSRemove(LS_CLEAR_PENDING_KEY);
-      safeLSRemove(LS_PROJECTS_DIRTY_KEY);
+      safeLSRemove(userKey(LS_CLEAR_PENDING_KEY));
+      safeLSRemove(userKey(LS_PROJECTS_DIRTY_KEY));
       return true;
     }
 
     if (!state.client) {
       writePendingDeletes(deletedIds);
-      safeLSSet(LS_PROJECTS_DIRTY_KEY, '1');
+      safeLSSet(userKey(LS_PROJECTS_DIRTY_KEY), '1');
       return false;
     }
 
@@ -740,15 +784,15 @@
       if (error) throw error;
 
       clearPendingDeletes();
-      safeLSRemove(LS_CLEAR_PENDING_KEY);
-      safeLSRemove(LS_PROJECTS_DIRTY_KEY);
+      safeLSRemove(userKey(LS_CLEAR_PENDING_KEY));
+      safeLSRemove(userKey(LS_PROJECTS_DIRTY_KEY));
       state.cloudProjectsCount = 0;
       setStatus('connected', 'Cloud Database Active');
       return true;
     } catch (err) {
       console.error('Supabase clearAllProjects error:', err);
       writePendingDeletes(deletedIds);
-      safeLSSet(LS_PROJECTS_DIRTY_KEY, '1');
+      safeLSSet(userKey(LS_PROJECTS_DIRTY_KEY), '1');
       setStatus('error', 'Cloud sync failed: ' + (err.message || 'Error'));
       return false;
     }
@@ -764,15 +808,15 @@
     const dbRows = projectsList.map(mapProjectToDb);
     writeLocalProjectsCache(projectsList);
     removePendingDeletesForList(projectsList);
-    safeLSRemove(LS_CLEAR_PENDING_KEY);
+    safeLSRemove(userKey(LS_CLEAR_PENDING_KEY));
 
     if (isCloudDisabled()) {
-      safeLSRemove(LS_PROJECTS_DIRTY_KEY);
+      safeLSRemove(userKey(LS_PROJECTS_DIRTY_KEY));
       return true;
     }
 
     if (!state.client) {
-      safeLSSet(LS_PROJECTS_DIRTY_KEY, '1');
+      safeLSSet(userKey(LS_PROJECTS_DIRTY_KEY), '1');
       return false;
     }
 
@@ -783,13 +827,13 @@
       const { error } = await state.client.from('projects').upsert(dbRows, { onConflict: 'user_id,id' });
       if (error) throw error;
 
-      safeLSRemove(LS_PROJECTS_DIRTY_KEY);
+      safeLSRemove(userKey(LS_PROJECTS_DIRTY_KEY));
       state.cloudProjectsCount = projectsList.length;
       setStatus('connected', 'Cloud Database Active');
       return true;
     } catch (err) {
       console.error('Supabase project upsert error:', err);
-      safeLSSet(LS_PROJECTS_DIRTY_KEY, '1');
+      safeLSSet(userKey(LS_PROJECTS_DIRTY_KEY), '1');
       setStatus('error', 'Cloud sync failed: ' + (err.message || 'Error'));
       return false;
     }
@@ -809,7 +853,7 @@
         let clearedThisSync = false;
 
         // 1. Flush pending clear-all intent if recorded while offline
-        if (safeLSGet(LS_CLEAR_PENDING_KEY) === '1') {
+        if (safeLSGet(userKey(LS_CLEAR_PENDING_KEY)) === '1') {
           const cachedBeforeClear = readLocalProjectsCache();
           const pendingBeforeClear = readPendingDeletes();
           const clearOk = await clearAllProjectsInternal();
@@ -839,7 +883,7 @@
 
         // 3. Push unsynced local mutations (never invoke clearAllProjects just because local cache is empty)
         const pendingLocalIds = new Set();
-        if (safeLSGet(LS_PROJECTS_DIRTY_KEY) === '1') {
+        if (safeLSGet(userKey(LS_PROJECTS_DIRTY_KEY)) === '1') {
           const stillDeleted = new Set(readPendingDeletes());
           const pendingLocal = readLocalProjectsCache().filter(p => p && p.id && !stillDeleted.has(p.id));
           if (pendingLocal.length > 0) {
@@ -849,7 +893,7 @@
             });
             await saveProjectsInternal(pendingLocal);
           } else {
-            safeLSRemove(LS_PROJECTS_DIRTY_KEY);
+            safeLSRemove(userKey(LS_PROJECTS_DIRTY_KEY));
           }
         }
 
@@ -874,8 +918,8 @@
                   .filter(p => !activeTombstones.has(p.id) && (!flushedDeleteIds.has(p.id) || pendingLocalIds.has(p.id)));
 
             writeLocalProjectsCache(mapped);
-            if (activeTombstones.size === 0 && safeLSGet(LS_CLEAR_PENDING_KEY) !== '1') {
-              safeLSRemove(LS_PROJECTS_DIRTY_KEY);
+            if (activeTombstones.size === 0 && safeLSGet(userKey(LS_CLEAR_PENDING_KEY)) !== '1') {
+              safeLSRemove(userKey(LS_PROJECTS_DIRTY_KEY));
             }
             state.cloudProjectsCount = mapped.length;
             setStatus('connected', 'Cloud Database Active');
@@ -919,22 +963,22 @@
     const row = mapProjectToDb(project);
     writeLocalProjectsCache(cachedList);
     removePendingDelete(id);
-    safeLSRemove(LS_CLEAR_PENDING_KEY);
+    safeLSRemove(userKey(LS_CLEAR_PENDING_KEY));
 
     await ensureReady();
 
     if (isCloudDisabled()) {
-      safeLSRemove(LS_PROJECTS_DIRTY_KEY);
+      safeLSRemove(userKey(LS_PROJECTS_DIRTY_KEY));
       return true;
     }
 
     if (!state.client) {
-      safeLSSet(LS_PROJECTS_DIRTY_KEY, '1');
+      safeLSSet(userKey(LS_PROJECTS_DIRTY_KEY), '1');
       return false;
     }
 
     return await runTrackedSync(async () => {
-      const wasDirtyBefore = safeLSGet(LS_PROJECTS_DIRTY_KEY) === '1';
+      const wasDirtyBefore = safeLSGet(userKey(LS_PROJECTS_DIRTY_KEY)) === '1';
       try {
         setStatus('syncing', 'Syncing project...');
         recordLocalProjectWrite(row.id, row.updated_at);
@@ -942,15 +986,15 @@
         const { error } = await state.client.from('projects').upsert(row, { onConflict: 'user_id,id' });
         if (error) throw error;
 
-        if (!wasDirtyBefore && readPendingDeletes().length === 0 && safeLSGet(LS_CLEAR_PENDING_KEY) !== '1') {
-          safeLSRemove(LS_PROJECTS_DIRTY_KEY);
+        if (!wasDirtyBefore && readPendingDeletes().length === 0 && safeLSGet(userKey(LS_CLEAR_PENDING_KEY)) !== '1') {
+          safeLSRemove(userKey(LS_PROJECTS_DIRTY_KEY));
         }
         state.cloudProjectsCount = cachedList.length;
         setStatus('connected', 'Cloud Database Active');
         return true;
       } catch (err) {
         console.error('Supabase saveProject error:', err);
-        safeLSSet(LS_PROJECTS_DIRTY_KEY, '1');
+        safeLSSet(userKey(LS_PROJECTS_DIRTY_KEY), '1');
         setStatus('error', 'Cloud sync failed: ' + (err.message || 'Error'));
         return false;
       }
@@ -980,15 +1024,15 @@
       const dbRows = projectsList.map(mapProjectToDb);
       writeLocalProjectsCache(projectsList);
       clearPendingDeletes();
-      safeLSRemove(LS_CLEAR_PENDING_KEY);
+      safeLSRemove(userKey(LS_CLEAR_PENDING_KEY));
 
       if (isCloudDisabled()) {
-        safeLSRemove(LS_PROJECTS_DIRTY_KEY);
+        safeLSRemove(userKey(LS_PROJECTS_DIRTY_KEY));
         return true;
       }
 
       if (!state.client) {
-        safeLSSet(LS_PROJECTS_DIRTY_KEY, '1');
+        safeLSSet(userKey(LS_PROJECTS_DIRTY_KEY), '1');
         return false;
       }
 
@@ -1016,13 +1060,13 @@
           if (upErr) throw upErr;
         }
 
-        safeLSRemove(LS_PROJECTS_DIRTY_KEY);
+        safeLSRemove(userKey(LS_PROJECTS_DIRTY_KEY));
         state.cloudProjectsCount = projectsList.length;
         setStatus('connected', 'Cloud Database Active');
         return true;
       } catch (err) {
         console.error('Supabase replaceAllProjects error:', err);
-        safeLSSet(LS_PROJECTS_DIRTY_KEY, '1');
+        safeLSSet(userKey(LS_PROJECTS_DIRTY_KEY), '1');
         setStatus('error', 'Cloud sync failed: ' + (err.message || 'Error'));
         return false;
       }
@@ -1048,7 +1092,7 @@
     }
 
     if (!state.client) {
-      safeLSSet(LS_PROJECTS_DIRTY_KEY, '1');
+      safeLSSet(userKey(LS_PROJECTS_DIRTY_KEY), '1');
       return false;
     }
 
@@ -1066,7 +1110,7 @@
       } catch (err) {
         console.error('Supabase project delete error:', err);
         addPendingDelete(cleanId);
-        safeLSSet(LS_PROJECTS_DIRTY_KEY, '1');
+        safeLSSet(userKey(LS_PROJECTS_DIRTY_KEY), '1');
         setStatus('error', 'Cloud delete failed: ' + (err.message || 'Error'));
         return false;
       }
@@ -1140,7 +1184,7 @@
         if (error) {
           console.warn(`Supabase storeGet("${key}") error:`, error.message);
         } else if (data && data.value !== undefined && data.value !== null) {
-          safeLSSet(STORAGE_PREFIX + key, data.value);
+          safeLSSet(userKey(STORAGE_PREFIX + key), data.value);
           return data.value;
         }
       } catch (e) {
@@ -1148,7 +1192,7 @@
       }
     }
 
-    return safeLSGet(STORAGE_PREFIX + key);
+    return safeLSGet(userKey(STORAGE_PREFIX + key));
   }
 
   async function storeSet(key, value) {
@@ -1158,7 +1202,7 @@
     const valStr = typeof value === 'string' ? value : JSON.stringify(value);
     if (typeof valStr !== 'string') return false;
 
-    safeLSSet(STORAGE_PREFIX + key, valStr);
+    safeLSSet(userKey(STORAGE_PREFIX + key), valStr);
 
     if (isCloudDisabled()) return true;
     if (!state.client) return false;
@@ -1219,7 +1263,7 @@
   async function storeDelete(key) {
     if (!key) return false;
     await ensureReady();
-    safeLSRemove(STORAGE_PREFIX + key);
+    safeLSRemove(userKey(STORAGE_PREFIX + key));
 
     if (isCloudDisabled()) return true;
     if (!state.client) return false;
@@ -1268,7 +1312,7 @@
           if (Number.isFinite(seqNum) && seqNum > 0) {
             const valStr = String(Math.floor(seqNum));
             recordLocalKvWrite(seqKey, valStr);
-            safeLSSet(STORAGE_PREFIX + seqKey, valStr);
+            safeLSSet(userKey(STORAGE_PREFIX + seqKey), valStr);
             return Math.floor(seqNum);
           }
         } else if (isMissingRpcError(error)) {
@@ -1284,9 +1328,9 @@
       }
     }
 
-    const localRaw = safeLSGet(STORAGE_PREFIX + seqKey);
+    const localRaw = safeLSGet(userKey(STORAGE_PREFIX + seqKey));
     const nextLocal = (parseInt(localRaw, 10) || 0) + 1;
-    safeLSSet(STORAGE_PREFIX + seqKey, String(nextLocal));
+    safeLSSet(userKey(STORAGE_PREFIX + seqKey), String(nextLocal));
     return nextLocal;
   }
 
@@ -1294,14 +1338,17 @@
     await ensureReady();
     const keysSet = new Set();
 
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith(STORAGE_PREFIX)) {
-          keysSet.add(k.slice(STORAGE_PREFIX.length));
+    const prefix = userKey(STORAGE_PREFIX);
+    if (prefix) {
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(prefix)) {
+            keysSet.add(k.slice(prefix.length));
+          }
         }
-      }
-    } catch (e) {}
+      } catch (e) {}
+    }
 
     if (state.client) {
       try {
@@ -1323,12 +1370,13 @@
 
     return await runTrackedSync(async () => {
       // Update localStorage
-      if (replaceExisting) {
+      const prefix = userKey(STORAGE_PREFIX);
+      if (replaceExisting && prefix) {
         try {
           const existingKeys = [];
           for (let i = 0; i < localStorage.length; i++) {
             const k = localStorage.key(i);
-            if (k && k.startsWith(STORAGE_PREFIX) && !k.includes('diagnostic:')) {
+            if (k && k.startsWith(prefix) && !k.includes('diagnostic:')) {
               existingKeys.push(k);
             }
           }
@@ -1349,7 +1397,7 @@
         const valStr = typeof rawVal === 'string' ? rawVal : JSON.stringify(rawVal);
         if (typeof valStr !== 'string') continue;
 
-        safeLSSet(STORAGE_PREFIX + relKey, valStr);
+        safeLSSet(userKey(STORAGE_PREFIX + relKey), valStr);
         kvRows.push({ user_id: state.userId, key: relKey, value: valStr, updated_at: nowIso });
 
         if (relKey.startsWith('invoice:') && relKey !== 'invoice:draft') {
@@ -1360,7 +1408,7 @@
 
       let invoiceCount = 0;
       try {
-        const histRaw = safeLSGet(STORAGE_PREFIX + 'invoice-history');
+        const histRaw = safeLSGet(userKey(STORAGE_PREFIX + 'invoice-history'));
         if (histRaw) {
           const list = JSON.parse(histRaw);
           if (Array.isArray(list)) invoiceCount = list.length;
