@@ -1,0 +1,402 @@
+/**
+ * LUMINOSITY PROJECT TRACKER — APPLICATION BOOTSTRAP & EVENT WIRING
+ *
+ * Binds form submission, sorting, filtering, search, keyboard shortcuts,
+ * modal backdrop dismissal, StudioDB Realtime/focus sync, and boots the UI.
+ */
+
+(function (window) {
+  'use strict';
+
+  const T = window.TrackerApp;
+  if (!T) return;
+
+  const {
+    $,
+    $$,
+    dom,
+    initDom,
+    state,
+    uid,
+    getDefaultViewForOrientation,
+    loadProjects,
+    saveProjects,
+    showToast
+  } = T;
+
+  const {
+    closeDropletModal,
+    addExpenseItemRow,
+    getModalExpenseItems,
+    updateModalCalculations,
+    getModalStatus,
+    setModalStatus,
+    renderPaymentsModal,
+    closeAllModalsInternal
+  } = T.modals;
+
+  const {
+    closeStatusFilterDropdown,
+    syncActiveViewUI,
+    renderAll
+  } = T.render;
+
+  initDom();
+
+  // ---- DATE RANGE INPUT VALIDATION & CLEAR BUTTON ----
+  dom.modalStartDate.addEventListener('change', () => {
+    if (dom.modalStartDate.value) {
+      dom.modalEndDate.min = dom.modalStartDate.value;
+      if (dom.modalEndDate.value && dom.modalEndDate.value < dom.modalStartDate.value) {
+        dom.modalEndDate.value = dom.modalStartDate.value;
+      }
+    } else {
+      dom.modalEndDate.min = '';
+    }
+  });
+
+  if (dom.modalClearDatesBtn) {
+    dom.modalClearDatesBtn.addEventListener('click', () => {
+      dom.modalStartDate.value = '';
+      dom.modalEndDate.value = '';
+      dom.modalEndDate.min = '';
+      showToast('Dates cleared (Flexible / Edit Project)');
+    });
+  }
+
+  // ---- FORM SUBMIT ----
+  dom.projectForm.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const title = dom.titleInput.value.trim();
+    if (!title) { showToast('Project title / client is required', 'error'); return; }
+    const startDate = dom.modalStartDate.value || '';
+    const endDate = dom.modalEndDate.value || startDate;
+    const deliverables = dom.deliverablesInput.value.trim();
+    const payment = parseFloat(dom.paymentInput.value) || 0;
+    const expenseItems = getModalExpenseItems();
+    const totalExpenses = expenseItems.reduce((a, i) => a + i.amount, 0);
+    const status = getModalStatus();
+
+    if (state.editingId) {
+      const p = state.projects.find(x => x.id === state.editingId);
+      if (p) {
+        Object.assign(p, {
+          title,
+          startDate,
+          endDate,
+          deliverables,
+          payment,
+          expenses: totalExpenses,
+          expenseItems,
+          status,
+          updatedAt: Date.now()
+        });
+      }
+      showToast('Project details updated');
+    } else {
+      state.projects.push({
+        id: uid(),
+        title,
+        startDate,
+        endDate,
+        deliverables,
+        payment,
+        expenses: totalExpenses,
+        expenseItems,
+        status,
+        paymentRecords: [],
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      });
+      showToast('New project created successfully', 'success');
+    }
+    await saveProjects();
+    closeDropletModal();
+    renderAll();
+  });
+
+  // ---- EVENT BINDINGS ----
+  dom.fabBtn.addEventListener('click', window.openNewProjectModal);
+  $('#modalCloseBtn').addEventListener('click', closeDropletModal);
+  $('#modalCancelBtn').addEventListener('click', closeDropletModal);
+  $('#addExpenseItemBtn').addEventListener('click', () => addExpenseItemRow('', ''));
+  dom.paymentInput.addEventListener('input', updateModalCalculations);
+  $$('.status-opt').forEach(b => b.addEventListener('click', () => setModalStatus(b.dataset.status)));
+
+  // Table Column Sort Click Handlers
+  $$('.data-table th.sortable').forEach(th => {
+    th.addEventListener('click', () => {
+      const col = th.dataset.sort;
+      if (state.sortColumn === col) {
+        state.sortDirection = state.sortDirection === 'asc' ? 'desc' : 'asc';
+      } else {
+        state.sortColumn = col;
+        state.sortDirection = (col === 'payment' || col === 'paid' || col === 'expenses' || col === 'profit') ? 'desc' : 'asc';
+      }
+      renderAll();
+    });
+  });
+
+  // View & Filter Toggles
+  $('#viewToggleBtn')?.addEventListener('click', () => {
+    state.hasManualViewSelection = true;
+    if (state.currentView === 'stats') {
+      state.currentView = state.lastListView;
+    } else {
+      state.currentView = state.currentView === 'table' ? 'grid' : 'table';
+      state.lastListView = state.currentView;
+    }
+    renderAll();
+  });
+
+  $('#analyticsBtn')?.addEventListener('click', () => {
+    state.hasManualViewSelection = true;
+    if (state.currentView === 'stats') {
+      state.currentView = state.lastListView;
+    } else {
+      state.lastListView = state.currentView;
+      state.currentView = 'stats';
+    }
+    renderAll();
+  });
+
+  const orientationMql = window.matchMedia ? window.matchMedia('(orientation: portrait)') : null;
+  function handleOrientationChange() {
+    if (state.hasManualViewSelection) return;
+    const nextView = getDefaultViewForOrientation();
+    state.lastListView = nextView;
+    if (nextView !== state.currentView) {
+      state.currentView = nextView;
+      renderAll();
+    }
+  }
+  if (orientationMql) {
+    if (orientationMql.addEventListener) orientationMql.addEventListener('change', handleOrientationChange);
+    else if (orientationMql.addListener) orientationMql.addListener(handleOrientationChange);
+  }
+  window.addEventListener('resize', handleOrientationChange);
+  window.addEventListener('orientationchange', handleOrientationChange);
+
+  const statusFilterDropdown = $('#statusFilterDropdown');
+  const statusFilterBtn = $('#statusFilterBtn');
+  if (statusFilterBtn && statusFilterDropdown) {
+    statusFilterBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      const willOpen = !statusFilterDropdown.classList.contains('open');
+      statusFilterDropdown.classList.toggle('open', willOpen);
+      statusFilterBtn.setAttribute('aria-expanded', String(willOpen));
+    });
+  }
+  $$('#statusFilterMenu .status-filter-option').forEach(opt => opt.addEventListener('click', () => {
+    state.currentFilter = opt.dataset.filter;
+    closeStatusFilterDropdown();
+    renderAll();
+  }));
+  $$('#payWindowFilterGroup button[data-pfilter]').forEach(b => b.addEventListener('click', () => {
+    $$('#payWindowFilterGroup button[data-pfilter]').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    state.payWindowFilter = b.dataset.pfilter;
+    renderPaymentsModal();
+  }));
+
+  if (dom.winSearchInput) {
+    dom.winSearchInput.addEventListener('input', e => {
+      state.payWindowSearch = e.target.value;
+      renderPaymentsModal();
+    });
+  }
+
+  dom.searchInput.addEventListener('input', e => {
+    state.searchQuery = e.target.value;
+    renderAll();
+  });
+  if (dom.searchClearBtn) {
+    dom.searchClearBtn.addEventListener('click', () => {
+      dom.searchInput.value = '';
+      state.searchQuery = '';
+      renderAll();
+      dom.searchInput.focus();
+    });
+  }
+
+  function handleCustomDateInput() {
+    $$('button[data-range-preset]').forEach(b => b.classList.remove('active'));
+    renderAll();
+  }
+  dom.filterStart.addEventListener('input', handleCustomDateInput);
+  dom.filterEnd.addEventListener('input', handleCustomDateInput);
+
+  $('#clearDatesBtn').addEventListener('click', () => {
+    dom.filterStart.value = '';
+    dom.filterEnd.value = '';
+    $$('button[data-range-preset]').forEach(b => b.classList.remove('active'));
+    const a = $('button[data-range-preset="all"]');
+    if (a) a.classList.add('active');
+    renderAll();
+  });
+
+  $$('button[data-range-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      $$('button[data-range-preset]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const now = new Date();
+      const p = btn.dataset.rangePreset;
+      if (p === 'all') {
+        dom.filterStart.value = '';
+        dom.filterEnd.value = '';
+      } else if (p === 'this-month') {
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const last = new Date(y, now.getMonth() + 1, 0).getDate();
+        dom.filterStart.value = `${y}-${m}-01`;
+        dom.filterEnd.value = `${y}-${m}-${String(last).padStart(2, '0')}`;
+      } else if (p === 'this-year') {
+        dom.filterStart.value = now.getFullYear() + '-01-01';
+        dom.filterEnd.value = now.getFullYear() + '-12-31';
+      }
+      renderAll();
+    });
+  });
+
+  // Keep header connection status tooltip in sync
+  window.addEventListener('studio:db-status', (e) => {
+    const statusPill = $('#headerCloudStatus');
+    if (statusPill && e.detail && e.detail.message) {
+      statusPill.title = e.detail.message;
+    }
+  });
+
+  // Listen to remote changes across devices
+  window.addEventListener('studio:remote-project-change', async () => {
+    await loadProjects();
+    renderAll();
+    showToast('Live sync: records updated from cloud', 'normal');
+  });
+
+  // ---- UNIFIED DATA & CSV HUB ----
+  $('#dataBtn').addEventListener('click', () => {
+    dom.dataModalOverlay.classList.add('open');
+    document.body.classList.add('modal-open');
+  });
+
+  $('#shortcutsBtn').addEventListener('click', () => {
+    dom.shortcutsModalOverlay.classList.add('open');
+    document.body.classList.add('modal-open');
+  });
+
+  if (T.io && T.io.bindEvents) {
+    T.io.bindEvents();
+  }
+
+  // ---- REMAINING PAYMENTS BUTTON ----
+  $('#paymentsOverviewBtn').addEventListener('click', window.openPaymentsModal);
+  dom.paymentsModalOverlay.addEventListener('click', e => {
+    if (e.target === dom.paymentsModalOverlay) window.closePaymentsModal();
+  });
+
+  // ---- RESET (SKULL) BUTTON ----
+  $('#resetBtn').addEventListener('click', () => {
+    if (!state.projects.length) { showToast('Database is already empty'); return; }
+    dom.confirmTitle.textContent = 'Wipe Studio Database?';
+    dom.confirmMessage.innerHTML = `
+      <p style="color:#fca5a5;font-weight:600;">Danger Zone: Permanent Reset</p>
+      <p style="margin-top:6px;">This will irrevocably erase all projects, expenses, and payment records from your browser.</p>
+    `;
+    dom.confirmButtons.innerHTML = `
+      <button class="btn btn-ghost" onclick="window.closeAllModals()">Cancel</button>
+      <button class="btn btn-danger" onclick="window.executeReset()">Yes, Clear Everything</button>
+    `;
+    dom.confirmModalOverlay.classList.add('open');
+    document.body.classList.add('modal-open');
+  });
+
+  // Click outside to dismiss popups
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.status-picker-wrapper')) {
+      $$('.status-navbar-popup').forEach(p => p.classList.remove('open'));
+    }
+    if (!e.target.closest('#statusFilterDropdown')) {
+      closeStatusFilterDropdown();
+    }
+  });
+
+  // Global keybindings
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      $$('.status-navbar-popup').forEach(p => p.classList.remove('open'));
+      closeStatusFilterDropdown();
+      closeDropletModal();
+      closeAllModalsInternal();
+    }
+    if (e.key === '/' && document.activeElement !== dom.searchInput && !document.activeElement.closest('form, input, textarea')) {
+      e.preventDefault();
+      dom.searchInput.focus();
+    }
+    if (e.key === '?' && !document.activeElement.closest('form, input, textarea')) {
+      e.preventDefault();
+      dom.shortcutsModalOverlay.classList.add('open');
+      document.body.classList.add('modal-open');
+    }
+    if ((e.key === '1' || e.key === '2' || e.key === '3') && !document.activeElement.closest('form, input, textarea') && !document.body.classList.contains('modal-open')) {
+      state.hasManualViewSelection = true;
+      const views = ['table', 'grid', 'stats'];
+      state.currentView = views[parseInt(e.key, 10) - 1];
+      if (state.currentView !== 'stats') state.lastListView = state.currentView;
+      renderAll();
+    }
+    if ((e.key === 'n' || e.key === 'N') && !document.activeElement.closest('input, textarea, select') && !dom.dropletOverlay.classList.contains('open') && !dom.paymentsModalOverlay.classList.contains('open') && !dom.paymentLedgerModalOverlay.classList.contains('open')) {
+      e.preventDefault();
+      window.openNewProjectModal();
+    }
+  });
+
+  dom.dropletOverlay.addEventListener('click', e => {
+    if (e.target === dom.dropletOverlay) closeDropletModal();
+  });
+  dom.paymentLedgerModalOverlay.addEventListener('click', e => {
+    if (e.target === dom.paymentLedgerModalOverlay) window.closePaymentLedger();
+  });
+  dom.confirmModalOverlay.addEventListener('click', e => {
+    if (e.target === dom.confirmModalOverlay) closeAllModalsInternal();
+  });
+  dom.dataModalOverlay.addEventListener('click', e => {
+    if (e.target === dom.dataModalOverlay) closeAllModalsInternal();
+  });
+  dom.invoiceModalOverlay.addEventListener('click', e => {
+    if (e.target === dom.invoiceModalOverlay) window.closeInvoiceModal();
+  });
+  dom.shortcutsModalOverlay.addEventListener('click', e => {
+    if (e.target === dom.shortcutsModalOverlay) closeAllModalsInternal();
+  });
+
+  // Automatic Cloud Fetch & Instant Boot on Login / Page Load
+  async function bootTracker() {
+    // 1. Instant optimistic render from cache if available so UI appears immediately
+    try {
+      const cached = localStorage.getItem('projects-data') || localStorage.getItem('shoots-data');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          state.projects = parsed;
+          renderAll();
+        }
+      }
+    } catch (e) {}
+
+    // 2. Automatically fetch fresh database from Supabase and re-render
+    await loadProjects();
+    renderAll();
+  }
+
+  T.bootTracker = bootTracker;
+
+  syncActiveViewUI();
+  bootTracker();
+
+  // Re-sync automatically whenever the browser tab or window is focused
+  window.addEventListener('focus', async () => {
+    if (window.StudioDB && window.StudioDB.state && window.StudioDB.state.isSyncing) return;
+    await loadProjects();
+    renderAll();
+  });
+})(window);

@@ -1,0 +1,303 @@
+/**
+ * LUMINOSITY PROJECT TRACKER — DATA EXPORT & IMPORT HUB
+ *
+ * Handles unified studio JSON backup export/import (merge or replace across
+ * projects and invoiceApp:* storage) and financial CSV spreadsheet export.
+ */
+
+(function (window) {
+  'use strict';
+
+  const T = window.TrackerApp;
+  if (!T) return;
+
+  const {
+    $,
+    dom,
+    state,
+    STATUS,
+    uid,
+    getProjectDates,
+    getProjectPaidTotal,
+    getProjectExpensesTotal,
+    compareProjectsByIdOrder,
+    buildProjectSeqMap,
+    saveProjects,
+    showToast
+  } = T;
+
+  function renderAll() {
+    if (T.renderAll) T.renderAll();
+  }
+
+  function closeAllModalsInternal() {
+    if (T.modals && T.modals.closeAllModalsInternal) {
+      T.modals.closeAllModalsInternal();
+    }
+  }
+
+  function getInvoiceDatabaseBackup() {
+    const invoiceData = {};
+    const prefix = 'invoiceApp:';
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf(prefix) === 0) {
+          const relKey = k.slice(prefix.length);
+          if (relKey !== 'diagnostic:write-test' && relKey !== 'diagnostic:last-load' && relKey !== 'incoming_project') {
+            invoiceData[relKey] = localStorage.getItem(k);
+          }
+        }
+      }
+    } catch (e) {}
+    return invoiceData;
+  }
+
+  function getInvoiceCountFromBackup(invoiceData) {
+    if (!invoiceData || typeof invoiceData !== 'object') return 0;
+    try {
+      const historyRaw = invoiceData['invoice-history'] || invoiceData['invoiceApp:invoice-history'];
+      if (historyRaw) {
+        const list = JSON.parse(historyRaw);
+        return Array.isArray(list) ? list.length : 0;
+      }
+    } catch (e) {}
+    return 0;
+  }
+
+  async function restoreInvoiceDatabase(invMap, replaceExisting = false) {
+    if (!invMap || typeof invMap !== 'object') return { count: 0, cloudSynced: true };
+    if (window.StudioDB && window.StudioDB.replaceInvoiceKV) {
+      return await window.StudioDB.replaceInvoiceKV(invMap, replaceExisting);
+    }
+    const prefix = 'invoiceApp:';
+    try {
+      if (replaceExisting) {
+        const existingKeys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.indexOf(prefix) === 0 && !k.includes('diagnostic:')) {
+            existingKeys.push(k);
+          }
+        }
+        existingKeys.forEach(k => localStorage.removeItem(k));
+      }
+      Object.keys(invMap).forEach(k => {
+        if (invMap[k] === undefined || invMap[k] === null) return;
+        const fullKey = k.indexOf(prefix) === 0 ? k : prefix + k;
+        if (typeof invMap[k] === 'string') {
+          localStorage.setItem(fullKey, invMap[k]);
+        } else {
+          localStorage.setItem(fullKey, JSON.stringify(invMap[k]));
+        }
+      });
+      return { count: getInvoiceCountFromBackup(invMap), cloudSynced: true };
+    } catch (e) {
+      return { count: 0, cloudSynced: false };
+    }
+  }
+
+  function exportStudioBackup() {
+    const invoiceData = getInvoiceDatabaseBackup();
+    const invoiceCount = getInvoiceCountFromBackup(invoiceData);
+    const hasProjects = state.projects && state.projects.length > 0;
+    const hasInvoices = Object.keys(invoiceData).length > 0;
+
+    if (!hasProjects && !hasInvoices) {
+      showToast('No project or invoice data to export', 'error');
+      return;
+    }
+
+    const exportPayload = {
+      app: 'luminosity-studio-suite',
+      version: 6,
+      exportedAt: new Date().toISOString(),
+      projects: state.projects,
+      shoots: state.projects,
+      invoicesData: invoiceData,
+      data: invoiceData
+    };
+    const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `studio-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+
+    const summaryParts = [];
+    if (hasProjects) summaryParts.push(`${state.projects.length} project${state.projects.length === 1 ? '' : 's'}`);
+    if (invoiceCount > 0) summaryParts.push(`${invoiceCount} invoice${invoiceCount === 1 ? '' : 's'}`);
+    else if (hasInvoices) summaryParts.push('invoice database');
+
+    showToast(`Exported backup with ${summaryParts.join(' & ')}`, 'success');
+    closeAllModalsInternal();
+  }
+
+  function exportProjectsCsv() {
+    if (!state.projects.length) {
+      showToast('No data to export', 'error');
+      return;
+    }
+
+    const headers = [
+      'Project ID',
+      'Client / Title',
+      'Start Date',
+      'End Date',
+      'Status',
+      'Quotation (INR)',
+      'Paid Inflow (INR)',
+      'Remaining Due (INR)',
+      'Total Expenses (INR)',
+      'Net Profit (INR)',
+      'Deliverables',
+      'Payment History Summary'
+    ];
+
+    const seqMap = buildProjectSeqMap();
+    const rows = state.projects.slice().sort(compareProjectsByIdOrder).map(p => {
+      const { start, end } = getProjectDates(p);
+      const quoted = Number(p.payment) || 0;
+      const paid = getProjectPaidTotal(p);
+      const remaining = Math.max(0, quoted - paid);
+      const expenses = getProjectExpensesTotal(p);
+      const profit = quoted - expenses;
+      const paySummary = (p.paymentRecords || []).map(r => `${r.date} [${r.method}]: Rs.${r.amount} (${r.note || 'No note'})`).join('; ');
+
+      return [
+        `PROJECT-${seqMap.get(p.id) || '001'}`,
+        `"${(p.title || '').replace(/"/g, '""')}"`,
+        start || 'N/A',
+        end || 'N/A',
+        (STATUS[p.status] || STATUS.upcoming).label,
+        quoted,
+        paid,
+        remaining,
+        expenses,
+        profit,
+        `"${(p.deliverables || '').replace(/"/g, '""')}"`,
+        `"${paySummary.replace(/"/g, '""')}"`
+      ].join(',');
+    });
+
+    const csvContent = '\uFEFF' + headers.join(',') + '\n' + rows.join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `projects-financial-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    showToast(`Exported CSV spreadsheet with ${state.projects.length} projects`, 'success');
+    closeAllModalsInternal();
+  }
+
+  function handleBackupFileChange(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async ev => {
+      try {
+        const data = JSON.parse(ev.target.result);
+        const list = Array.isArray(data) ? data : (data.projects || data.shoots || []);
+        const invoiceData = (data && typeof data === 'object')
+          ? (data.invoicesData || data.data || (!Array.isArray(data) && !data.projects && !data.shoots ? data : null))
+          : null;
+        const invoiceCount = getInvoiceCountFromBackup(invoiceData);
+        const hasProjects = list && list.length > 0;
+        const hasInvoices = invoiceData && Object.keys(invoiceData).length > 0;
+
+        if (!hasProjects && !hasInvoices) {
+          throw new Error('File contains no projects or invoice data');
+        }
+        closeAllModalsInternal();
+
+        const countParts = [];
+        if (hasProjects) countParts.push(`<strong>${list.length} project${list.length === 1 ? '' : 's'}</strong>`);
+        if (invoiceCount > 0) countParts.push(`<strong>${invoiceCount} invoice${invoiceCount === 1 ? '' : 's'}</strong>`);
+        else if (hasInvoices) countParts.push('<strong>invoice database</strong>');
+
+        dom.confirmTitle.textContent = 'Import Studio Backup';
+        dom.confirmMessage.innerHTML = `<p>Found ${countParts.join(' and ')} in the backup file.</p><p style="color:var(--text-secondary);font-size:12.5px;margin-top:6px;">Choose whether to merge records with existing data or replace everything.</p>`;
+        dom.confirmButtons.innerHTML = `
+          <button class="btn btn-ghost" onclick="window.closeAllModals()">Cancel</button>
+          <button class="btn btn-primary" id="mergeBtn">Merge with Existing</button>
+          <button class="btn btn-danger" id="replaceBtn">Replace All</button>
+        `;
+        dom.confirmModalOverlay.classList.add('open');
+        document.body.classList.add('modal-open');
+
+        $('#mergeBtn').onclick = async () => {
+          let prjOk = true;
+          let invRes = { cloudSynced: true };
+          if (hasProjects) {
+            const ids = new Set(state.projects.map(p => p.id));
+            const prepared = list.map(p => {
+              const copy = Object.assign({}, p);
+              if (ids.has(copy.id)) copy.id = uid();
+              if (!Array.isArray(copy.paymentRecords)) copy.paymentRecords = [];
+              return copy;
+            });
+            state.projects = state.projects.concat(prepared);
+            prjOk = await saveProjects();
+          }
+          if (hasInvoices) {
+            invRes = await restoreInvoiceDatabase(invoiceData, false);
+          }
+          closeAllModalsInternal();
+          renderAll();
+          if (prjOk && invRes.cloudSynced) {
+            showToast(`Merged backup (${hasProjects ? `${list.length} projects` : ''}${hasProjects && hasInvoices ? ', ' : ''}${hasInvoices ? (invoiceCount ? `${invoiceCount} invoices` : 'invoice db') : ''})`, 'success');
+          } else {
+            showToast('Merged backup locally, but cloud sync failed', 'error');
+          }
+        };
+
+        $('#replaceBtn').onclick = async () => {
+          let prjOk = true;
+          let invRes = { cloudSynced: true };
+          if (hasProjects) {
+            state.projects = list.map(p => {
+              if (!Array.isArray(p.paymentRecords)) p.paymentRecords = [];
+              return p;
+            });
+            if (window.StudioDB && window.StudioDB.replaceAllProjects) {
+              prjOk = await window.StudioDB.replaceAllProjects(state.projects);
+            } else {
+              prjOk = await saveProjects();
+            }
+          }
+          if (hasInvoices) {
+            invRes = await restoreInvoiceDatabase(invoiceData, true);
+          }
+          closeAllModalsInternal();
+          renderAll();
+          if (prjOk && invRes.cloudSynced) {
+            showToast(`Replaced database (${hasProjects ? `${list.length} projects` : ''}${hasProjects && hasInvoices ? ', ' : ''}${hasInvoices ? (invoiceCount ? `${invoiceCount} invoices` : 'invoice db') : ''})`, 'success');
+          } else {
+            showToast('Replaced locally, but cloud sync failed', 'error');
+          }
+        };
+      } catch (err) {
+        showToast('Invalid JSON backup file: ' + err.message, 'error');
+      }
+      dom.fileInput.value = '';
+    };
+    reader.readAsText(file);
+  }
+
+  function bindEvents() {
+    $('#exportBtn')?.addEventListener('click', exportStudioBackup);
+    $('#exportCsvBtn')?.addEventListener('click', exportProjectsCsv);
+    $('#importBtn')?.addEventListener('click', () => dom.fileInput && dom.fileInput.click());
+    if (dom.fileInput) {
+      dom.fileInput.addEventListener('change', handleBackupFileChange);
+    }
+  }
+
+  T.io = {
+    getInvoiceDatabaseBackup,
+    getInvoiceCountFromBackup,
+    restoreInvoiceDatabase,
+    exportStudioBackup,
+    exportProjectsCsv,
+    bindEvents
+  };
+})(window);
