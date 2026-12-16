@@ -704,25 +704,33 @@
   }
 
   async function clearAllProjectsInternal() {
+    const existing = readLocalProjectsCache();
+    const priorPendingDeletes = readPendingDeletes();
+    const deletedIds = Array.from(new Set(
+      priorPendingDeletes.concat(
+        existing.map(p => (p && typeof p.id === 'string' ? p.id.trim() : '')).filter(Boolean)
+      )
+    ));
+
     writeLocalProjectsCache([]);
-    clearPendingDeletes();
     safeLSSet(LS_CLEAR_PENDING_KEY, '1');
+    deletedIds.forEach(id => recordLocalProjectDelete(id));
 
     if (isCloudDisabled()) {
+      clearPendingDeletes();
       safeLSRemove(LS_CLEAR_PENDING_KEY);
       safeLSRemove(LS_PROJECTS_DIRTY_KEY);
       return true;
     }
 
     if (!state.client) {
+      writePendingDeletes(deletedIds);
       safeLSSet(LS_PROJECTS_DIRTY_KEY, '1');
       return false;
     }
 
     try {
       setStatus('syncing', 'Clearing cloud projects...');
-      const existing = readLocalProjectsCache();
-      existing.forEach(p => { if (p && p.id) recordLocalProjectDelete(p.id); });
 
       let { error } = await state.client.rpc('clear_all_projects');
       if (error && isMissingRpcError(error)) {
@@ -731,6 +739,7 @@
       }
       if (error) throw error;
 
+      clearPendingDeletes();
       safeLSRemove(LS_CLEAR_PENDING_KEY);
       safeLSRemove(LS_PROJECTS_DIRTY_KEY);
       state.cloudProjectsCount = 0;
@@ -738,6 +747,7 @@
       return true;
     } catch (err) {
       console.error('Supabase clearAllProjects error:', err);
+      writePendingDeletes(deletedIds);
       safeLSSet(LS_PROJECTS_DIRTY_KEY, '1');
       setStatus('error', 'Cloud sync failed: ' + (err.message || 'Error'));
       return false;
@@ -801,10 +811,12 @@
         // 1. Flush pending clear-all intent if recorded while offline
         if (safeLSGet(LS_CLEAR_PENDING_KEY) === '1') {
           const cachedBeforeClear = readLocalProjectsCache();
+          const pendingBeforeClear = readPendingDeletes();
           const clearOk = await clearAllProjectsInternal();
           if (clearOk) {
             clearedThisSync = true;
             cachedBeforeClear.forEach(p => { if (p && p.id) flushedDeleteIds.add(p.id); });
+            pendingBeforeClear.forEach(id => flushedDeleteIds.add(id));
           }
         }
 
