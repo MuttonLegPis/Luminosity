@@ -251,12 +251,21 @@
     return String((a && a.id) || '').localeCompare(String((b && b.id) || ''));
   }
 
+  let cachedSeqSignature = null;
+  let cachedSeqMap = null;
+
   function buildProjectSeqMap() {
+    const sig = state.projects.length + '|' + state.projects.map(p => (p && p.id ? p.id : '') + ':' + (p && p.createdAt ? p.createdAt : 0)).join(',');
+    if (cachedSeqMap && cachedSeqSignature === sig) {
+      return cachedSeqMap;
+    }
     const ordered = state.projects.slice().sort(compareProjectsByIdOrder);
     const map = new Map();
     ordered.forEach((p, idx) => {
       map.set(p.id, String(idx + 1).padStart(3, '0'));
     });
+    cachedSeqSignature = sig;
+    cachedSeqMap = map;
     return map;
   }
 
@@ -380,13 +389,27 @@
     }, 3200);
   }
 
+  function migrateLegacyLocalProjects() {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      if (localStorage.getItem(STORAGE_KEY) === null) {
+        const legacy = localStorage.getItem(LEGACY_KEY);
+        if (legacy !== null && legacy.trim()) {
+          localStorage.setItem(STORAGE_KEY, legacy);
+        }
+      }
+      localStorage.removeItem(LEGACY_KEY);
+    } catch (e) {}
+  }
+
   async function loadProjects(options) {
     const throwOnError = Boolean(options && options.throwOnError);
     try {
       if (window.StudioDB) {
         state.projects = await window.StudioDB.loadProjects(options);
       } else if (typeof localStorage !== 'undefined') {
-        const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
+        migrateLegacyLocalProjects();
+        const saved = localStorage.getItem(STORAGE_KEY);
         state.projects = JSON.parse(saved) || [];
       } else {
         state.projects = [];
@@ -404,6 +427,31 @@
     }
   }
 
+  async function saveProject(project) {
+    if (!project) return false;
+    try {
+      if (window.StudioDB && typeof window.StudioDB.saveProject === 'function') {
+        const ok = await window.StudioDB.saveProject(project, state.projects);
+        if (!ok) {
+          showToast('Saved locally, but cloud sync failed', 'error');
+          return false;
+        }
+      } else if (window.StudioDB) {
+        const ok = await window.StudioDB.saveProjects(state.projects);
+        if (!ok) {
+          showToast('Saved locally, but cloud sync failed', 'error');
+          return false;
+        }
+      } else if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.projects));
+      }
+      return true;
+    } catch (e) {
+      showToast('Save failed', 'error');
+      return false;
+    }
+  }
+
   async function saveProjects() {
     try {
       if (window.StudioDB) {
@@ -415,7 +463,6 @@
       } else if (typeof localStorage !== 'undefined') {
         const json = JSON.stringify(state.projects);
         localStorage.setItem(STORAGE_KEY, json);
-        localStorage.setItem(LEGACY_KEY, json);
       }
       return true;
     } catch (e) {
@@ -454,7 +501,9 @@
     buildProjectSeqMap,
     getProjectSeq,
     getFilteredProjects,
+    migrateLegacyLocalProjects,
     loadProjects,
+    saveProject,
     saveProjects,
     showToast
   };

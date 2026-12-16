@@ -36,15 +36,31 @@
     }
   }
 
-  function getInvoiceDatabaseBackup() {
+  async function getInvoiceDatabaseBackup() {
     const invoiceData = {};
+    const transient = new Set(['diagnostic:write-test', 'diagnostic:last-load', 'incoming_project']);
+
+    if (window.StudioDB && typeof window.StudioDB.listAllKeys === 'function' && typeof window.StudioDB.storeGet === 'function') {
+      try {
+        const keys = await window.StudioDB.listAllKeys();
+        for (const relKey of keys) {
+          if (!relKey || transient.has(relKey) || relKey.startsWith('diagnostic:')) continue;
+          const val = await window.StudioDB.storeGet(relKey);
+          if (val !== null && val !== undefined) {
+            invoiceData[relKey] = val;
+          }
+        }
+        return invoiceData;
+      } catch (e) {}
+    }
+
     const prefix = 'invoiceApp:';
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
         if (k && k.indexOf(prefix) === 0) {
           const relKey = k.slice(prefix.length);
-          if (relKey !== 'diagnostic:write-test' && relKey !== 'diagnostic:last-load' && relKey !== 'incoming_project') {
+          if (!transient.has(relKey) && !relKey.startsWith('diagnostic:')) {
             invoiceData[relKey] = localStorage.getItem(k);
           }
         }
@@ -97,10 +113,21 @@
     }
   }
 
-  function exportStudioBackup() {
-    const invoiceData = getInvoiceDatabaseBackup();
+  async function exportStudioBackup() {
+    let projectsList = Array.isArray(state.projects) ? state.projects : [];
+    if (window.StudioDB && typeof window.StudioDB.loadProjects === 'function') {
+      try {
+        const cloudProjects = await window.StudioDB.loadProjects();
+        if (Array.isArray(cloudProjects)) {
+          projectsList = cloudProjects;
+          state.projects = cloudProjects;
+        }
+      } catch (e) {}
+    }
+
+    const invoiceData = await getInvoiceDatabaseBackup();
     const invoiceCount = getInvoiceCountFromBackup(invoiceData);
-    const hasProjects = state.projects && state.projects.length > 0;
+    const hasProjects = projectsList.length > 0;
     const hasInvoices = Object.keys(invoiceData).length > 0;
 
     if (!hasProjects && !hasInvoices) {
@@ -112,19 +139,23 @@
       app: 'luminosity-studio-suite',
       version: 6,
       exportedAt: new Date().toISOString(),
-      projects: state.projects,
-      shoots: state.projects,
+      projects: projectsList,
+      shoots: projectsList,
       invoicesData: invoiceData,
       data: invoiceData
     };
     const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = `studio-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
 
     const summaryParts = [];
-    if (hasProjects) summaryParts.push(`${state.projects.length} project${state.projects.length === 1 ? '' : 's'}`);
+    if (hasProjects) summaryParts.push(`${projectsList.length} project${projectsList.length === 1 ? '' : 's'}`);
     if (invoiceCount > 0) summaryParts.push(`${invoiceCount} invoice${invoiceCount === 1 ? '' : 's'}`);
     else if (hasInvoices) summaryParts.push('invoice database');
 
@@ -181,10 +212,14 @@
 
     const csvContent = '\uFEFF' + headers.join(',') + '\n' + rows.join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = `projects-financial-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
     a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
     showToast(`Exported CSV spreadsheet with ${state.projects.length} projects`, 'success');
     closeAllModalsInternal();
   }
