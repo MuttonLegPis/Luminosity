@@ -1,0 +1,513 @@
+/**
+ * LUMINOSITY PROJECT TRACKER — RENDERERS & VIEW SYNC
+ *
+ * Renders table view, grid cards, completed-projects drawer, analytics SVG
+ * pie chart, KPI cards, header receivables badge, and status picker popups.
+ */
+
+(function (window) {
+  'use strict';
+
+  const T = window.TrackerApp;
+  if (!T) return;
+
+  const {
+    $,
+    $$,
+    dom,
+    state,
+    STATUS,
+    ICONS,
+    FILTER_META,
+    VIEW_TOGGLE_ICONS,
+    escapeHTML,
+    fmtMoney,
+    fmtDateSingle,
+    fmtDateRange,
+    getProjectExpensesTotal,
+    getProjectDates,
+    getProjectPaidTotal,
+    splitVisibleAndCompleted,
+    buildProjectSeqMap,
+    getFilteredProjects,
+    saveProjects,
+    showToast
+  } = T;
+
+  function renderStatusPickerHTML(p, st, cid) {
+    return `<div class="status-picker-wrapper">
+      <button type="button" class="status-square-trigger" onclick="window.toggleStatusNavbar(event,'${cid}')" title="Status: ${st.label}" style="--sq-color:${st.color};"></button>
+      <div class="status-navbar-popup" id="statusNav_${cid}">
+        <button type="button" class="status-nav-square ${p.status === 'upcoming' ? 'active' : ''}" style="--nav-color:var(--status-upcoming);" title="Upcoming" onclick="window.updateProjectStatus('${p.id}','upcoming')"></button>
+        <button type="button" class="status-nav-square ${p.status === 'ongoing' ? 'active' : ''}" style="--nav-color:var(--status-ongoing);" title="Ongoing" onclick="window.updateProjectStatus('${p.id}','ongoing')"></button>
+        <button type="button" class="status-nav-square ${p.status === 'pending' ? 'active' : ''}" style="--nav-color:var(--status-pending);" title="Payment Pending" onclick="window.updateProjectStatus('${p.id}','pending')"></button>
+        <button type="button" class="status-nav-square ${p.status === 'completed' ? 'active' : ''}" style="--nav-color:var(--status-completed);" title="Completed" onclick="window.updateProjectStatus('${p.id}','completed')"></button>
+      </div>
+    </div>`;
+  }
+
+  function renderProjectTableRow(p, seqMap) {
+    const payment = Number(p.payment) || 0;
+    const expenses = getProjectExpensesTotal(p);
+    const profit = payment - expenses;
+    const profitClass = profit > 0 ? 'profit-pos' : (profit < 0 ? 'profit-neg' : '');
+    const st = STATUS[p.status] || STATUS.upcoming;
+    const seq = seqMap.get(p.id) || '001';
+    const { start, end } = getProjectDates(p);
+    const hasDate = Boolean(start || end);
+    const paid = getProjectPaidTotal(p);
+    const paidPct = payment > 0 ? Math.min(100, Math.round(paid / payment * 100)) : (paid > 0 ? 100 : 0);
+    const paidColor = paidPct >= 100 ? 'var(--status-completed)' : (paidPct > 0 ? 'var(--accent)' : 'var(--text-muted)');
+    const remaining = Math.max(0, payment - paid);
+
+    return `<tr>
+      <td style="text-align:center;">${renderStatusPickerHTML(p, st, 'tbl_' + p.id)}</td>
+      <td class="table-mono" style="color:var(--text-muted);">#${seq}</td>
+      <td><div class="table-title">${escapeHTML(p.title)}</div></td>
+      <td class="table-dates ${hasDate ? '' : 'no-date'}">${fmtDateRange(start, end)}</td>
+      <td style="max-width:180px;color:var(--text-secondary);font-size:12px;">${escapeHTML(p.deliverables || '—')}</td>
+      <td class="table-mono" style="font-weight:600;">${fmtMoney(payment)}</td>
+      <td>
+        <div class="pay-progress-mini" onclick="window.openPaymentRecorder('${p.id}')" title="Click to view &amp; record payments">
+          <div class="pay-progress-label">
+            <span style="color:${paidColor};font-weight:600;">${fmtMoney(paid)}</span>
+            <span style="color:var(--text-muted);font-size:10px;">${paidPct}%</span>
+          </div>
+          <div class="pay-progress-track">
+            <div class="pay-progress-fill" style="width:${paidPct}%;background:${paidColor};"></div>
+          </div>
+          ${remaining > 0 ? `<div style="font-size:10px;color:var(--status-pending);font-family:var(--font-mono);">${fmtMoney(remaining)} due</div>` : `<div style="font-size:10px;color:var(--status-completed);font-family:var(--font-mono);display:inline-flex;align-items:center;gap:3px;">Settled ${ICONS.check}</div>`}
+        </div>
+      </td>
+      <td class="table-mono">${fmtMoney(expenses)}</td>
+      <td class="table-mono ${profitClass}">${fmtMoney(profit)}</td>
+      <td style="text-align:right;white-space:nowrap;">
+        <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.openInInvoiceGenerator('${p.id}')" title="Generate Official Invoice">${ICONS.invoice} Inv ${ICONS.arrowUpRight}</button>
+        <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.openPaymentRecorder('${p.id}')" title="Record Payment">${ICONS.card} Pay</button>
+        <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.duplicateProject('${p.id}')" title="Duplicate Project">${ICONS.copy}</button>
+        <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.openEditProject('${p.id}')">Edit</button>
+        <button class="btn btn-sm btn-ghost btn-danger" style="padding:4px 6px;" onclick="window.confirmDeleteProject('${p.id}')" title="Delete Project">${ICONS.close}</button>
+      </td>
+    </tr>`;
+  }
+
+  function renderProjectGridCard(p, seqMap) {
+    const payment = Number(p.payment) || 0;
+    const expenses = getProjectExpensesTotal(p);
+    const profit = payment - expenses;
+    const profitClass = profit > 0 ? 'profit-pos' : (profit < 0 ? 'profit-neg' : '');
+    const st = STATUS[p.status] || STATUS.upcoming;
+    const seq = seqMap.get(p.id) || '001';
+    const { start, end } = getProjectDates(p);
+    const hasDate = Boolean(start || end);
+    const paid = getProjectPaidTotal(p);
+    const paidPct = payment > 0 ? Math.min(100, Math.round(paid / payment * 100)) : 0;
+    const remaining = Math.max(0, payment - paid);
+    const hasExp = Array.isArray(p.expenseItems) && p.expenseItems.length > 0;
+
+    return `<div class="project-card" style="--card-status-color:${st.color};">
+      <div class="project-card-top">
+        <div>
+          <div class="project-id">PROJECT #${seq}</div>
+          <div class="project-title">${escapeHTML(p.title)}</div>
+        </div>
+        ${renderStatusPickerHTML(p, st, 'grd_' + p.id)}
+      </div>
+      <div class="project-dates ${hasDate ? '' : 'no-date'}">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span>${fmtDateRange(start, end)}</span>
+      </div>
+      ${p.deliverables ? `<div class="project-deliverables">${escapeHTML(p.deliverables)}</div>` : ''}
+      ${hasExp ? `
+        <div class="expense-breakdown-card">
+          <div class="expense-breakdown-title" onclick="window.toggleExpenseAccordion(this)">
+            <span>Expenses (${p.expenseItems.length})</span><span class="expense-chevron">${ICONS.chevronDown}</span>
+          </div>
+          <div class="expense-items-list">
+            ${p.expenseItems.map(i => `<div class="expense-item-row"><span>${escapeHTML(i.title || 'Expense')}</span><span class="expense-item-amt">${fmtMoney(i.amount)}</span></div>`).join('')}
+          </div>
+        </div>` : (expenses > 0 ? `
+        <div class="expense-breakdown-card">
+          <div class="expense-item-row"><span>General Expenses</span><span class="expense-item-amt">${fmtMoney(expenses)}</span></div>
+        </div>` : '')}
+      
+      <!-- Payment Bar -->
+      <div class="pay-progress-mini" onclick="window.openPaymentRecorder('${p.id}')" style="margin-top:4px;">
+        <div class="pay-progress-label">
+          <span>Collected: <strong style="color:${paidPct >= 100 ? 'var(--status-completed)' : 'var(--accent)'};">${fmtMoney(paid)}</strong> / ${fmtMoney(payment)}</span>
+          <span style="color:var(--text-muted);">${paidPct}%</span>
+        </div>
+        <div class="pay-progress-track">
+          <div class="pay-progress-fill" style="width:${paidPct}%;background:${paidPct >= 100 ? 'var(--status-completed)' : 'var(--accent)'};"></div>
+        </div>
+        <div style="font-size:10.5px;color:${remaining > 0 ? 'var(--status-pending)' : 'var(--status-completed)'};font-family:var(--font-mono);display:flex;justify-content:space-between;">
+          <span style="display:inline-flex;align-items:center;gap:4px;">${remaining > 0 ? `${fmtMoney(remaining)} Remaining` : `Fully Settled ${ICONS.check}`}</span>
+          <span style="text-decoration:underline;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">${ICONS.card} Manage Payments</span>
+        </div>
+      </div>
+
+      <div class="project-finances">
+        <div><div class="fin-label">Quotation</div><div class="fin-value">${fmtMoney(payment)}</div></div>
+        <div><div class="fin-label">Expenses</div><div class="fin-value">${fmtMoney(expenses)}</div></div>
+        <div><div class="fin-label">Net Profit</div><div class="fin-value ${profitClass}">${fmtMoney(profit)}</div></div>
+      </div>
+
+      <div class="project-card-bottom">
+        <div class="card-actions">
+          <button class="btn btn-sm btn-ghost" onclick="window.openInInvoiceGenerator('${p.id}')">${ICONS.invoice} Official Inv ${ICONS.arrowUpRight}</button>
+          <button class="btn btn-sm btn-ghost" onclick="window.openPaymentRecorder('${p.id}')">${ICONS.card} Pay</button>
+          <button class="btn btn-sm btn-ghost" onclick="window.duplicateProject('${p.id}')" title="Duplicate Project">${ICONS.copy} Clone</button>
+          <button class="btn btn-sm btn-ghost" onclick="window.openEditProject('${p.id}')">Edit</button>
+          <button class="btn btn-sm btn-ghost btn-danger" onclick="window.confirmDeleteProject('${p.id}')">Del</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function updateCompletedDrawerSection(prefix, settledList, renderItems) {
+    const section = $('#' + prefix + 'CompletedSection');
+    const toggleBtn = $('#' + prefix + 'CompletedToggleBtn');
+    const drawer = $('#' + prefix + 'CompletedDrawer');
+    const countEl = $('#' + prefix + 'CompletedCount');
+    const hintEl = $('#' + prefix + 'CompletedHint');
+    if (!section || !toggleBtn || !drawer) return;
+
+    if (!settledList.length) {
+      section.style.display = 'none';
+      return;
+    }
+
+    section.style.display = 'flex';
+    if (countEl) countEl.textContent = settledList.length;
+    if (hintEl) hintEl.textContent = state.showCompletedProjects ? 'Hide completed' : 'Show completed';
+    toggleBtn.classList.toggle('open', state.showCompletedProjects);
+    toggleBtn.setAttribute('aria-expanded', String(state.showCompletedProjects));
+    drawer.classList.toggle('open', state.showCompletedProjects);
+    renderItems();
+  }
+
+  function renderTable(list) {
+    $$('.data-table th.sortable').forEach(th => {
+      th.classList.remove('sorted-asc', 'sorted-desc');
+      const ind = th.querySelector('.sort-indicator');
+      if (ind) ind.textContent = '';
+      if (th.dataset.sort === state.sortColumn) {
+        th.classList.add(state.sortDirection === 'asc' ? 'sorted-asc' : 'sorted-desc');
+        if (ind) ind.textContent = state.sortDirection === 'asc' ? '▲' : '▼';
+      }
+    });
+
+    const { mainList, settledList } = splitVisibleAndCompleted(list);
+    const seqMap = buildProjectSeqMap();
+
+    if (dom.tableBody) {
+      if (!mainList.length) {
+        const emptyMsg = settledList.length
+          ? 'All matching projects are completed &amp; settled. Use the button below to view them.'
+          : 'No projects found matching your filters.';
+        dom.tableBody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:48px;color:var(--text-muted);">${emptyMsg}</td></tr>`;
+      } else {
+        dom.tableBody.innerHTML = mainList.map(p => renderProjectTableRow(p, seqMap)).join('');
+      }
+    }
+
+    updateCompletedDrawerSection('table', settledList, () => {
+      if (dom.completedTableBody) {
+        dom.completedTableBody.innerHTML = settledList.map(p => renderProjectTableRow(p, seqMap)).join('');
+      }
+    });
+  }
+
+  function renderGrid(list) {
+    const { mainList, settledList } = splitVisibleAndCompleted(list);
+    const seqMap = buildProjectSeqMap();
+
+    if (dom.projectsGrid) {
+      if (!mainList.length) {
+        const emptyTitle = settledList.length
+          ? 'All matching projects completed & settled'
+          : (state.projects.length ? 'No matching projects' : 'No projects logged yet');
+        const emptyDesc = settledList.length
+          ? 'Expand the Completed & Settled Projects section below to view archived jobs.'
+          : (state.projects.length ? 'Try adjusting your search query or filters.' : 'Click the "New Project" droplet button below to add your first project or edit job.');
+        dom.projectsGrid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">
+          <div class="empty-icon">${settledList.length ? ICONS.checkLg : ICONS.folder}</div>
+          <div class="empty-title">${emptyTitle}</div>
+          <div class="empty-desc">${emptyDesc}</div>
+        </div>`;
+      } else {
+        dom.projectsGrid.innerHTML = mainList.map(p => renderProjectGridCard(p, seqMap)).join('');
+      }
+    }
+
+    updateCompletedDrawerSection('grid', settledList, () => {
+      if (dom.completedProjectsGrid) {
+        dom.completedProjectsGrid.innerHTML = settledList.map(p => renderProjectGridCard(p, seqMap)).join('');
+      }
+    });
+  }
+
+  function buildPieSlicePath(cx, cy, r, startAngle, endAngle) {
+    const x1 = cx + r * Math.cos(startAngle);
+    const y1 = cy + r * Math.sin(startAngle);
+    const x2 = cx + r * Math.cos(endAngle);
+    const y2 = cy + r * Math.sin(endAngle);
+    const largeArc = (endAngle - startAngle) > Math.PI ? 1 : 0;
+    return `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+  }
+
+  function setPieHighlight(key, slices, totalCount) {
+    const svg = $('#statusPieSvg');
+    const readout = $('#statusPieReadout');
+    if (svg) svg.classList.toggle('has-highlight', Boolean(key));
+    $$('#statusPieSvg .status-pie-slice').forEach(el => {
+      el.classList.toggle('highlighted', Boolean(key && el.dataset.statusSlice === key));
+    });
+    $$('#statusPieLegend .status-legend-row').forEach(row => {
+      row.classList.toggle('highlighted', Boolean(key && row.dataset.statusSlice === key));
+    });
+    if (readout) {
+      if (!key) {
+        readout.textContent = totalCount > 0 ? `${totalCount} total project${totalCount === 1 ? '' : 's'} ? hover to inspect` : 'No projects in current timeframe';
+      } else {
+        const s = slices.find(x => x.key === key);
+        const pct = s && totalCount > 0 ? Math.round(s.count / totalCount * 100) : 0;
+        readout.textContent = s ? `${s.label}: ${s.count} project${s.count === 1 ? '' : 's'} (${pct}%)` : '';
+      }
+    }
+  }
+
+  function renderStatusPieChart(slices, totalCount) {
+    const svg = $('#statusPieSvg');
+    if (!svg) return;
+    const cx = 90;
+    const cy = 90;
+    const r = 78;
+
+    if (totalCount <= 0) {
+      svg.innerHTML = `
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
+        <text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="#7a7568" font-size="12" font-family="JetBrains Mono, monospace">No Data</text>
+      `;
+      setPieHighlight(null, slices, 0);
+      return;
+    }
+
+    let angle = -Math.PI / 2;
+    const shapes = [];
+    slices.forEach(s => {
+      if (s.count <= 0) return;
+      const frac = s.count / totalCount;
+      const pct = Math.round(frac * 100);
+      if (frac >= 0.9999) {
+        shapes.push(`<circle class="status-pie-slice" data-status-slice="${s.key}" cx="${cx}" cy="${cy}" r="${r}" fill="${s.color}" stroke="#1c1a17" stroke-width="2"><title>${s.label}: ${s.count} (${pct}%)</title></circle>`);
+      } else {
+        const nextAngle = angle + frac * Math.PI * 2;
+        const d = buildPieSlicePath(cx, cy, r, angle, nextAngle);
+        shapes.push(`<path class="status-pie-slice" data-status-slice="${s.key}" d="${d}" fill="${s.color}" stroke="#1c1a17" stroke-width="2" stroke-linejoin="round"><title>${s.label}: ${s.count} (${pct}%)</title></path>`);
+        angle = nextAngle;
+      }
+    });
+
+    svg.innerHTML = shapes.join('');
+    setPieHighlight(null, slices, totalCount);
+
+    $$('#statusPieSvg .status-pie-slice, #statusPieLegend .status-legend-row').forEach(el => {
+      el.onmouseenter = () => setPieHighlight(el.dataset.statusSlice, slices, totalCount);
+      el.onmouseleave = () => setPieHighlight(null, slices, totalCount);
+    });
+  }
+
+  function renderStats(list) {
+    let rev = 0;
+    let exp = 0;
+    let cU = 0;
+    let cO = 0;
+    let cP = 0;
+    let cC = 0;
+    let totalPaidInflow = 0;
+    let pendingMoney = 0;
+
+    list.forEach(p => {
+      const pay = Number(p.payment) || 0;
+      const e = getProjectExpensesTotal(p);
+      const paid = getProjectPaidTotal(p);
+      rev += pay;
+      exp += e;
+      totalPaidInflow += paid;
+      if (pay > paid) pendingMoney += (pay - paid);
+
+      if (p.status === 'upcoming') cU++;
+      if (p.status === 'ongoing') cO++;
+      if (p.status === 'pending') cP++;
+      if (p.status === 'completed') cC++;
+    });
+
+    const net = rev - exp;
+    const margin = rev > 0 ? Math.round(net / rev * 100) : 0;
+    const eRatio = rev > 0 ? Math.round(exp / rev * 100) : 0;
+
+    $('#kpiNetProfit').textContent = fmtMoney(net);
+    $('#kpiMargin').textContent = 'Margin: ' + margin + '%';
+    $('#kpiRevenue').textContent = fmtMoney(rev);
+    $('#kpiAvgRevenue').textContent = 'Avg: ' + fmtMoney(list.length ? rev / list.length : 0);
+    $('#kpiExpenses').textContent = fmtMoney(exp);
+    $('#kpiExpenseRatio').textContent = 'Ratio: ' + eRatio + '%';
+    $('#kpiTotalProjects').textContent = list.length;
+    $('#kpiCompletedProjects').textContent = cC + ' Completed';
+
+    const statusSlices = [
+      { key: 'completed', idSuffix: 'Completed', label: 'Completed',       count: cC, color: '#68bb76' },
+      { key: 'ongoing',   idSuffix: 'Ongoing',   label: 'Ongoing',         count: cO, color: '#4da8da' },
+      { key: 'pending',   idSuffix: 'Pending',   label: 'Payment Pending', count: cP, color: '#d9a463' },
+      { key: 'upcoming',  idSuffix: 'Upcoming',  label: 'Upcoming',        count: cU, color: '#e07a5f' }
+    ];
+    const totalCount = list.length;
+    statusSlices.forEach(slice => {
+      const pct = totalCount > 0 ? Math.round(slice.count / totalCount * 100) : 0;
+      const el = $(`#statCount${slice.idSuffix}`);
+      if (el) el.textContent = `${slice.count} (${pct}%)`;
+    });
+    renderStatusPieChart(statusSlices, totalCount);
+
+    $('#statCashCollected').textContent = fmtMoney(totalPaidInflow);
+    $('#statPendingMoney').textContent = fmtMoney(Math.max(0, pendingMoney));
+    $('#statAvgExpense').textContent = fmtMoney(list.length ? exp / list.length : 0);
+
+    const s = dom.filterStart ? dom.filterStart.value : '';
+    const e = dom.filterEnd ? dom.filterEnd.value : '';
+    if (s && e) $('#statsPeriodLabel').innerHTML = 'Timeframe: <span>' + fmtDateSingle(s) + ' — ' + fmtDateSingle(e) + '</span>';
+    else if (s) $('#statsPeriodLabel').innerHTML = 'Timeframe: <span>From ' + fmtDateSingle(s) + '</span>';
+    else if (e) $('#statsPeriodLabel').innerHTML = 'Timeframe: <span>Up to ' + fmtDateSingle(e) + '</span>';
+    else $('#statsPeriodLabel').innerHTML = 'Timeframe: <span>All Time</span>';
+  }
+
+  function updateHeaderBadge() {
+    let totalPending = 0;
+    state.projects.forEach(p => {
+      const pay = Number(p.payment) || 0;
+      const paid = getProjectPaidTotal(p);
+      if (pay > paid) totalPending += (pay - paid);
+    });
+    if (dom.headerPendingBadge) {
+      dom.headerPendingBadge.textContent = fmtMoney(totalPending);
+      dom.headerPendingBadge.className = 'badge-chip' + (totalPending > 0 ? '' : ' success');
+    }
+  }
+
+  function syncStatusFilterUI() {
+    const meta = FILTER_META[state.currentFilter] || FILTER_META.all;
+    const labelEl = $('#statusFilterLabel');
+    const dotEl = $('#statusFilterDot');
+    if (labelEl) labelEl.textContent = 'Status: ' + meta.label;
+    if (dotEl) dotEl.style.background = meta.color;
+    $$('#statusFilterMenu .status-filter-option').forEach(opt => {
+      const isSelected = opt.dataset.filter === state.currentFilter;
+      opt.classList.toggle('active', isSelected);
+      opt.setAttribute('aria-selected', String(isSelected));
+    });
+  }
+
+  function closeStatusFilterDropdown() {
+    const dd = $('#statusFilterDropdown');
+    const btn = $('#statusFilterBtn');
+    if (dd) dd.classList.remove('open');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  function syncActiveViewUI() {
+    const isStats = state.currentView === 'stats';
+    const activeListMode = isStats ? state.lastListView : state.currentView;
+    const toggleBtn = $('#viewToggleBtn');
+    const toggleIcon = $('#viewToggleIcon');
+    const toggleLabel = $('#viewToggleLabel');
+    const analyticsBtn = $('#analyticsBtn');
+
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('active', !isStats);
+      toggleBtn.classList.toggle('is-grid', activeListMode === 'grid');
+      toggleBtn.setAttribute('aria-pressed', String(activeListMode === 'grid'));
+      toggleBtn.title = isStats
+        ? `Return to ${activeListMode === 'grid' ? 'Grid' : 'Table'} View`
+        : `Switch to ${activeListMode === 'grid' ? 'Table' : 'Grid'} View`;
+    }
+    if (toggleIcon) toggleIcon.innerHTML = VIEW_TOGGLE_ICONS[activeListMode] || VIEW_TOGGLE_ICONS.table;
+    if (toggleLabel) toggleLabel.textContent = activeListMode === 'grid' ? 'Grid' : 'Table';
+    if (analyticsBtn) {
+      analyticsBtn.classList.toggle('active', isStats);
+      analyticsBtn.setAttribute('aria-pressed', String(isStats));
+    }
+
+    $$('.view-panel').forEach(p => p.classList.remove('active'));
+    const ap = $('#' + state.currentView + 'View');
+    if (ap) ap.classList.add('active');
+  }
+
+  function renderAll() {
+    const list = getFilteredProjects();
+    renderTable(list);
+    renderGrid(list);
+    renderStats(list);
+    updateHeaderBadge();
+
+    syncStatusFilterUI();
+    syncActiveViewUI();
+
+    if (dom.searchClearBtn && dom.searchInput) {
+      dom.searchClearBtn.style.display = dom.searchInput.value ? 'block' : 'none';
+    }
+  }
+
+  // Inline HTML event handlers
+  window.toggleCompletedProjects = function () {
+    state.showCompletedProjects = !state.showCompletedProjects;
+    renderAll();
+  };
+
+  window.toggleExpenseAccordion = function (titleEl) {
+    titleEl.classList.toggle('collapsed');
+    const list = titleEl.nextElementSibling;
+    if (list) list.classList.toggle('hidden-exp');
+  };
+
+  window.toggleStatusNavbar = function (e, id) {
+    e.stopPropagation();
+    const all = $$('.status-navbar-popup');
+    const tgt = $(`#statusNav_${id}`);
+    all.forEach(p => { if (p !== tgt) p.classList.remove('open'); });
+    if (tgt) tgt.classList.toggle('open');
+  };
+
+  window.updateProjectStatus = async function (id, st) {
+    const p = state.projects.find(x => x.id === id);
+    if (p && p.status !== st) {
+      p.status = st;
+      p.updatedAt = Date.now();
+      await saveProjects();
+      renderAll();
+      if (dom.paymentsModalOverlay && dom.paymentsModalOverlay.classList.contains('open') && T.modals) {
+        T.modals.renderPaymentsModal();
+      }
+      showToast('Status changed to ' + (STATUS[st] ? STATUS[st].label : st));
+    }
+  };
+
+  T.render = {
+    renderStatusPickerHTML,
+    renderProjectTableRow,
+    renderProjectGridCard,
+    updateCompletedDrawerSection,
+    renderTable,
+    renderGrid,
+    buildPieSlicePath,
+    setPieHighlight,
+    renderStatusPieChart,
+    renderStats,
+    updateHeaderBadge,
+    syncStatusFilterUI,
+    closeStatusFilterDropdown,
+    syncActiveViewUI,
+    renderAll
+  };
+  T.renderAll = renderAll;
+})(window);
