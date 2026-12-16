@@ -31,7 +31,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Multi-User Authentication & Data Isolation
 
-- [ ] **AUTH-01**: Admin can create and manage studio user accounts with unique user IDs and securely hashed passwords stored in PostgreSQL (no open self-registration)
+- [x] **AUTH-01**: Admin can create and manage studio user accounts with unique user IDs and securely hashed passwords stored in PostgreSQL (no open self-registration)
 - [ ] **AUTH-02**: User can log in with user ID and password verified server-side, receiving an authenticated session that protects `tracker.html` and `invoices.html` (replacing hardcoded `'1234'` and client-only `sessionStorage`)
 - [ ] **AUTH-03**: User can log out cleanly, clearing session credentials and local user cache so switching users never leaks prior data
 - [x] **AUTH-04**: Each user's projects, invoices, settings (`studio_kv`), and clients are strictly scoped by `user_id` and enforced by Supabase Row-Level Security (RLS) so users can only view and mutate their own records
@@ -85,7 +85,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SEC-03 | Phase 2 | Pending |
 | SEC-04 | Phase 1 | Pending |
 | SEC-05 | Phase 1 | Complete |
-| AUTH-01 | Phase 1 | Pending |
+| AUTH-01 | Phase 1 | Complete |
 | AUTH-02 | Phase 1 | Pending |
 | AUTH-03 | Phase 1 | Pending |
 | AUTH-04 | Phase 1 | Complete |

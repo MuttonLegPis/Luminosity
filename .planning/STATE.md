@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: Multi-User Auth, Data Isolation & Security Foundation
 status: executing
-stopped_at: Completed 01-01-PLAN.md
-last_updated: "2026-12-16T16:23:01.761Z"
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-12-16T16:28:22.026Z"
 last_activity: 2026-12-16
 last_activity_desc: Phase 1 execution started
-state_head: affb74e512564732ed7814ca78a86da42e801b9e
+state_head: 6c28ce3b698c3144cc1ae376816d31a55575eb21
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 3
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-16)
 ## Current Position
 
 Phase: 1 (Multi-User Auth, Data Isolation & Security Foundation) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-12-16 — Phase 1 execution started
 
@@ -57,6 +57,7 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 01 P01 | 5 min | 2 tasks | 8 files |
+| Phase 01 P02 | 3 min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -70,6 +71,8 @@ Recent decisions affecting current work:
 - [Phase 01]: Map Studio User ID handles server-side to <studioUserId>@users.luminosity.internal for Supabase Auth password grants with studio_profiles.is_active enforcement
 - [Phase 01]: Remove localStorage Supabase URL/key overrides in StudioDB so /api/config is the sole credential source
 - [Phase 01]: Guard StudioDB.ensureReady() with initInFlight so concurrent calls share initPromise even after an error state
+- [Phase 01]: Authenticated /api/admin/users via SHA-256 digests compared with crypto.timingSafeEqual against ADMIN_SECRET_KEY
+- [Phase 01]: Rolled back auth.users creation in POST /api/admin/users when studio_profiles insertion fails to prevent orphan accounts
 
 ### Pending Todos
 
@@ -94,6 +97,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-16T16:23:01.706Z
-Stopped at: Completed 01-01-PLAN.md
+Last session: 2026-12-16T16:28:21.976Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None
