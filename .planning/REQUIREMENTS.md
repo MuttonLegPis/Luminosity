@@ -69,37 +69,37 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FIX-01 | Pending | Pending |
-| FIX-02 | Pending | Pending |
-| FIX-03 | Pending | Pending |
-| FIX-04 | Pending | Pending |
-| FIX-05 | Pending | Pending |
-| FIX-06 | Pending | Pending |
-| FIX-07 | Pending | Pending |
-| FIX-08 | Pending | Pending |
-| FIX-09 | Pending | Pending |
-| FIX-10 | Pending | Pending |
-| FIX-11 | Pending | Pending |
-| SEC-01 | Pending | Pending |
-| SEC-02 | Pending | Pending |
-| SEC-03 | Pending | Pending |
-| SEC-04 | Pending | Pending |
-| SEC-05 | Pending | Pending |
-| AUTH-01 | Pending | Pending |
-| AUTH-02 | Pending | Pending |
-| AUTH-03 | Pending | Pending |
-| AUTH-04 | Pending | Pending |
-| QOL-01 | Pending | Pending |
-| QOL-02 | Pending | Pending |
-| QOL-03 | Pending | Pending |
-| QOL-04 | Pending | Pending |
-| QOL-05 | Pending | Pending |
+| FIX-01 | Phase 1 | Pending |
+| FIX-02 | Phase 2 | Pending |
+| FIX-03 | Phase 2 | Pending |
+| FIX-04 | Phase 2 | Pending |
+| FIX-05 | Phase 2 | Pending |
+| FIX-06 | Phase 2 | Pending |
+| FIX-07 | Phase 2 | Pending |
+| FIX-08 | Phase 2 | Pending |
+| FIX-09 | Phase 2 | Pending |
+| FIX-10 | Phase 2 | Pending |
+| FIX-11 | Phase 2 | Pending |
+| SEC-01 | Phase 2 | Pending |
+| SEC-02 | Phase 2 | Pending |
+| SEC-03 | Phase 2 | Pending |
+| SEC-04 | Phase 1 | Pending |
+| SEC-05 | Phase 1 | Pending |
+| AUTH-01 | Phase 1 | Pending |
+| AUTH-02 | Phase 1 | Pending |
+| AUTH-03 | Phase 1 | Pending |
+| AUTH-04 | Phase 1 | Pending |
+| QOL-01 | Phase 3 | Pending |
+| QOL-02 | Phase 3 | Pending |
+| QOL-03 | Phase 4 | Pending |
+| QOL-04 | Phase 4 | Pending |
+| QOL-05 | Phase 4 | Pending |
 
 **Coverage:**
 - v1 requirements: 25 total
-- Mapped to phases: 0
-- Unmapped: 25
+- Mapped to phases: 25
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-16*
-*Last updated: 2026-12-16 after initial definition*
+*Last updated: 2026-12-16 after roadmap creation*
