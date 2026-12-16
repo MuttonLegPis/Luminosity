@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: Multi-User Auth, Data Isolation & Security Foundation
 status: executing
-stopped_at: Roadmap and state initialized; ready to plan Phase 1
-last_updated: "2026-12-16T16:15:55.413Z"
+stopped_at: Completed 01-01-PLAN.md
+last_updated: "2026-12-16T16:23:01.761Z"
 last_activity: 2026-12-16
-last_activity_desc: "Completed quick task 261216-lkf: fix Monolithic tracker.html file tech debt"
-state_head: 88a900e1094990828782b0190922301ddc35c6a7
+last_activity_desc: Phase 1 execution started
+state_head: affb74e512564732ed7814ca78a86da42e801b9e
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 3
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-12-16)
 
 ## Current Position
 
-Phase: 1 (Multi-User Auth, Data Isolation & Security Foundation) — READY TO EXECUTE
-Plan: 0 of 0 in current phase
+Phase: 1 (Multi-User Auth, Data Isolation & Security Foundation) — EXECUTING
+Plan: 2 of 3
 Status: Ready to execute
-Last activity: 2026-12-16 - Completed quick task 261216-lwt: Complete FIX-01 to FIX-11
+Last activity: 2026-12-16 — Phase 1 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -52,6 +52,11 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: -
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 01 P01 | 5 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -62,6 +67,9 @@ Recent decisions affecting current work:
 
 - [Init]: Coarse 4-phase MVP roadmap derived from 25 v1 requirements (`AUTH`/`SEC`/`FIX-01` foundation → `FIX`/`SEC` hardening → Client & Reminder features → Mobile/Nav/Audio polish)
 - [Init]: Per-user data isolation (`user_id` + PostgreSQL RLS) and admin-only account provisioning established in Phase 1 before transactional RPCs and new domain tables
+- [Phase 01]: Map Studio User ID handles server-side to <studioUserId>@users.luminosity.internal for Supabase Auth password grants with studio_profiles.is_active enforcement
+- [Phase 01]: Remove localStorage Supabase URL/key overrides in StudioDB so /api/config is the sole credential source
+- [Phase 01]: Guard StudioDB.ensureReady() with initInFlight so concurrent calls share initPromise even after an error state
 
 ### Pending Todos
 
@@ -86,6 +94,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-16 10:34
-Stopped at: Roadmap and state initialized; ready to plan Phase 1
+Last session: 2026-12-16T16:23:01.706Z
+Stopped at: Completed 01-01-PLAN.md
 Resume file: None
