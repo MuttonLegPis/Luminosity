@@ -32,7 +32,10 @@ Decimal phases appear between their surrounding integers in numeric order.
   5. Client JavaScript and deployment headers contain no embedded studio/client backup data (`DEFAULT_STUDIO_BACKUP`) or hardcoded Supabase fallback keys, and external scripts are pinned with SRI and protected by CSP/HSTS headers.
 **Plans**: 3 plans
 Plans:
+**Wave 1**
 - [ ] 01-01-PLAN.md — Core auth tracer, env-only `/api/config`, `LuminosityAuth` + `StudioDB` JWT/RLS isolation, and `FIX-01` verification
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-02-PLAN.md — Admin provisioning API (`/api/admin/users`) and secret-gated `/admin` console (`admin.html`)
 - [ ] 01-03-PLAN.md — Protected workspace cache isolation, clean logout, pinned SRI scripts, and `vercel.json` CSP/HSTS/routing headers
 **UI hint**: yes
