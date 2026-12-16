@@ -30,7 +30,7 @@
     splitVisibleAndCompleted,
     buildProjectSeqMap,
     getFilteredProjects,
-    saveProjects,
+    saveProject,
     showToast
   } = T;
 
@@ -268,7 +268,7 @@
     });
     if (readout) {
       if (!key) {
-        readout.textContent = totalCount > 0 ? `${totalCount} total project${totalCount === 1 ? '' : 's'} ? hover to inspect` : 'No projects in current timeframe';
+        readout.textContent = totalCount > 0 ? `${totalCount} total project${totalCount === 1 ? '' : 's'} \u2022 hover to inspect` : 'No projects in current timeframe';
       } else {
         const s = slices.find(x => x.key === key);
         const pct = s && totalCount > 0 ? Math.round(s.count / totalCount * 100) : 0;
@@ -445,9 +445,13 @@
 
   function renderAll() {
     const list = getFilteredProjects();
-    renderTable(list);
-    renderGrid(list);
-    renderStats(list);
+    if (state.currentView === 'table') {
+      renderTable(list);
+    } else if (state.currentView === 'grid') {
+      renderGrid(list);
+    } else if (state.currentView === 'stats') {
+      renderStats(list);
+    }
     updateHeaderBadge();
 
     syncStatusFilterUI();
@@ -483,7 +487,7 @@
     if (p && p.status !== st) {
       p.status = st;
       p.updatedAt = Date.now();
-      await saveProjects();
+      await saveProject(p);
       renderAll();
       if (dom.paymentsModalOverlay && dom.paymentsModalOverlay.classList.contains('open') && T.modals) {
         T.modals.renderPaymentsModal();

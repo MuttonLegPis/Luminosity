@@ -31,6 +31,7 @@
     getProjectRemaining,
     buildProjectSeqMap,
     getProjectSeq,
+    saveProject,
     saveProjects,
     showToast
   } = T;
@@ -351,7 +352,7 @@
       showToast(`Recorded ${fmtMoney(amt)} payment via ${method}`, 'success');
     }
 
-    await saveProjects();
+    await saveProject(p);
     renderAll();
     if (dom.paymentsModalOverlay.classList.contains('open')) renderPaymentsModal();
     window.openPaymentRecorder(projectId);
@@ -362,7 +363,7 @@
     if (!p || !Array.isArray(p.paymentRecords)) return;
     p.paymentRecords = p.paymentRecords.filter(r => r.id !== payId);
     p.updatedAt = Date.now();
-    await saveProjects();
+    await saveProject(p);
     renderAll();
     if (dom.paymentsModalOverlay.classList.contains('open')) renderPaymentsModal();
     if (dom.paymentLedgerModalOverlay.classList.contains('open')) window.openPaymentRecorder(projectId);
@@ -561,7 +562,7 @@
       showToast(`Logged ${fmtMoney(amt)} for ${p.title}`, 'success');
     }
 
-    await saveProjects();
+    await saveProject(p);
     renderAll();
     renderPaymentsModal();
   };
@@ -576,7 +577,7 @@
     p.paymentRecords.push({ id: payUid(), amount: remaining, date: today, method: 'UPI', note: 'Full Balance Settlement', createdAt: Date.now() });
     p.status = 'completed';
     p.updatedAt = Date.now();
-    await saveProjects();
+    await saveProject(p);
     renderAll();
     renderPaymentsModal();
     showToast(`Settled ${fmtMoney(remaining)} & Marked as Completed!`, 'success');
@@ -587,7 +588,7 @@
     if (!p || !Array.isArray(p.paymentRecords)) return;
     p.paymentRecords = p.paymentRecords.filter(r => r.id !== payId);
     p.updatedAt = Date.now();
-    await saveProjects();
+    await saveProject(p);
     renderAll();
     renderPaymentsModal();
     showToast('Payment removed');

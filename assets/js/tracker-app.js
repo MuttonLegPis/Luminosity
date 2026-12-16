@@ -20,6 +20,7 @@
     uid,
     getDefaultViewForOrientation,
     loadProjects,
+    saveProject,
     saveProjects,
     showToast
   } = T;
@@ -77,6 +78,7 @@
     const totalExpenses = expenseItems.reduce((a, i) => a + i.amount, 0);
     const status = getModalStatus();
 
+    let savedProject = null;
     if (state.editingId) {
       const p = state.projects.find(x => x.id === state.editingId);
       if (p) {
@@ -91,10 +93,11 @@
           status,
           updatedAt: Date.now()
         });
+        savedProject = p;
       }
       showToast('Project details updated');
     } else {
-      state.projects.push({
+      const newProject = {
         id: uid(),
         title,
         startDate,
@@ -107,10 +110,16 @@
         paymentRecords: [],
         createdAt: Date.now(),
         updatedAt: Date.now()
-      });
+      };
+      state.projects.push(newProject);
+      savedProject = newProject;
       showToast('New project created successfully', 'success');
     }
-    await saveProjects();
+    if (savedProject) {
+      await saveProject(savedProject);
+    } else {
+      await saveProjects();
+    }
     closeDropletModal();
     renderAll();
   });
@@ -206,12 +215,20 @@
     });
   }
 
+  let searchDebounceTimer = null;
   dom.searchInput.addEventListener('input', e => {
     state.searchQuery = e.target.value;
-    renderAll();
+    if (dom.searchClearBtn) {
+      dom.searchClearBtn.style.display = dom.searchInput.value ? 'block' : 'none';
+    }
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => {
+      renderAll();
+    }, 150);
   });
   if (dom.searchClearBtn) {
     dom.searchClearBtn.addEventListener('click', () => {
+      clearTimeout(searchDebounceTimer);
       dom.searchInput.value = '';
       state.searchQuery = '';
       renderAll();
@@ -266,8 +283,29 @@
     }
   });
 
-  // Listen to remote changes across devices
-  window.addEventListener('studio:remote-project-change', async () => {
+  // Listen to remote changes across devices (incremental payload patching when available)
+  window.addEventListener('studio:remote-project-change', async (e) => {
+    const detail = e && e.detail;
+    if (detail && detail.eventType) {
+      if (detail.eventType === 'DELETE' && detail.id) {
+        state.projects = state.projects.filter(p => p && p.id !== detail.id);
+        renderAll();
+        showToast('Live sync: records updated from cloud', 'normal');
+        return;
+      }
+      if ((detail.eventType === 'INSERT' || detail.eventType === 'UPDATE') && detail.project && detail.project.id) {
+        const incoming = detail.project;
+        const idx = state.projects.findIndex(p => p && p.id === incoming.id);
+        if (idx >= 0) {
+          state.projects[idx] = incoming;
+        } else {
+          state.projects.unshift(incoming);
+        }
+        renderAll();
+        showToast('Live sync: records updated from cloud', 'normal');
+        return;
+      }
+    }
     await loadProjects();
     renderAll();
     showToast('Live sync: records updated from cloud', 'normal');
@@ -371,9 +409,12 @@
 
   // Automatic Cloud Fetch & Instant Boot on Login / Page Load
   async function bootTracker() {
-    // 1. Instant optimistic render from cache if available so UI appears immediately
+    // 1. Instant optimistic render from canonical cache if available so UI appears immediately
     try {
-      const cached = localStorage.getItem('projects-data') || localStorage.getItem('shoots-data');
+      if (typeof T.migrateLegacyLocalProjects === 'function') {
+        T.migrateLegacyLocalProjects();
+      }
+      const cached = localStorage.getItem('projects-data');
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -393,9 +434,14 @@
   syncActiveViewUI();
   bootTracker();
 
-  // Re-sync automatically whenever the browser tab or window is focused
+  // Re-sync automatically whenever the browser tab or window is focused (throttled)
+  const FOCUS_SYNC_COOLDOWN_MS = 15000;
+  let lastFocusSyncAt = Date.now();
   window.addEventListener('focus', async () => {
     if (window.StudioDB && window.StudioDB.state && window.StudioDB.state.isSyncing) return;
+    const now = Date.now();
+    if (now - lastFocusSyncAt < FOCUS_SYNC_COOLDOWN_MS) return;
+    lastFocusSyncAt = now;
     await loadProjects();
     renderAll();
   });
