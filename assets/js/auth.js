@@ -356,6 +356,11 @@
         return { valid: false, user: null };
       }
 
+      if (res.status === 403) {
+        await logout();
+        return { valid: false, user: null };
+      }
+
       if (!res.ok) {
         return { valid: isAuthenticated(), user: session.user };
       }
