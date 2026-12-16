@@ -114,14 +114,32 @@
         const d = parseISO(isoDate);
         const monKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
         const seqStorageKey = `seq:${monKey}`;
-        let seq = parseInt(await storeGet(seqStorageKey), 10);
-        if (isNaN(seq)) seq = 0;
-        seq += 1;
-        await storeSet(seqStorageKey, String(seq));
+        let seq;
+        if (window.StudioDB && typeof window.StudioDB.nextInvoiceSeq === 'function') {
+          seq = await window.StudioDB.nextInvoiceSeq(seqStorageKey);
+        } else {
+          seq = parseInt(await storeGet(seqStorageKey), 10);
+          if (isNaN(seq)) seq = 0;
+          seq += 1;
+          await storeSet(seqStorageKey, String(seq));
+        }
         const mon = MONTHS[d.getMonth()];
         const seqStr = String(seq).padStart(2, '0');
-        const rand = String(Math.floor(Math.random() * 100)).padStart(2, '0');
-        return `${mon}${seqStr}${rand}`;
+        let existingIds = new Set();
+        try {
+          const hist = await getHistoryIndex();
+          if (Array.isArray(hist)) {
+            existingIds = new Set(hist.map(it => it && it.id).filter(Boolean));
+          }
+        } catch (e) {}
+
+        let candidate = '';
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const rand = String(Math.floor(Math.random() * 100)).padStart(2, '0');
+          candidate = `${mon}${seqStr}${rand}`;
+          if (!existingIds.has(candidate)) break;
+        }
+        return candidate;
       }
 
       function parseISO(iso) {
@@ -216,7 +234,8 @@
          RENDER: INVOICE PREVIEW (the actual invoice sheet)
       --------------------------------------------------------------- */
       let draftSaveTimer = null;
-      function renderPreview() {
+      let suppressDraftAutosave = false;
+      function renderPreview(options) {
         document.getElementById('companyBlock').innerHTML = settings.companyName || settings.companyAddress || settings.companyPhone || settings.companyEmail
           ? `
         <div class="company-name">${escapeHtml(settings.companyName)}</div>
@@ -320,8 +339,11 @@
         }
 
         clearTimeout(draftSaveTimer);
+        if (suppressDraftAutosave || (options && options.skipDraftSave)) {
+          return;
+        }
         draftSaveTimer = setTimeout(async () => {
-          if (invoice.id) {
+          if (invoice.id && !suppressDraftAutosave) {
             await storeSet('invoice:draft', JSON.stringify(invoice));
           }
         }, 1000);
@@ -531,10 +553,12 @@
           }
         }
 
-        // Also fetch project data from localStorage if available
+        // Fetch project records via StudioDB so cloud-only projects are included
         let projectsList = [];
         try {
-          if (hasLocalStorage) {
+          if (window.StudioDB && typeof window.StudioDB.loadProjects === 'function') {
+            projectsList = await window.StudioDB.loadProjects();
+          } else if (hasLocalStorage) {
             const raw = localStorage.getItem('projects-data') || localStorage.getItem('shoots-data');
             if (raw) projectsList = JSON.parse(raw) || [];
           }
@@ -605,7 +629,6 @@
             try {
               const projectsJson = JSON.stringify(projectsList);
               localStorage.setItem('projects-data', projectsJson);
-              localStorage.setItem('shoots-data', projectsJson);
             } catch(e) {}
           }
         }
@@ -778,6 +801,82 @@
         document.getElementById('invoiceAdvance').value = invoice.advance || '';
       }
 
+      function csvEscape(val) {
+        const str = String(val === undefined || val === null ? '' : val);
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
+
+      async function exportInvoicesCsv() {
+        const index = await getHistoryIndex();
+        if (!Array.isArray(index) || index.length === 0) {
+          flashButton('btnExportCsv', 'No invoices');
+          return;
+        }
+
+        const headers = [
+          'Invoice #',
+          'Date',
+          'Client Name',
+          'Client Company',
+          'Phone',
+          'Email',
+          'Project',
+          'Subtotal',
+          'Discount',
+          'Advance Paid',
+          'Total',
+          'Line Items'
+        ];
+
+        const rows = [headers.map(csvEscape).join(',')];
+
+        for (const item of index) {
+          if (!item || !item.id) continue;
+          let inv = null;
+          try {
+            const raw = await storeGet('invoice:' + item.id);
+            if (raw) inv = JSON.parse(raw);
+          } catch (e) {}
+
+          const items = Array.isArray(inv && inv.items) ? inv.items : [];
+          const subtotal = items.reduce((sum, it) => sum + (Number(it && it.qty) || 0) * (Number(it && it.price) || 0), 0);
+          const discount = Number(inv && inv.discount) || 0;
+          const advance = Number(inv && inv.advance) || 0;
+          const total = inv ? (subtotal - discount - advance) : (Number(item.total) || 0);
+          const lineItemsSummary = items
+            .map(it => `${(it && it.description) || ''} (${(it && it.qty) || 0} x ${(it && it.price) || 0})`)
+            .join('; ');
+
+          const row = [
+            item.id,
+            (inv && inv.date) || item.dateIso || item.dateDisplay || '',
+            (inv && inv.billName) || item.billName || '',
+            (inv && inv.billCompany) || '',
+            (inv && inv.billPhone) || '',
+            (inv && inv.billEmail) || '',
+            (inv && inv.project) || item.project || '',
+            subtotal,
+            discount,
+            advance,
+            total,
+            lineItemsSummary
+          ];
+
+          rows.push(row.map(csvEscape).join(','));
+        }
+
+        const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `invoices-register-${todayISO()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        flashButton('btnExportCsv', 'Exported');
+      }
+
       function bindDatabaseControls() {
         document.getElementById('dbSearch').addEventListener('input', e => {
           dbSearch = e.target.value;
@@ -791,6 +890,7 @@
             renderDatabaseView();
           });
         });
+        document.getElementById('btnExportCsv')?.addEventListener('click', exportInvoicesCsv);
       }
 
       function printInvoiceCleanly() {
@@ -815,8 +915,10 @@
         const previous = invoice;
         const isSame = targetInvoice.id === invoice.id;
         if (!isSame) {
+          suppressDraftAutosave = true;
+          clearTimeout(draftSaveTimer);
           invoice = targetInvoice;
-          renderPreview();
+          renderPreview({ skipDraftSave: true });
         }
         await new Promise(r => setTimeout(r, 80));
 
@@ -866,7 +968,8 @@
 
           if (!isSame) {
             invoice = previous;
-            renderPreview();
+            renderPreview({ skipDraftSave: true });
+            suppressDraftAutosave = false;
           }
           if (btnEl) {
             btnEl.textContent = previousText;
@@ -980,7 +1083,13 @@
             try { settings = Object.assign(settings, JSON.parse(s)); populateSettingsForm(); } catch (e) { }
           }
           await updateSidebarSummary();
-          await renderDatabaseView();
+          const dbPanel = document.getElementById('panel-database');
+          const dbStage = document.getElementById('stageDatabaseView');
+          const isDbActive = (dbPanel && dbPanel.classList.contains('active')) ||
+            (dbStage && dbStage.style.display === 'block');
+          if (isDbActive) {
+            await renderDatabaseView();
+          }
         });
 
         const savedSettings = await storeGet('settings');
