@@ -84,6 +84,7 @@ Accent reserved for:
 ## Phase 1 Screen & Interaction Contracts
 
 ### 1. Studio Portal Login (`index.html`)
+- **Primary Visual Focal Point:** Centered glassmorphic `.login-card` (`max-width: 440px`) anchored by the rotating gold aperture badge and the full-width `ENTER STUDIO PORTAL` primary CTA button.
 - **Form Fields (2 fields replacing single passcode):**
   1. **Studio User ID** (`#studioUserId`, `type="text"`, `autocomplete="username"`, `autocapitalize="none"`, `spellcheck="false"`, placeholder `"e.g. alex"`): styled identically to `.portal-input`, lowercase trimmed on submit.
   2. **Password** (`#passKey`, `type="password"`, `autocomplete="current-password"`, placeholder `"Enter password"`): paired with `#togglePassBtn` (`44px x 44px` hit box, eye icon toggle, `aria-label="Show password"` / `"Hide password"`).
@@ -98,21 +99,22 @@ Accent reserved for:
 - **Aesthetic Alignment:** Shares `index.html` / `tracker.html` dark-obsidian theme (`#12100e` canvas, `#1c1a17` elevated surface cards, `#d9a463` accent, `Plus Jakarta Sans` + `JetBrains Mono`, `.toast-container`, `.modal-overlay` confirmation dialog).
 - **View 1 — Admin Secret Gate (unauthenticated `/admin` state):**
   - Centered `.login-card` (`max-width: 440px`) with Luminosity aperture logo mark, `ADMIN CONSOLE` heading (`20px`), `Provisioning & Access Control` subtitle (`12px` mono `--accent`).
-  - Single `Admin Secret Key` password field (`autocomplete="off"`) with `44px x 44px` visibility toggle, inline `#adminGateError` (`role="alert"`), `UNLOCK ADMIN CONSOLE` primary CTA, and a muted ghost link `Back to Studio Portal` (`index.html`).
+  - Single `Admin Secret Key` password field (`autocomplete="off"`) with `#toggleAdminKeyBtn` (`44px x 44px` hit box, `aria-label="Show admin key"` / `"Hide admin key"`), inline `#adminGateError` (`role="alert"`), `UNLOCK ADMIN CONSOLE` primary CTA, and a muted ghost link `Back to Studio Portal` (`index.html`).
 - **View 2 — Studio Users Management Console (authenticated `/admin` state):**
+  - **Primary Visual Focal Point:** Top-aligned `Create Studio User` provisioning card above the `Provisioned Users` table, keeping account creation as the primary action while preserving clear table visibility below.
   - **Sticky Header (`.header`):** Luminosity brand mark + `STUDIO ADMIN` title + `Provisioned Accounts` subtitle on left; `User Count` pill + `Studio Portal` link (`index.html`) + `Lock Console` ghost button on right.
   - **Create User Card (`.breakdown-card` / `.controls-card` surface):**
     - Fields in a responsive 3-column grid (`grid-template-columns: repeat(auto-fit, minmax(200px, 1fr))`):
       1. `Studio User ID` (`pattern="[a-z0-9][a-z0-9_-]{1,31}"`, lowercase handle, `e.g. alex`)
       2. `Display Name` (optional human-readable name, `e.g. Alex Rivera`)
-      3. `Initial Password` (`minlength="8"`, with visibility toggle)
+      3. `Initial Password` (`minlength="8"`, paired with `44px x 44px` visibility toggle, `aria-label="Show password"` / `"Hide password"`)
     - Primary CTA button: `Create Studio User` (disabled + `Creating...` during `POST /api/admin/users`).
     - Inline validation & API conflict (`409`) error container (`role="alert"`).
   - **Provisioned Users Table Card:**
     - Horizontal scroll wrapper (`.table-wrapper`, `overflow-x: auto`) containing `.table`:
       - Columns: `Studio User ID` (`JetBrains Mono` primary), `Display Name`, `Status` (`Active` green pill / `Disabled` muted pill), `Created` (`YYYY-MM-DD` mono), `Actions` (`Reset Password` secondary `.btn-sm`, `Delete User` `.btn-sm.btn-danger`).
-    - **Reset Password Modal (`.modal-overlay` + `.modal-container`):** Prompts for new password (`minlength="8"`) with visibility toggle, `Cancel` (`.btn-ghost`), and `Update Password` (`.btn-primary`).
-    - **Delete User Confirmation Modal (`.confirm-box`):** Uses existing `.confirm-box` pattern with `Confirm Delete` (`.btn-danger`) and `Cancel` (`.btn-ghost`).
+    - **Reset Password Modal (`.modal-overlay` + `.modal-container`):** Prompts for new password (`minlength="8"`) with `44px x 44px` visibility toggle (`aria-label="Show password"` / `"Hide password"`), `.modal-close` (`44px x 44px`, `aria-label="Close dialog"`), `Keep Current Password` (`.btn-ghost`), and `Update Password` (`.btn-primary`).
+    - **Delete User Confirmation Modal (`.confirm-box`):** Uses existing `.confirm-box` pattern with `.modal-close` (`44px x 44px`, `aria-label="Close dialog"`), `Confirm Delete` (`.btn-danger`), and `Keep User` (`.btn-ghost`).
 
 ### 3. Protected Workspace Session & Logout (`tracker.html`, `invoices.html`)
 - **Unauthenticated & User-Mismatch Guard:**
@@ -131,7 +133,7 @@ Accent reserved for:
 | Primary CTA | `Enter Studio Portal` (`index.html`), `Unlock Admin Console` (`/admin` gate), `Create Studio User` (`/admin` form) |
 | Empty state heading | `No studio users provisioned yet` |
 | Empty state body | `Create a Studio User ID and initial password above so studio members can sign in to their isolated workspace.` |
-| Error state | `Invalid Studio User ID or password. Verify your credentials with a studio administrator and try again.` (portal login); `Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.` (admin gate); `Unable to reach studio authentication service. Refresh the page or check server configuration.` (network/config failure) |
+| Error state | `Invalid Studio User ID or password. Verify your credentials with a studio administrator and try again.` (portal login); `Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.` (admin gate); `Studio User ID "{userId}" is already provisioned. Choose a different handle or reset that user's password in the table below.` (409 conflict); `Password must be at least 8 characters. Enter a longer password and try again.` (password < 8 chars in Create Studio User & Reset Password); `Unable to reach studio authentication service. Refresh the page or check server configuration.` (network/config failure) |
 | Destructive confirmation | `Delete Studio User`: `Permanently delete user "{userId}" and revoke studio access? All records owned by this user will be removed or inaccessible. This action cannot be undone.` |
 
 ---
