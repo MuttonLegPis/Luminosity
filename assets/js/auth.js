@@ -12,6 +12,12 @@
   const LEGACY_SESSION_KEY = 'luminosity:authenticated';
   const ACTIVE_USER_LS_KEY = 'luminosity:active_user_id';
   const EXPIRY_SKEW_SECONDS = 30;
+  const REFRESH_LEAD_SECONDS = 60;
+  const REFRESH_RETRY_MS = 30000;
+
+  let refreshTimer = null;
+  let refreshInFlightPromise = null;
+  let verifyInFlightPromise = null;
 
   const USER_SCOPED_LOCAL_KEYS = [
     'projects-data',
@@ -167,7 +173,67 @@
     };
 
     safeSessionRemove(LEGACY_SESSION_KEY);
-    return safeSessionSet(SESSION_STORAGE_KEY, JSON.stringify(record));
+    const ok = safeSessionSet(SESSION_STORAGE_KEY, JSON.stringify(record));
+    if (ok) {
+      scheduleTokenRefresh(record);
+      notifySessionUpdated(record);
+    }
+    return ok;
+  }
+
+  function clearRefreshTimer() {
+    if (refreshTimer) {
+      clearTimeout(refreshTimer);
+      refreshTimer = null;
+    }
+  }
+
+  function notifySessionUpdated(record) {
+    if (!record) return;
+    try {
+      if (window.StudioDB && typeof window.StudioDB.syncSession === 'function') {
+        window.StudioDB.syncSession(record);
+      }
+    } catch (_) {
+      // Ignore sync errors when StudioDB is not ready
+    }
+    try {
+      if (typeof window.dispatchEvent === 'function' && typeof window.CustomEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent('luminosity:session-updated', {
+          detail: { session: record }
+        }));
+      }
+    } catch (_) {
+      // Ignore event dispatch errors in restricted environments
+    }
+  }
+
+  function scheduleTokenRefresh(record) {
+    clearRefreshTimer();
+    const session = record || getSession();
+    if (!session || !session.refresh_token) return;
+    const expSec = normalizeExpiresAtSeconds(session.expires_at);
+    if (expSec === null) return;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const delaySec = Math.max(5, expSec - nowSec - REFRESH_LEAD_SECONDS);
+    const delayMs = Math.min(delaySec * 1000, 2147483647);
+    refreshTimer = setTimeout(function () {
+      refreshTimer = null;
+      refreshSession().catch(function () {});
+    }, delayMs);
+    if (refreshTimer && typeof refreshTimer.unref === 'function') {
+      refreshTimer.unref();
+    }
+  }
+
+  function isSessionNearExpiry(leadSeconds) {
+    const session = getSession();
+    if (!session) return false;
+    const expSec = normalizeExpiresAtSeconds(session.expires_at);
+    if (expSec === null) return false;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const skew = typeof leadSeconds === 'number' && leadSeconds >= 0 ? leadSeconds : REFRESH_LEAD_SECONDS;
+    return expSec <= nowSec + skew;
   }
 
   /**
@@ -183,6 +249,7 @@
    * Clear the current browser tab authentication state and transient handoff keys.
    */
   function clearSession() {
+    clearRefreshTimer();
     safeSessionRemove(SESSION_STORAGE_KEY);
     safeSessionRemove(LEGACY_SESSION_KEY);
     safeSessionRemove('invoiceApp:incoming_project');
@@ -310,74 +377,151 @@
   }
 
   /**
+   * Rotate the current session using refresh_token against POST /api/auth/session.
+   * Deduplicates concurrent refresh attempts and schedules the next refresh.
+   * @returns {Promise<{valid: boolean, user: object|null, offline?: boolean}>}
+   */
+  async function refreshSession() {
+    if (refreshInFlightPromise) {
+      return refreshInFlightPromise;
+    }
+
+    refreshInFlightPromise = (async function () {
+      const session = getSession();
+      if (!session || !session.refresh_token) {
+        return { valid: false, user: null };
+      }
+
+      try {
+        const refreshRes = await fetch('/api/auth/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          body: JSON.stringify({ refresh_token: session.refresh_token })
+        });
+
+        if (refreshRes.status === 401 || refreshRes.status === 403) {
+          await logout();
+          return { valid: false, user: null };
+        }
+
+        if (refreshRes.ok) {
+          let refreshData = null;
+          try {
+            refreshData = await refreshRes.json();
+          } catch (_) {
+            refreshData = null;
+          }
+          if (refreshData && refreshData.access_token) {
+            saveSession({
+              access_token: refreshData.access_token,
+              refresh_token: refreshData.refresh_token || session.refresh_token,
+              expires_in: refreshData.expires_in,
+              expires_at: refreshData.expires_at,
+              user: refreshData.user || session.user
+            });
+            return { valid: true, user: getActiveUser() };
+          }
+        }
+
+        if (getSession() && getSession().refresh_token) {
+          clearRefreshTimer();
+          refreshTimer = setTimeout(function () {
+            refreshTimer = null;
+            refreshSession().catch(function () {});
+          }, REFRESH_RETRY_MS);
+          if (refreshTimer && typeof refreshTimer.unref === 'function') {
+            refreshTimer.unref();
+          }
+        }
+        return { valid: isAuthenticated(), user: session.user };
+      } catch (_) {
+        if (getSession() && getSession().refresh_token) {
+          clearRefreshTimer();
+          refreshTimer = setTimeout(function () {
+            refreshTimer = null;
+            refreshSession().catch(function () {});
+          }, REFRESH_RETRY_MS);
+          if (refreshTimer && typeof refreshTimer.unref === 'function') {
+            refreshTimer.unref();
+          }
+        }
+        return { valid: isAuthenticated(), user: session.user, offline: true };
+      }
+    })();
+
+    try {
+      return await refreshInFlightPromise;
+    } finally {
+      refreshInFlightPromise = null;
+    }
+  }
+
+  /**
    * Verify the current session against /api/auth/session, rotating refresh token if needed.
    * @returns {Promise<{valid: boolean, user: object|null, offline?: boolean}>}
    */
   async function verifyServerSession() {
-    const session = getSession();
-    if (!session || !session.access_token) {
-      return { valid: false, user: null };
+    if (verifyInFlightPromise) {
+      return verifyInFlightPromise;
     }
 
-    try {
-      const res = await fetch('/api/auth/session', {
-        method: 'GET',
-        headers: {
-          Authorization: 'Bearer ' + session.access_token
-        },
-        cache: 'no-store'
-      });
+    verifyInFlightPromise = (async function () {
+      const session = getSession();
+      if (!session || !session.access_token) {
+        return { valid: false, user: null };
+      }
 
-      if (res.status === 401) {
-        if (session.refresh_token) {
-          const refreshRes = await fetch('/api/auth/session', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            cache: 'no-store',
-            body: JSON.stringify({ refresh_token: session.refresh_token })
-          });
+      if (session.refresh_token && isSessionNearExpiry(REFRESH_LEAD_SECONDS)) {
+        return await refreshSession();
+      }
 
-          if (refreshRes.ok) {
-            const refreshData = await refreshRes.json();
-            if (refreshData && refreshData.access_token) {
-              saveSession({
-                access_token: refreshData.access_token,
-                refresh_token: refreshData.refresh_token || session.refresh_token,
-                expires_in: refreshData.expires_in,
-                expires_at: refreshData.expires_at,
-                user: refreshData.user || session.user
-              });
-              return { valid: true, user: getActiveUser() };
-            }
+      try {
+        const res = await fetch('/api/auth/session', {
+          method: 'GET',
+          headers: {
+            Authorization: 'Bearer ' + session.access_token
+          },
+          cache: 'no-store'
+        });
+
+        if (res.status === 401) {
+          if (session.refresh_token) {
+            return await refreshSession();
           }
+          await logout();
+          return { valid: false, user: null };
         }
 
-        await logout();
-        return { valid: false, user: null };
-      }
+        if (res.status === 403) {
+          await logout();
+          return { valid: false, user: null };
+        }
 
-      if (res.status === 403) {
-        await logout();
-        return { valid: false, user: null };
-      }
+        if (!res.ok) {
+          return { valid: isAuthenticated(), user: session.user };
+        }
 
-      if (!res.ok) {
-        return { valid: isAuthenticated(), user: session.user };
+        const data = await res.json();
+        if (data && data.user && data.user.id) {
+          saveSession({
+            access_token: data.access_token || session.access_token,
+            refresh_token: data.refresh_token || session.refresh_token,
+            expires_in: data.expires_in || session.expires_in,
+            expires_at: data.expires_at || session.expires_at,
+            user: data.user
+          });
+        }
+        return { valid: true, user: getActiveUser() };
+      } catch (_) {
+        return { valid: isAuthenticated(), user: session.user, offline: true };
       }
+    })();
 
-      const data = await res.json();
-      if (data && data.user && data.user.id) {
-        saveSession({
-          access_token: data.access_token || session.access_token,
-          refresh_token: data.refresh_token || session.refresh_token,
-          expires_in: data.expires_in || session.expires_in,
-          expires_at: data.expires_at || session.expires_at,
-          user: data.user
-        });
-      }
-      return { valid: true, user: getActiveUser() };
-    } catch (_) {
-      return { valid: isAuthenticated(), user: session.user, offline: true };
+    try {
+      return await verifyInFlightPromise;
+    } finally {
+      verifyInFlightPromise = null;
     }
   }
 
@@ -387,18 +531,43 @@
    * @returns {boolean}
    */
   function requireSession() {
+    const session = getSession();
+    const hasRefreshToken = Boolean(session && session.access_token && session.refresh_token);
+
     if (!isAuthenticated()) {
+      if (hasRefreshToken) {
+        ensureUserCacheIsolation();
+        verifyServerSession().catch(function () {});
+        window.addEventListener('pageshow', function (event) {
+          if (event.persisted && !isAuthenticated()) {
+            const current = getSession();
+            if (current && current.refresh_token) {
+              verifyServerSession().catch(function () {});
+            } else {
+              clearSession();
+              window.location.replace('index.html');
+            }
+          }
+        });
+        return true;
+      }
       clearSession();
       window.location.replace('index.html');
       return false;
     }
 
     ensureUserCacheIsolation();
+    scheduleTokenRefresh(session);
 
     window.addEventListener('pageshow', function (event) {
       if (event.persisted && !isAuthenticated()) {
-        clearSession();
-        window.location.replace('index.html');
+        const current = getSession();
+        if (current && current.refresh_token) {
+          verifyServerSession().catch(function () {});
+        } else {
+          clearSession();
+          window.location.replace('index.html');
+        }
       }
     });
 
@@ -411,6 +580,8 @@
     getSession: getSession,
     getActiveUser: getActiveUser,
     isAuthenticated: isAuthenticated,
+    isSessionNearExpiry: isSessionNearExpiry,
+    refreshSession: refreshSession,
     requireSession: requireSession,
     verifyServerSession: verifyServerSession,
     clearSession: clearSession,

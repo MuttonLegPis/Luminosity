@@ -39,6 +39,7 @@
   let initPromise = null;
   let initInFlight = false;
   let activeSyncPromise = null;
+  let lastSyncedAccessToken = '';
 
   const localProjectWrites = new Map(); // id -> updated_at
   const localProjectDeletes = new Set(); // id
@@ -265,6 +266,52 @@
     }
   }
 
+  async function syncSession(newSession) {
+    const auth = window.LuminosityAuth;
+    const session = newSession || (auth && typeof auth.getSession === 'function' ? auth.getSession() : null);
+    if (!session || !session.access_token || !session.user || !session.user.id) {
+      return false;
+    }
+
+    if (state.userId && state.userId !== session.user.id) {
+      removeRealtimeChannel();
+      state.client = null;
+      lastSyncedAccessToken = '';
+      state.userId = session.user.id;
+      initPromise = null;
+      return await init();
+    }
+
+    state.userId = session.user.id;
+
+    if (!state.client) {
+      return false;
+    }
+
+    if (lastSyncedAccessToken === session.access_token) {
+      return true;
+    }
+
+    try {
+      const { error } = await state.client.auth.setSession({
+        access_token: session.access_token,
+        refresh_token: session.refresh_token || ''
+      });
+      if (error) {
+        console.warn('StudioDB syncSession setSession warning:', error.message || error);
+        return false;
+      }
+      if (state.client.realtime && typeof state.client.realtime.setAuth === 'function') {
+        state.client.realtime.setAuth(session.access_token);
+      }
+      lastSyncedAccessToken = session.access_token;
+      return true;
+    } catch (err) {
+      console.warn('StudioDB syncSession exception:', err);
+      return false;
+    }
+  }
+
   async function ensureReady() {
     if (state.status === 'error' && !initInFlight) {
       initPromise = null;
@@ -277,7 +324,15 @@
       }
     }
 
+    const auth = window.LuminosityAuth;
     if (state.client && (state.status === 'connected' || state.status === 'syncing')) {
+      if (auth && typeof auth.isSessionNearExpiry === 'function' && auth.isSessionNearExpiry(60) && typeof auth.verifyServerSession === 'function') {
+        const verifyRes = await auth.verifyServerSession();
+        if (verifyRes && verifyRes.valid === false) {
+          return false;
+        }
+        await syncSession();
+      }
       return true;
     }
 
@@ -294,6 +349,7 @@
         if (isCloudDisabled()) {
           removeRealtimeChannel();
           state.client = null;
+          lastSyncedAccessToken = '';
           state.userId = null;
           state.url = '';
           state.key = '';
@@ -303,7 +359,22 @@
         }
 
         const auth = window.LuminosityAuth;
-        const session = auth && typeof auth.getSession === 'function' ? auth.getSession() : null;
+        let session = auth && typeof auth.getSession === 'function' ? auth.getSession() : null;
+        const needsRefresh = Boolean(
+          auth &&
+          typeof auth.verifyServerSession === 'function' &&
+          session &&
+          session.refresh_token &&
+          (
+            (typeof auth.isSessionNearExpiry === 'function' && auth.isSessionNearExpiry(60)) ||
+            (typeof auth.isAuthenticated === 'function' && !auth.isAuthenticated())
+          )
+        );
+        if (needsRefresh) {
+          await auth.verifyServerSession();
+          session = auth.getSession();
+        }
+
         const isAuthValid = auth && typeof auth.isAuthenticated === 'function'
           ? auth.isAuthenticated()
           : Boolean(session && session.access_token && session.user && session.user.id);
@@ -311,6 +382,7 @@
         if (!isAuthValid || !session || !session.access_token || !session.user || !session.user.id) {
           removeRealtimeChannel();
           state.client = null;
+          lastSyncedAccessToken = '';
           state.userId = null;
           setStatus('error', 'Authentication required');
           initPromise = null;
@@ -380,6 +452,11 @@
           await verifyCloudSchema(client);
 
           state.client = client;
+          lastSyncedAccessToken = session.access_token;
+          const latestSession = auth && typeof auth.getSession === 'function' ? auth.getSession() : null;
+          if (latestSession && latestSession.access_token && latestSession.access_token !== session.access_token) {
+            await syncSession(latestSession);
+          }
           setStatus('connected', 'Cloud Database Active');
           setupRealtime();
           await refreshCloudStats();
@@ -1328,6 +1405,7 @@
     state,
     init,
     ensureReady,
+    syncSession,
     refreshCloudStats,
     loadProjects,
     saveProject,
@@ -1344,6 +1422,13 @@
     mapDbToProject,
     updateDOMStatusIndicators
   };
+
+  window.addEventListener('luminosity:session-updated', function (e) {
+    const updatedSession = e && e.detail ? e.detail.session : null;
+    if (updatedSession) {
+      syncSession(updatedSession);
+    }
+  });
 
   // Auto-run initialization when DOM is ready
   if (document.readyState === 'loading') {

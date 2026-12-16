@@ -440,12 +440,15 @@
     }
     hydrateActiveUserChip();
 
-    if (window.LuminosityAuth && typeof window.LuminosityAuth.verifyServerSession === 'function') {
-      window.LuminosityAuth.verifyServerSession().then((res) => {
+    const auth = window.LuminosityAuth;
+    let verifyPromise = null;
+    if (auth && typeof auth.verifyServerSession === 'function') {
+      verifyPromise = auth.verifyServerSession().then((res) => {
         if (res && res.valid && res.user) {
           hydrateActiveUserChip(res.user);
         }
-      }).catch(() => {});
+        return res;
+      }).catch(() => null);
     }
 
     // 1. Instant optimistic render from canonical cache if available so UI appears immediately
@@ -463,7 +466,17 @@
       }
     } catch (e) {}
 
-    // 2. Automatically fetch fresh database from Supabase and re-render
+    // 2. Ensure near-expiry or expired tokens are refreshed before initializing cloud sync
+    if (verifyPromise && auth) {
+      const nearExpiry = typeof auth.isSessionNearExpiry === 'function' && auth.isSessionNearExpiry(60);
+      const needsAuth = typeof auth.isAuthenticated === 'function' && !auth.isAuthenticated();
+      if (nearExpiry || needsAuth) {
+        const verifyRes = await verifyPromise;
+        if (verifyRes && verifyRes.valid === false) return;
+      }
+    }
+
+    // 3. Automatically fetch fresh database from Supabase and re-render
     await loadProjects();
     renderAll();
   }
