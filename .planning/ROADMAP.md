@@ -30,7 +30,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. A logged-in user only sees and mutates their own projects, invoices, and studio settings (`studio_kv`) enforced by PostgreSQL Row-Level Security (`user_id`), with zero cross-user leakage.
   4. Logging out clears the authenticated session and user-scoped local cache so a subsequent user logging into the same browser sees none of the previous user's records.
   5. Client JavaScript and deployment headers contain no embedded studio/client backup data (`DEFAULT_STUDIO_BACKUP`) or hardcoded Supabase fallback keys, and external scripts are pinned with SRI and protected by CSP/HSTS headers.
-**Plans**: TBD
+**Plans**: 3 plans
+Plans:
+- [ ] 01-01-PLAN.md — Core auth tracer, env-only `/api/config`, `LuminosityAuth` + `StudioDB` JWT/RLS isolation, and `FIX-01` verification
+- [ ] 01-02-PLAN.md — Admin provisioning API (`/api/admin/users`) and secret-gated `/admin` console (`admin.html`)
+- [ ] 01-03-PLAN.md — Protected workspace cache isolation, clean logout, pinned SRI scripts, and `vercel.json` CSP/HSTS/routing headers
 **UI hint**: yes
 
 ### Phase 2: Sync Reliability, Performance & Hardening
