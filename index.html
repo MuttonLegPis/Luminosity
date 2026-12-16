@@ -82,7 +82,7 @@
     -webkit-backdrop-filter: blur(28px);
     border: 1px solid var(--border-highlight);
     border-radius: 24px;
-    padding: 46px 42px 34px;
+    padding: 48px 42px 34px;
     width: 100%;
     max-width: 440px;
     display: flex; flex-direction: column; align-items: center; text-align: center;
@@ -172,21 +172,25 @@
     100% { opacity: 1; transform: scale(1.2); }
   }
 
-  /* Password / Key Input Form */
+  /* Studio User ID & Password Input Form */
   .login-form { width: 100%; display: flex; flex-direction: column; gap: 16px; }
   .input-wrapper { position: relative; width: 100%; text-align: left; }
   .input-label {
-    display: block; font-family: var(--font-mono); font-size: 10.5px;
-    text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted);
-    margin-bottom: 6px;
+    display: block; font-family: var(--font-mono); font-size: 12px; font-weight: 700;
+    line-height: 1.4; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted);
+    margin-bottom: 8px;
   }
   .portal-input {
     width: 100%; background: #141210;
     border: 1px solid var(--border-highlight);
-    border-radius: 10px; padding: 12px 44px 12px 16px;
-    color: var(--text-primary); font-family: var(--font-mono); font-size: 14px;
-    outline: none; transition: all 0.25s var(--ease-out);
-    letter-spacing: 0.1em;
+    border-radius: 10px; padding: 12px 16px;
+    color: var(--text-primary); font-family: var(--font-mono); font-size: 14px; font-weight: 400;
+    line-height: 1.5; outline: none; transition: all 0.25s var(--ease-out);
+    letter-spacing: 0.02em;
+  }
+  .portal-input--with-toggle {
+    padding-right: 48px;
+    letter-spacing: 0.06em;
   }
   .portal-input:focus {
     border-color: var(--accent);
@@ -208,11 +212,12 @@
     40%, 80% { transform: translateX(6px); }
   }
   .toggle-pass-btn {
-    position: absolute; top: 50%; right: 10px;
+    position: absolute; top: 50%; right: 4px;
     transform: translateY(-50%);
+    min-width: 44px; min-height: 44px;
     background: transparent; border: none;
     color: var(--text-muted); cursor: pointer;
-    padding: 4px; border-radius: 6px;
+    padding: 4px; border-radius: 8px;
     display: flex; align-items: center; justify-content: center;
     transition: color 0.2s ease, background-color 0.2s ease;
   }
@@ -222,11 +227,15 @@
   }
   .input-error {
     min-height: 16px;
-    margin-top: 6px;
+    margin-top: 8px;
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 12px;
+    line-height: 1.45;
     color: #f87171;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.01em;
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
     opacity: 0;
     transform: translateY(-2px);
     transition: opacity 0.2s ease, transform 0.2s ease;
@@ -234,6 +243,15 @@
   .input-error.visible {
     opacity: 1;
     transform: translateY(0);
+  }
+  .portal-provision-note {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.45;
+    color: var(--text-muted);
+    margin-top: 12px;
+    text-align: center;
   }
 
   /* Center Enter Portal Button */
@@ -445,10 +463,17 @@
 
       <form class="login-form" id="loginForm" onsubmit="event.preventDefault(); triggerCinematicLogin();">
         <div class="input-wrapper">
-          <label class="input-label" for="passKey">Studio Access Passcode</label>
+          <label class="input-label" for="studioUserId">Studio User ID</label>
           <div class="input-field-box">
-            <input type="password" id="passKey" class="portal-input" placeholder="Enter passcode" autocomplete="current-password" autofocus>
-            <button type="button" class="toggle-pass-btn" id="togglePassBtn" aria-label="Show passcode" title="Show passcode">
+            <input type="text" id="studioUserId" class="portal-input" placeholder="e.g. alex" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus>
+          </div>
+        </div>
+
+        <div class="input-wrapper">
+          <label class="input-label" for="passKey">Password</label>
+          <div class="input-field-box">
+            <input type="password" id="passKey" class="portal-input portal-input--with-toggle" placeholder="Enter password" autocomplete="current-password">
+            <button type="button" class="toggle-pass-btn" id="togglePassBtn" aria-label="Show password" title="Show password">
               <svg id="togglePassEye" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
           </div>
@@ -459,6 +484,8 @@
           <span id="loginBtnText">ENTER STUDIO PORTAL</span>
           <svg id="loginBtnArrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
+
+        <p class="portal-provision-note">Accounts are provisioned by your studio administrator.</p>
       </form>
 
       <div class="portal-copyright">
@@ -559,34 +586,62 @@
 
   // ---- 2. CINEMATIC LUXURY SHUTTER REVEAL ENGINE ----
   let isNavigating = false;
+  let isVerifying = false;
+  const userIdInput = document.getElementById('studioUserId');
   const passInput = document.getElementById('passKey');
   const loginError = document.getElementById('loginError');
   const togglePassBtn = document.getElementById('togglePassBtn');
   const togglePassEye = document.getElementById('togglePassEye');
+  const loginBtn = document.getElementById('loginBtn');
+  const loginBtnText = document.getElementById('loginBtnText');
+  const loginBtnArrow = document.getElementById('loginBtnArrow');
+
+  function setVerifyingState(active) {
+    isVerifying = active;
+    loginBtn.disabled = active;
+    if (active) {
+      loginBtn.style.opacity = '0.85';
+      loginBtn.style.pointerEvents = 'none';
+      loginBtnText.textContent = 'VERIFYING...';
+    } else {
+      loginBtn.style.opacity = '';
+      loginBtn.style.pointerEvents = '';
+      loginBtnText.textContent = 'ENTER STUDIO PORTAL';
+    }
+  }
 
   function clearLoginError() {
+    userIdInput.classList.remove('is-error');
     passInput.classList.remove('is-error');
+    userIdInput.removeAttribute('aria-invalid');
+    passInput.removeAttribute('aria-invalid');
     loginError.classList.remove('visible');
     loginError.textContent = '';
   }
 
-  function showLoginError(message) {
-    passInput.classList.remove('is-error');
-    void passInput.offsetWidth; // Force reflow so repeated invalid submits replay shake
-    passInput.classList.add('is-error');
+  function showLoginError(message, targets) {
+    const inputs = Array.isArray(targets) && targets.length ? targets : [userIdInput, passInput];
+    inputs.forEach(function(el) {
+      el.classList.remove('is-error');
+      void el.offsetWidth; // Force reflow so repeated invalid submits replay shake
+      el.classList.add('is-error');
+      el.setAttribute('aria-invalid', 'true');
+    });
     loginError.textContent = message;
     loginError.classList.add('visible');
-    passInput.focus();
-    if (passInput.value.length > 0) passInput.select();
+    const focusEl = inputs[0];
+    focusEl.focus();
+    if (focusEl === passInput && passInput.value.length > 0) passInput.select();
   }
 
+  userIdInput.addEventListener('input', clearLoginError);
   passInput.addEventListener('input', clearLoginError);
 
   togglePassBtn.addEventListener('click', function() {
     const showing = passInput.type === 'text';
     passInput.type = showing ? 'password' : 'text';
-    togglePassBtn.setAttribute('aria-label', showing ? 'Show passcode' : 'Hide passcode');
-    togglePassBtn.title = showing ? 'Show passcode' : 'Hide passcode';
+    togglePassBtn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+    togglePassBtn.title = showing ? 'Show password' : 'Hide password';
     togglePassEye.innerHTML = showing
       ? '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'
       : '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>';
@@ -595,25 +650,45 @@
   window.addEventListener('pageshow', function() {
     if (window.LuminosityAuth) window.LuminosityAuth.clearSession();
     isNavigating = false;
+    setVerifyingState(false);
+    loginBtn.classList.remove('authenticating');
   });
 
-  window.triggerCinematicLogin = function() {
-    if (isNavigating) return;
-    const enteredPasscode = passInput.value;
-    if (!window.LuminosityAuth || !window.LuminosityAuth.verifyPasscode(enteredPasscode)) {
-      showLoginError(enteredPasscode.length === 0
-        ? 'Please enter the studio passcode.'
-        : 'Incorrect passcode. Access denied.');
+  window.triggerCinematicLogin = async function() {
+    if (isNavigating || isVerifying) return;
+
+    const studioUserId = userIdInput.value.trim().toLowerCase();
+    const enteredPassword = passInput.value;
+
+    if (!studioUserId) {
+      showLoginError('Enter your Studio User ID and password.', [userIdInput]);
+      return;
+    }
+    if (!enteredPassword) {
+      showLoginError('Enter your password to continue.', [passInput]);
+      return;
+    }
+    if (!window.LuminosityAuth || typeof window.LuminosityAuth.login !== 'function') {
+      showLoginError('Unable to reach studio authentication service. Refresh the page or check server configuration.', [userIdInput, passInput]);
       return;
     }
 
     clearLoginError();
-    window.LuminosityAuth.grantSession();
+    setVerifyingState(true);
+
+    const authResult = await window.LuminosityAuth.login(studioUserId, enteredPassword);
+    if (!authResult || !authResult.ok) {
+      setVerifyingState(false);
+      showLoginError(
+        (authResult && authResult.error) || 'Invalid Studio User ID or password. Verify your credentials with a studio administrator and try again.',
+        [passInput, userIdInput]
+      );
+      return;
+    }
+
+    setVerifyingState(false);
     isNavigating = true;
 
-    const loginBtn = document.getElementById('loginBtn');
-    const loginBtnText = document.getElementById('loginBtnText');
-    const loginBtnArrow = document.getElementById('loginBtnArrow');
     const loginCard = document.getElementById('loginCard');
     const shutterStage = document.getElementById('shutterStage');
     const shutterTop = document.getElementById('shutterTop');

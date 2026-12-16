@@ -1,13 +1,26 @@
 -- =========================================================================
--- LUMINOSITY STUDIO SUITE — SUPABASE DATABASE SCHEMA & PERMISSIONS FIX
+-- LUMINOSITY STUDIO SUITE — MULTI-TENANT SUPABASE SCHEMA & STRICT RLS
 -- =========================================================================
 -- Run this entire script in your Supabase Project's "SQL Editor"
 -- Dashboard: https://supabase.com/dashboard/project/_/sql
 -- =========================================================================
 
--- 1. PROJECTS TABLE
+-- 1. STUDIO PROFILES (Admin-provisioned Studio User ID handles)
+create table if not exists public.studio_profiles (
+    user_id uuid primary key references auth.users(id) on delete cascade,
+    studio_user_id text unique not null,
+    display_name text not null default '',
+    is_active boolean not null default true,
+    created_at timestamptz not null default now()
+);
+
+create index if not exists idx_studio_profiles_studio_user_id on public.studio_profiles(studio_user_id);
+create index if not exists idx_studio_profiles_created_at on public.studio_profiles(created_at desc, studio_user_id asc);
+
+-- 2. PROJECTS TABLE
 create table if not exists public.projects (
     id text primary key,                                 -- e.g. 'prj_muefn48ntvpef'
+    user_id uuid default auth.uid() references auth.users(id) on delete cascade,
     title text not null,                                 -- Project / Shoot title
     start_date text default '',                          -- YYYY-MM-DD
     end_date text default '',                            -- YYYY-MM-DD
@@ -21,13 +34,17 @@ create table if not exists public.projects (
     updated_at bigint default (extract(epoch from now()) * 1000)::bigint
 );
 
--- Indexes for fast ordering and filtering
-create index if not exists idx_projects_status on public.projects(status);
-create index if not exists idx_projects_updated_at on public.projects(updated_at desc);
+alter table public.projects add column if not exists user_id uuid references auth.users(id) on delete cascade;
 
--- 2. INVOICES TABLE
+create index if not exists idx_projects_status on public.projects(status);
+create index if not exists idx_projects_created_at on public.projects(created_at desc);
+create index if not exists idx_projects_updated_at on public.projects(updated_at desc);
+create index if not exists idx_projects_user_id on public.projects(user_id);
+
+-- 3. INVOICES TABLE
 create table if not exists public.invoices (
     id text primary key,                                 -- e.g. 'JUL0171' or 'AUG0113'
+    user_id uuid default auth.uid() references auth.users(id) on delete cascade,
     date text not null,                                  -- YYYY-MM-DD
     bill_name text default '',                           -- Client recipient name
     bill_company text default '',                        -- Client company / organization
@@ -42,75 +59,202 @@ create table if not exists public.invoices (
     updated_at timestamptz default now()
 );
 
-create index if not exists idx_invoices_saved_at on public.invoices(saved_at desc);
+alter table public.invoices add column if not exists user_id uuid references auth.users(id) on delete cascade;
 
--- 3. STUDIO KEY-VALUE STORE
--- Stores studio branding settings, sequence counters, and drafts
+create index if not exists idx_invoices_saved_at on public.invoices(saved_at desc);
+create index if not exists idx_invoices_user_id on public.invoices(user_id);
+
+-- 4. STUDIO KEY-VALUE STORE
+-- Stores studio branding settings, sequence counters, and drafts per user
 create table if not exists public.studio_kv (
-    key text primary key,                                -- e.g. 'settings', 'seq:2026-08', 'invoice:draft'
+    user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+    key text not null,                                   -- e.g. 'settings', 'seq:2026-08', 'invoice:draft'
     value text not null,                                 -- JSON string or scalar string
-    updated_at timestamptz default now()
+    updated_at timestamptz default now(),
+    primary key (user_id, key)
 );
 
--- =========================================================================
--- 4. TABLE GRANTS & ROLE PERMISSIONS (Resolves "permission denied")
--- =========================================================================
-grant usage on schema public to anon, authenticated, service_role;
+alter table public.studio_kv add column if not exists user_id uuid references auth.users(id) on delete cascade;
 
-grant all privileges on table public.projects to anon, authenticated, service_role;
-grant all privileges on table public.invoices to anon, authenticated, service_role;
-grant all privileges on table public.studio_kv to anon, authenticated, service_role;
-
-grant all privileges on all sequences in schema public to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+create index if not exists idx_studio_kv_user_id on public.studio_kv(user_id);
 
 -- =========================================================================
--- 5. ROW LEVEL SECURITY (RLS) POLICIES
+-- 5. BOOTSTRAP BACKFILL, NOT NULL ENFORCEMENT & COMPOSITE PK MIGRATION
+-- =========================================================================
+do $$
+declare
+    v_owner_id uuid;
+    v_owner_email text;
+    v_owner_handle text;
+    v_owner_display text;
+    v_projects_nulls bigint;
+    v_invoices_nulls bigint;
+    v_kv_nulls bigint;
+    v_pk_name text;
+    v_pk_cols text[];
+begin
+    select
+        id,
+        email,
+        nullif(trim(coalesce(raw_user_meta_data->>'studio_user_id', '')), ''),
+        coalesce(raw_user_meta_data->>'display_name', '')
+    into v_owner_id, v_owner_email, v_owner_handle, v_owner_display
+    from auth.users
+    order by created_at asc
+    limit 1;
+
+    if v_owner_id is not null then
+        update public.projects set user_id = v_owner_id where user_id is null;
+        update public.invoices set user_id = v_owner_id where user_id is null;
+        update public.studio_kv set user_id = v_owner_id where user_id is null;
+
+        if v_owner_handle is null then
+            v_owner_handle := lower(regexp_replace(split_part(coalesce(v_owner_email, 'owner'), '@', 1), '[^a-z0-9_-]+', '-', 'g'));
+            v_owner_handle := trim(both '-_' from v_owner_handle);
+            if length(v_owner_handle) < 2 then
+                v_owner_handle := 'owner';
+            end if;
+        end if;
+
+        insert into public.studio_profiles (user_id, studio_user_id, display_name, is_active)
+        values (v_owner_id, v_owner_handle, coalesce(v_owner_display, ''), true)
+        on conflict (user_id) do nothing;
+    end if;
+
+    execute 'alter table public.projects alter column user_id set default auth.uid()';
+    execute 'alter table public.invoices alter column user_id set default auth.uid()';
+    execute 'alter table public.studio_kv alter column user_id set default auth.uid()';
+
+    select count(*) into v_projects_nulls from public.projects where user_id is null;
+    select count(*) into v_invoices_nulls from public.invoices where user_id is null;
+    select count(*) into v_kv_nulls from public.studio_kv where user_id is null;
+
+    if v_projects_nulls = 0 then
+        execute 'alter table public.projects alter column user_id set not null';
+    else
+        raise notice 'public.projects has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run supabase-schema.sql to enforce NOT NULL.', v_projects_nulls;
+    end if;
+
+    if v_invoices_nulls = 0 then
+        execute 'alter table public.invoices alter column user_id set not null';
+    else
+        raise notice 'public.invoices has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run supabase-schema.sql to enforce NOT NULL.', v_invoices_nulls;
+    end if;
+
+    if v_kv_nulls = 0 then
+        execute 'alter table public.studio_kv alter column user_id set not null';
+
+        select
+            c.conname,
+            array_agg(a.attname::text order by u.ord)
+        into v_pk_name, v_pk_cols
+        from pg_constraint c
+        join lateral unnest(c.conkey) with ordinality as u(attnum, ord) on true
+        join pg_attribute a on a.attrelid = c.conrelid and a.attnum = u.attnum
+        where c.conrelid = 'public.studio_kv'::regclass
+          and c.contype = 'p'
+        group by c.conname;
+
+        if v_pk_name is null then
+            execute 'alter table public.studio_kv add primary key (user_id, key)';
+        elsif v_pk_cols is distinct from array['user_id', 'key'] then
+            execute format('alter table public.studio_kv drop constraint %I', v_pk_name);
+            execute 'alter table public.studio_kv add primary key (user_id, key)';
+        end if;
+    else
+        raise notice 'public.studio_kv has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run supabase-schema.sql to enforce NOT NULL and composite PK (user_id, key).', v_kv_nulls;
+    end if;
+end $$;
+
+-- =========================================================================
+-- 6. TABLE GRANTS & ANON PRIVILEGE REVOCATION
+-- =========================================================================
+revoke all on schema public from public;
+grant usage on schema public to authenticated, service_role;
+
+revoke all on table public.projects from anon, public;
+revoke all on table public.invoices from anon, public;
+revoke all on table public.studio_kv from anon, public;
+revoke all on table public.studio_profiles from anon, public;
+
+revoke all on all tables in schema public from anon, public;
+revoke all on all sequences in schema public from anon, public;
+revoke all on all functions in schema public from anon, public;
+
+alter default privileges in schema public revoke all on tables from anon, public;
+alter default privileges in schema public revoke all on sequences from anon, public;
+alter default privileges in schema public revoke all on functions from anon, public;
+
+grant select, insert, update, delete on table public.projects to authenticated;
+grant select, insert, update, delete on table public.invoices to authenticated;
+grant select, insert, update, delete on table public.studio_kv to authenticated;
+grant select on table public.studio_profiles to authenticated;
+
+grant all privileges on table public.projects to service_role;
+grant all privileges on table public.invoices to service_role;
+grant all privileges on table public.studio_kv to service_role;
+grant all privileges on table public.studio_profiles to service_role;
+
+-- =========================================================================
+-- 7. STRICT PER-USER ROW LEVEL SECURITY (RLS) POLICIES
 -- =========================================================================
 alter table public.projects enable row level security;
 alter table public.invoices enable row level security;
 alter table public.studio_kv enable row level security;
+alter table public.studio_profiles enable row level security;
 
--- Drop any conflicting older policies
+-- Drop any legacy permissive policies and prior named policies
 drop policy if exists "Allow all operations for anon" on public.projects;
 drop policy if exists "Allow all operations for anon" on public.invoices;
 drop policy if exists "Allow all operations for anon" on public.studio_kv;
 drop policy if exists "Allow all access" on public.projects;
 drop policy if exists "Allow all access" on public.invoices;
 drop policy if exists "Allow all access" on public.studio_kv;
+drop policy if exists "Users manage own projects" on public.projects;
+drop policy if exists "Users manage own invoices" on public.invoices;
+drop policy if exists "Users manage own studio_kv" on public.studio_kv;
+drop policy if exists "Users read own profile" on public.studio_profiles;
 
--- Create permissive policies for both anon (public) and authenticated roles
-create policy "Allow all access" on public.projects
-    for all to public using (true) with check (true);
+create policy "Users manage own projects" on public.projects
+    for all to authenticated
+    using (auth.uid() = user_id)
+    with check (auth.uid() = user_id);
 
-create policy "Allow all access" on public.invoices
-    for all to public using (true) with check (true);
+create policy "Users manage own invoices" on public.invoices
+    for all to authenticated
+    using (auth.uid() = user_id)
+    with check (auth.uid() = user_id);
 
-create policy "Allow all access" on public.studio_kv
-    for all to public using (true) with check (true);
+create policy "Users manage own studio_kv" on public.studio_kv
+    for all to authenticated
+    using (auth.uid() = user_id)
+    with check (auth.uid() = user_id);
+
+create policy "Users read own profile" on public.studio_profiles
+    for select to authenticated
+    using (auth.uid() = user_id);
 
 -- =========================================================================
--- 6. REALTIME REPLICATION (Instant multi-device live sync)
+-- 8. REALTIME REPLICATION (Instant multi-device live sync)
 -- =========================================================================
 do $$
 begin
     if not exists (
-        select 1 from pg_publication_tables 
+        select 1 from pg_publication_tables
         where pubname = 'supabase_realtime' and tablename = 'projects'
     ) then
         alter publication supabase_realtime add table public.projects;
     end if;
 
     if not exists (
-        select 1 from pg_publication_tables 
+        select 1 from pg_publication_tables
         where pubname = 'supabase_realtime' and tablename = 'invoices'
     ) then
         alter publication supabase_realtime add table public.invoices;
     end if;
 
     if not exists (
-        select 1 from pg_publication_tables 
+        select 1 from pg_publication_tables
         where pubname = 'supabase_realtime' and tablename = 'studio_kv'
     ) then
         alter publication supabase_realtime add table public.studio_kv;
@@ -118,20 +262,26 @@ begin
 end $$;
 
 -- =========================================================================
--- 7. TRANSACTIONAL RPCS & ATOMIC SEQUENCE HELPERS (FIX-07, FIX-10)
+-- 9. USER-SCOPED TRANSACTIONAL RPCS & ATOMIC SEQUENCE HELPERS
 -- =========================================================================
 
--- Atomically increment (or initialize to 1) a monthly invoice sequence key
+-- Atomically increment (or initialize to 1) a user-scoped monthly invoice sequence key
 create or replace function public.next_invoice_seq(p_seq_key text)
 returns integer
 language plpgsql
+set search_path = public
 as $$
 declare
+    v_uid uuid := auth.uid();
     v_seq integer;
 begin
-    insert into public.studio_kv (key, value, updated_at)
-    values (p_seq_key, '1', now())
-    on conflict (key) do update set
+    if v_uid is null then
+        raise exception 'Authentication required';
+    end if;
+
+    insert into public.studio_kv (user_id, key, value, updated_at)
+    values (v_uid, p_seq_key, '1', now())
+    on conflict (user_id, key) do update set
         value = (
             coalesce(nullif(regexp_replace(public.studio_kv.value, '[^0-9]', '', 'g'), ''), '0')::integer + 1
         )::text,
@@ -142,39 +292,54 @@ begin
 end;
 $$;
 
--- Atomically clear all rows from public.projects
+-- Atomically clear all rows owned by the authenticated user from public.projects
 create or replace function public.clear_all_projects()
 returns void
 language plpgsql
+set search_path = public
 as $$
+declare
+    v_uid uuid := auth.uid();
 begin
-    delete from public.projects;
+    if v_uid is null then
+        raise exception 'Authentication required';
+    end if;
+
+    delete from public.projects where user_id = v_uid;
 end;
 $$;
 
--- Atomically replace all rows in public.projects within a single transaction
+-- Atomically replace all rows owned by the authenticated user in public.projects
 create or replace function public.replace_all_projects(p_projects jsonb)
 returns integer
 language plpgsql
+set search_path = public
 as $$
 declare
+    v_uid uuid := auth.uid();
     v_rows jsonb := coalesce(p_projects, '[]'::jsonb);
     v_count integer := 0;
 begin
+    if v_uid is null then
+        raise exception 'Authentication required';
+    end if;
+
     delete from public.projects
-    where id not in (
+    where user_id = v_uid
+      and id not in (
         select r.id
         from jsonb_to_recordset(v_rows) as r(id text)
         where r.id is not null
     );
 
     insert into public.projects (
-        id, title, start_date, end_date, deliverables,
+        id, user_id, title, start_date, end_date, deliverables,
         payment, expenses, expense_items, status,
         payment_records, created_at, updated_at
     )
     select
         r.id,
+        v_uid,
         coalesce(r.title, ''),
         coalesce(r.start_date, ''),
         coalesce(r.end_date, ''),
@@ -212,14 +377,15 @@ begin
         status = excluded.status,
         payment_records = excluded.payment_records,
         created_at = excluded.created_at,
-        updated_at = excluded.updated_at;
+        updated_at = excluded.updated_at
+    where public.projects.user_id = v_uid;
 
     get diagnostics v_count = row_count;
     return v_count;
 end;
 $$;
 
--- Atomically replace/upsert studio_kv and invoices rows within a single transaction
+-- Atomically replace/upsert studio_kv and invoices rows owned by the authenticated user
 create or replace function public.replace_invoice_kv(
     p_kv_rows jsonb,
     p_invoice_rows jsonb,
@@ -227,18 +393,25 @@ create or replace function public.replace_invoice_kv(
 )
 returns void
 language plpgsql
+set search_path = public
 as $$
 declare
+    v_uid uuid := auth.uid();
     v_kv jsonb := coalesce(p_kv_rows, '[]'::jsonb);
     v_inv jsonb := coalesce(p_invoice_rows, '[]'::jsonb);
 begin
-    if coalesce(p_replace_existing, false) then
-        delete from public.studio_kv;
-        delete from public.invoices;
+    if v_uid is null then
+        raise exception 'Authentication required';
     end if;
 
-    insert into public.studio_kv (key, value, updated_at)
+    if coalesce(p_replace_existing, false) then
+        delete from public.studio_kv where user_id = v_uid;
+        delete from public.invoices where user_id = v_uid;
+    end if;
+
+    insert into public.studio_kv (user_id, key, value, updated_at)
     select
+        v_uid,
         r.key,
         coalesce(r.value, ''),
         coalesce(r.updated_at, now())
@@ -248,16 +421,17 @@ begin
         updated_at timestamptz
     )
     where r.key is not null
-    on conflict (key) do update set
+    on conflict (user_id, key) do update set
         value = excluded.value,
         updated_at = excluded.updated_at;
 
     insert into public.invoices (
-        id, date, bill_name, bill_company, bill_phone, bill_email,
+        id, user_id, date, bill_name, bill_company, bill_phone, bill_email,
         project, items, discount, advance, total, saved_at, updated_at
     )
     select
         r.id,
+        v_uid,
         coalesce(r.date, ''),
         coalesce(r.bill_name, ''),
         coalesce(r.bill_company, ''),
@@ -297,11 +471,12 @@ begin
         advance = excluded.advance,
         total = excluded.total,
         saved_at = excluded.saved_at,
-        updated_at = now();
+        updated_at = now()
+    where public.invoices.user_id = v_uid;
 end;
 $$;
 
--- Atomically upsert a studio_kv entry and optional normalized invoice row
+-- Atomically upsert a user-scoped studio_kv entry and optional normalized invoice row
 create or replace function public.upsert_invoice_kv(
     p_key text,
     p_value text,
@@ -309,21 +484,29 @@ create or replace function public.upsert_invoice_kv(
 )
 returns void
 language plpgsql
+set search_path = public
 as $$
+declare
+    v_uid uuid := auth.uid();
 begin
-    insert into public.studio_kv (key, value, updated_at)
-    values (p_key, coalesce(p_value, ''), now())
-    on conflict (key) do update set
+    if v_uid is null then
+        raise exception 'Authentication required';
+    end if;
+
+    insert into public.studio_kv (user_id, key, value, updated_at)
+    values (v_uid, p_key, coalesce(p_value, ''), now())
+    on conflict (user_id, key) do update set
         value = excluded.value,
         updated_at = excluded.updated_at;
 
     if p_invoice is not null and nullif(p_invoice->>'id', '') is not null then
         insert into public.invoices (
-            id, date, bill_name, bill_company, bill_phone, bill_email,
+            id, user_id, date, bill_name, bill_company, bill_phone, bill_email,
             project, items, discount, advance, total, saved_at, updated_at
         )
         values (
             p_invoice->>'id',
+            v_uid,
             coalesce(p_invoice->>'date', ''),
             coalesce(p_invoice->>'bill_name', ''),
             coalesce(p_invoice->>'bill_company', ''),
@@ -349,30 +532,45 @@ begin
             advance = excluded.advance,
             total = excluded.total,
             saved_at = excluded.saved_at,
-            updated_at = now();
+            updated_at = now()
+        where public.invoices.user_id = v_uid;
     end if;
 end;
 $$;
 
--- Atomically delete a studio_kv entry and optional normalized invoice row
+-- Atomically delete a user-scoped studio_kv entry and optional normalized invoice row
 create or replace function public.delete_invoice_kv(
     p_key text,
     p_invoice_id text default null
 )
 returns void
 language plpgsql
+set search_path = public
 as $$
+declare
+    v_uid uuid := auth.uid();
 begin
-    delete from public.studio_kv where key = p_key;
+    if v_uid is null then
+        raise exception 'Authentication required';
+    end if;
+
+    delete from public.studio_kv where user_id = v_uid and key = p_key;
     if p_invoice_id is not null and p_invoice_id <> '' then
-        delete from public.invoices where id = p_invoice_id;
+        delete from public.invoices where user_id = v_uid and id = p_invoice_id;
     end if;
 end;
 $$;
 
-grant execute on function public.next_invoice_seq(text) to anon, authenticated, service_role;
-grant execute on function public.clear_all_projects() to anon, authenticated, service_role;
-grant execute on function public.replace_all_projects(jsonb) to anon, authenticated, service_role;
-grant execute on function public.replace_invoice_kv(jsonb, jsonb, boolean) to anon, authenticated, service_role;
-grant execute on function public.upsert_invoice_kv(text, text, jsonb) to anon, authenticated, service_role;
-grant execute on function public.delete_invoice_kv(text, text) to anon, authenticated, service_role;
+revoke all on function public.next_invoice_seq(text) from anon, public;
+revoke all on function public.clear_all_projects() from anon, public;
+revoke all on function public.replace_all_projects(jsonb) from anon, public;
+revoke all on function public.replace_invoice_kv(jsonb, jsonb, boolean) from anon, public;
+revoke all on function public.upsert_invoice_kv(text, text, jsonb) from anon, public;
+revoke all on function public.delete_invoice_kv(text, text) from anon, public;
+
+grant execute on function public.next_invoice_seq(text) to authenticated, service_role;
+grant execute on function public.clear_all_projects() to authenticated, service_role;
+grant execute on function public.replace_all_projects(jsonb) to authenticated, service_role;
+grant execute on function public.replace_invoice_kv(jsonb, jsonb, boolean) to authenticated, service_role;
+grant execute on function public.upsert_invoice_kv(text, text, jsonb) to authenticated, service_role;
+grant execute on function public.delete_invoice_kv(text, text) to authenticated, service_role;
