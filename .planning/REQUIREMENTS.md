@@ -9,7 +9,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Code Cleanup & Bug Fixes
 
-- [ ] **FIX-01**: Remove `DEFAULT_STUDIO_BACKUP` embedded client/project data and prune unused `StudioDB` methods (`configureCredentials`, `pullCloudToLocal`, `migrateLocalDataToCloud`, `syncStudioBackupToCloud`) in `assets/js/db.js`
+- [x] **FIX-01**: Remove `DEFAULT_STUDIO_BACKUP` embedded client/project data and prune unused `StudioDB` methods (`configureCredentials`, `pullCloudToLocal`, `migrateLocalDataToCloud`, `syncStudioBackupToCloud`) in `assets/js/db.js`
 - [ ] **FIX-02**: Implement working CSV export for `#btnExportCsv` in Invoice Studio (`invoices.html`, `assets/js/invoices.js`)
 - [ ] **FIX-03**: Fix offline/failed project deletion resurrection by tracking tombstones/pending deletes before pulling remote rows on sync (`assets/js/db.js`)
 - [ ] **FIX-04**: Prevent historical PDF export from overwriting active `invoice:draft` via autosave suppression or isolated DOM rendering (`assets/js/invoices.js`)
@@ -27,14 +27,14 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **SEC-02**: Eliminate inline `onclick="...('${id}')"` interpolation XSS in `tracker.html` by switching to `data-*` attributes and delegated event listeners
 - [ ] **SEC-03**: Neutralize CSV formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`) on all CSV exports (`tracker.html`, `assets/js/invoices.js`)
 - [ ] **SEC-04**: Pin `@supabase/supabase-js` to an exact version with SRI `integrity` attributes, and add `Content-Security-Policy`, `Referrer-Policy`, and `Strict-Transport-Security` headers in `vercel.json`
-- [ ] **SEC-05**: Remove hardcoded Supabase fallback credentials from client JS (`assets/js/db.js`) and rely on `/api/config` (`api/config.js`) environment configuration
+- [x] **SEC-05**: Remove hardcoded Supabase fallback credentials from client JS (`assets/js/db.js`) and rely on `/api/config` (`api/config.js`) environment configuration
 
 ### Multi-User Authentication & Data Isolation
 
 - [ ] **AUTH-01**: Admin can create and manage studio user accounts with unique user IDs and securely hashed passwords stored in PostgreSQL (no open self-registration)
 - [ ] **AUTH-02**: User can log in with user ID and password verified server-side, receiving an authenticated session that protects `tracker.html` and `invoices.html` (replacing hardcoded `'1234'` and client-only `sessionStorage`)
 - [ ] **AUTH-03**: User can log out cleanly, clearing session credentials and local user cache so switching users never leaks prior data
-- [ ] **AUTH-04**: Each user's projects, invoices, settings (`studio_kv`), and clients are strictly scoped by `user_id` and enforced by Supabase Row-Level Security (RLS) so users can only view and mutate their own records
+- [x] **AUTH-04**: Each user's projects, invoices, settings (`studio_kv`), and clients are strictly scoped by `user_id` and enforced by Supabase Row-Level Security (RLS) so users can only view and mutate their own records
 
 ### Quality-of-Life & New Features
 
@@ -69,7 +69,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FIX-01 | Phase 1 | Pending |
+| FIX-01 | Phase 1 | Complete |
 | FIX-02 | Phase 2 | Pending |
 | FIX-03 | Phase 2 | Pending |
 | FIX-04 | Phase 2 | Pending |
@@ -84,11 +84,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SEC-02 | Phase 2 | Pending |
 | SEC-03 | Phase 2 | Pending |
 | SEC-04 | Phase 1 | Pending |
-| SEC-05 | Phase 1 | Pending |
+| SEC-05 | Phase 1 | Complete |
 | AUTH-01 | Phase 1 | Pending |
 | AUTH-02 | Phase 1 | Pending |
 | AUTH-03 | Phase 1 | Pending |
-| AUTH-04 | Phase 1 | Pending |
+| AUTH-04 | Phase 1 | Complete |
 | QOL-01 | Phase 3 | Pending |
 | QOL-02 | Phase 3 | Pending |
 | QOL-03 | Phase 4 | Pending |
