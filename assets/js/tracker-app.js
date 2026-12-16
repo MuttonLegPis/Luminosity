@@ -407,8 +407,47 @@
     if (e.target === dom.shortcutsModalOverlay) closeAllModalsInternal();
   });
 
+  function hydrateActiveUserChip(user) {
+    const chip = $('#activeUserChip');
+    if (!chip) return;
+    const active = user || (window.LuminosityAuth && typeof window.LuminosityAuth.getActiveUser === 'function' ? window.LuminosityAuth.getActiveUser() : null);
+    const studioUserId = active && active.studioUserId ? String(active.studioUserId).trim() : '';
+    chip.textContent = studioUserId ? '@' + studioUserId : '';
+    chip.style.display = studioUserId ? '' : 'none';
+  }
+
+  const logoutBtn = $('#logoutBtn');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async () => {
+      if (logoutBtn.disabled) return;
+      logoutBtn.disabled = true;
+      try {
+        if (window.LuminosityAuth && typeof window.LuminosityAuth.logout === 'function') {
+          await window.LuminosityAuth.logout();
+        } else {
+          window.location.replace('index.html');
+        }
+      } finally {
+        logoutBtn.disabled = false;
+      }
+    });
+  }
+
   // Automatic Cloud Fetch & Instant Boot on Login / Page Load
   async function bootTracker() {
+    if (window.LuminosityAuth && typeof window.LuminosityAuth.ensureUserCacheIsolation === 'function') {
+      window.LuminosityAuth.ensureUserCacheIsolation();
+    }
+    hydrateActiveUserChip();
+
+    if (window.LuminosityAuth && typeof window.LuminosityAuth.verifyServerSession === 'function') {
+      window.LuminosityAuth.verifyServerSession().then((res) => {
+        if (res && res.valid && res.user) {
+          hydrateActiveUserChip(res.user);
+        }
+      }).catch(() => {});
+    }
+
     // 1. Instant optimistic render from canonical cache if available so UI appears immediately
     try {
       if (typeof T.migrateLegacyLocalProjects === 'function') {
