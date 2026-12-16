@@ -422,7 +422,7 @@
         bindInput('projectDetails', e => { invoice.project = e.target.value; renderPreview(); });
         bindInput('invoiceDate', e => { invoice.date = e.target.value; renderPreview(); });
         bindInput('invoiceIdInput', e => {
-          invoice.id = e.target.value.replace(/^#/, '').toUpperCase();
+          invoice.id = e.target.value.replace(/^#/, '').trim().toUpperCase();
           renderPreview();
         });
         bindInput('invoiceDiscount', e => { invoice.discount = e.target.value; renderPreview(); });
@@ -440,6 +440,13 @@
           renderPreview();
         });
         bindClick('btnSaveInvoice', async () => {
+          const cleanId = String(invoice.id || '').trim();
+          if (!cleanId) {
+            flashButton('btnSaveInvoice', 'ID Required');
+            document.getElementById('invoiceIdInput')?.focus();
+            return;
+          }
+          invoice.id = cleanId;
           const ok = await saveCurrentInvoiceToHistory();
           flashButton('btnSaveInvoice', ok ? 'Saved' : 'Saved Locally');
         });
@@ -704,7 +711,9 @@
       }
 
       async function saveCurrentInvoiceToHistory() {
-        if (!invoice.id) return;
+        const cleanId = String(invoice.id || '').trim();
+        if (!cleanId) return false;
+        invoice.id = cleanId;
         let subtotal = invoice.items.reduce((sum, it) => sum + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
         let discount = Number(invoice.discount) || 0;
         let advance = Number(invoice.advance) || 0;
@@ -1219,9 +1228,20 @@
           invoice.discount = 0;
         } else {
           const draft = await storeGet('invoice:draft');
+          let loadedDraft = false;
           if (draft) {
-            try { invoice = JSON.parse(draft); } catch (e) { }
-          } else {
+            try {
+              const parsedDraft = JSON.parse(draft);
+              if (parsedDraft && typeof parsedDraft === 'object') {
+                invoice = Object.assign(invoice, parsedDraft);
+                if (!Array.isArray(invoice.items) || !invoice.items.length) invoice.items = [newItem()];
+                if (!invoice.date) invoice.date = todayISO();
+                if (!String(invoice.id || '').trim()) invoice.id = await generateInvoiceId(invoice.date);
+                loadedDraft = true;
+              }
+            } catch (e) { }
+          }
+          if (!loadedDraft) {
             invoice.items = [newItem()];
             invoice.date = todayISO();
             invoice.id = await generateInvoiceId(invoice.date);
