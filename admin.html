@@ -848,7 +848,6 @@
       }
       if (!resp.ok) {
         showToast(resp.data.error || 'Failed to load studio accounts.', 'error');
-        state.users = [];
         renderUsersTable();
         return false;
       }
@@ -1208,10 +1207,36 @@
     const savedSecret = safeSessionGet(SESSION_ADMIN_SECRET_KEY);
     if (!savedSecret) return;
     state.secret = savedSecret;
-    showConsoleView();
-    const ok = await fetchUsersList();
-    if (!ok) {
-      safeSessionRemove(SESSION_ADMIN_SECRET_KEY);
+    dom.unlockBtn.disabled = true;
+    dom.unlockBtn.textContent = 'Restoring...';
+    try {
+      const resp = await apiRequest('GET');
+      if (resp.status === 401) {
+        lockConsole(resp.data.error || 'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.');
+        return;
+      }
+      if (!resp.ok) {
+        dom.adminSecretInput.value = savedSecret;
+        showAlert(
+          dom.adminGateError,
+          (resp.data && resp.data.error) || 'Failed to load studio accounts. Click Unlock or refresh to retry.',
+          dom.adminSecretInput
+        );
+        return;
+      }
+      state.users = Array.isArray(resp.data.users) ? resp.data.users : [];
+      showConsoleView();
+      renderUsersTable();
+    } catch (_) {
+      dom.adminSecretInput.value = savedSecret;
+      showAlert(
+        dom.adminGateError,
+        'Unable to reach studio authentication service. Refresh the page or click Unlock to retry.',
+        dom.adminSecretInput
+      );
+    } finally {
+      dom.unlockBtn.disabled = false;
+      dom.unlockBtn.textContent = 'UNLOCK ADMIN CONSOLE';
     }
   })();
 })();
