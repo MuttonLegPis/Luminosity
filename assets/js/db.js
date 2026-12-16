@@ -693,7 +693,7 @@
       setStatus('syncing', 'Syncing to cloud...');
       dbRows.forEach(row => recordLocalProjectWrite(row.id, row.updated_at));
 
-      const { error } = await state.client.from('projects').upsert(dbRows, { onConflict: 'id' });
+      const { error } = await state.client.from('projects').upsert(dbRows, { onConflict: 'user_id,id' });
       if (error) throw error;
 
       safeLSRemove(LS_PROJECTS_DIRTY_KEY);
@@ -850,7 +850,7 @@
         setStatus('syncing', 'Syncing project...');
         recordLocalProjectWrite(row.id, row.updated_at);
 
-        const { error } = await state.client.from('projects').upsert(row, { onConflict: 'id' });
+        const { error } = await state.client.from('projects').upsert(row, { onConflict: 'user_id,id' });
         if (error) throw error;
 
         if (!wasDirtyBefore && readPendingDeletes().length === 0 && safeLSGet(LS_CLEAR_PENDING_KEY) !== '1') {
@@ -923,7 +923,7 @@
             if (delErr) throw delErr;
           }
 
-          const { error: upErr } = await state.client.from('projects').upsert(dbRows, { onConflict: 'id' });
+          const { error: upErr } = await state.client.from('projects').upsert(dbRows, { onConflict: 'user_id,id' });
           if (upErr) throw upErr;
         }
 
@@ -1026,7 +1026,7 @@
     if (!row) return true;
 
     try {
-      const { error } = await state.client.from('invoices').upsert(row, { onConflict: 'id' });
+      const { error } = await state.client.from('invoices').upsert(row, { onConflict: 'user_id,id' });
       if (error) throw error;
       return true;
     } catch (err) {
@@ -1307,7 +1307,7 @@
           }
 
           if (invoiceRows.length > 0) {
-            const { error: invErr } = await state.client.from('invoices').upsert(invoiceRows, { onConflict: 'id' });
+            const { error: invErr } = await state.client.from('invoices').upsert(invoiceRows, { onConflict: 'user_id,id' });
             if (invErr) throw invErr;
           }
         }

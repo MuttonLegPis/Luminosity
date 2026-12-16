@@ -19,8 +19,8 @@ create index if not exists idx_studio_profiles_created_at on public.studio_profi
 
 -- 2. PROJECTS TABLE
 create table if not exists public.projects (
-    id text primary key,                                 -- e.g. 'prj_muefn48ntvpef'
-    user_id uuid default auth.uid() references auth.users(id) on delete cascade,
+    id text not null,                                    -- e.g. 'prj_muefn48ntvpef'
+    user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
     title text not null,                                 -- Project / Shoot title
     start_date text default '',                          -- YYYY-MM-DD
     end_date text default '',                            -- YYYY-MM-DD
@@ -31,7 +31,8 @@ create table if not exists public.projects (
     status text default 'pending',                       -- 'pending' | 'ongoing' | 'upcoming' | 'completed'
     payment_records jsonb default '[]'::jsonb,           -- Installments [{ id, amount, date, method, note, createdAt }]
     created_at bigint default (extract(epoch from now()) * 1000)::bigint,
-    updated_at bigint default (extract(epoch from now()) * 1000)::bigint
+    updated_at bigint default (extract(epoch from now()) * 1000)::bigint,
+    primary key (user_id, id)
 );
 
 alter table public.projects add column if not exists user_id uuid references auth.users(id) on delete cascade;
@@ -43,8 +44,8 @@ create index if not exists idx_projects_user_id on public.projects(user_id);
 
 -- 3. INVOICES TABLE
 create table if not exists public.invoices (
-    id text primary key,                                 -- e.g. 'JUL0171' or 'AUG0113'
-    user_id uuid default auth.uid() references auth.users(id) on delete cascade,
+    id text not null,                                    -- e.g. 'JUL0171' or 'AUG0113'
+    user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
     date text not null,                                  -- YYYY-MM-DD
     bill_name text default '',                           -- Client recipient name
     bill_company text default '',                        -- Client company / organization
@@ -56,7 +57,8 @@ create table if not exists public.invoices (
     advance numeric default 0,
     total numeric default 0,
     saved_at bigint default (extract(epoch from now()) * 1000)::bigint,
-    updated_at timestamptz default now()
+    updated_at timestamptz default now(),
+    primary key (user_id, id)
 );
 
 alter table public.invoices add column if not exists user_id uuid references auth.users(id) on delete cascade;
@@ -131,18 +133,61 @@ begin
 
     if v_projects_nulls = 0 then
         execute 'alter table public.projects alter column user_id set not null';
+
+        v_pk_name := null;
+        v_pk_cols := null;
+        select
+            c.conname,
+            array_agg(a.attname::text order by u.ord)
+        into v_pk_name, v_pk_cols
+        from pg_constraint c
+        join lateral unnest(c.conkey) with ordinality as u(attnum, ord) on true
+        join pg_attribute a on a.attrelid = c.conrelid and a.attnum = u.attnum
+        where c.conrelid = 'public.projects'::regclass
+          and c.contype = 'p'
+        group by c.conname;
+
+        if v_pk_name is null then
+            execute 'alter table public.projects add primary key (user_id, id)';
+        elsif v_pk_cols is distinct from array['user_id', 'id'] then
+            execute format('alter table public.projects drop constraint %I', v_pk_name);
+            execute 'alter table public.projects add primary key (user_id, id)';
+        end if;
     else
-        raise notice 'public.projects has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run supabase-schema.sql to enforce NOT NULL.', v_projects_nulls;
+        raise notice 'public.projects has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run supabase-schema.sql to enforce NOT NULL and composite PK (user_id, id).', v_projects_nulls;
     end if;
 
     if v_invoices_nulls = 0 then
         execute 'alter table public.invoices alter column user_id set not null';
+
+        v_pk_name := null;
+        v_pk_cols := null;
+        select
+            c.conname,
+            array_agg(a.attname::text order by u.ord)
+        into v_pk_name, v_pk_cols
+        from pg_constraint c
+        join lateral unnest(c.conkey) with ordinality as u(attnum, ord) on true
+        join pg_attribute a on a.attrelid = c.conrelid and a.attnum = u.attnum
+        where c.conrelid = 'public.invoices'::regclass
+          and c.contype = 'p'
+        group by c.conname;
+
+        if v_pk_name is null then
+            execute 'alter table public.invoices add primary key (user_id, id)';
+        elsif v_pk_cols is distinct from array['user_id', 'id'] then
+            execute format('alter table public.invoices drop constraint %I', v_pk_name);
+            execute 'alter table public.invoices add primary key (user_id, id)';
+        end if;
     else
-        raise notice 'public.invoices has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run supabase-schema.sql to enforce NOT NULL.', v_invoices_nulls;
+        raise notice 'public.invoices has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run supabase-schema.sql to enforce NOT NULL and composite PK (user_id, id).', v_invoices_nulls;
     end if;
 
     if v_kv_nulls = 0 then
         execute 'alter table public.studio_kv alter column user_id set not null';
+
+        v_pk_name := null;
+        v_pk_cols := null;
 
         select
             c.conname,
@@ -366,7 +411,7 @@ begin
         updated_at bigint
     )
     where r.id is not null
-    on conflict (id) do update set
+    on conflict (user_id, id) do update set
         title = excluded.title,
         start_date = excluded.start_date,
         end_date = excluded.end_date,
@@ -459,7 +504,7 @@ begin
         saved_at bigint
     )
     where r.id is not null
-    on conflict (id) do update set
+    on conflict (user_id, id) do update set
         date = excluded.date,
         bill_name = excluded.bill_name,
         bill_company = excluded.bill_company,
@@ -520,7 +565,7 @@ begin
             coalesce((p_invoice->>'saved_at')::bigint, (extract(epoch from now()) * 1000)::bigint),
             now()
         )
-        on conflict (id) do update set
+        on conflict (user_id, id) do update set
             date = excluded.date,
             bill_name = excluded.bill_name,
             bill_company = excluded.bill_company,
