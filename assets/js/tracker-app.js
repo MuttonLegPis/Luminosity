@@ -638,6 +638,7 @@
 
   // Global keybindings
   document.addEventListener('keydown', e => {
+    const activeEl = document.activeElement;
     if (e.key === 'Escape') {
       $$('.status-navbar-popup').forEach(p => p.classList.remove('open'));
       closeStatusFilterDropdown();
@@ -649,7 +650,7 @@
       }
       closeAllModalsInternal();
     }
-    if (e.key === '/' && document.activeElement !== dom.searchInput && document.activeElement !== dom.clientSearchInput && !document.activeElement.closest('form, input, textarea')) {
+    if (e.key === '/' && activeEl !== dom.searchInput && activeEl !== dom.clientSearchInput && !activeEl?.closest?.('form, input, textarea')) {
       e.preventDefault();
       if (state.currentView === 'clients' && dom.clientSearchInput) {
         dom.clientSearchInput.focus();
@@ -657,19 +658,19 @@
         dom.searchInput.focus();
       }
     }
-    if (e.key === '?' && !document.activeElement.closest('form, input, textarea')) {
+    if (e.key === '?' && !activeEl?.closest?.('form, input, textarea')) {
       e.preventDefault();
       dom.shortcutsModalOverlay.classList.add('open');
       document.body.classList.add('modal-open');
     }
-    if ((e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') && !document.activeElement.closest('form, input, textarea') && !document.body.classList.contains('modal-open')) {
+    if ((e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') && !activeEl?.closest?.('form, input, textarea') && !document.body.classList.contains('modal-open')) {
       state.hasManualViewSelection = true;
       const views = ['table', 'grid', 'stats', 'clients'];
       state.currentView = views[parseInt(e.key, 10) - 1];
       if (state.currentView === 'table' || state.currentView === 'grid') state.lastListView = state.currentView;
       renderAll();
     }
-    if ((e.key === 'n' || e.key === 'N') && !document.activeElement.closest('input, textarea, select') && !dom.dropletOverlay.classList.contains('open') && !dom.paymentsModalOverlay.classList.contains('open') && !dom.paymentLedgerModalOverlay.classList.contains('open') && !(dom.clientModalOverlay && dom.clientModalOverlay.classList.contains('open'))) {
+    if ((e.key === 'n' || e.key === 'N') && !activeEl?.closest?.('input, textarea, select') && !document.body.classList.contains('modal-open')) {
       e.preventDefault();
       window.openNewProjectModal();
     }
