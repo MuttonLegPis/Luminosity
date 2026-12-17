@@ -23,6 +23,8 @@
     saveProject,
     saveProjects,
     loadClients,
+    hydrateReminderPrefsFromCache,
+    loadReminderPrefs,
     showToast
   } = T;
 
@@ -408,6 +410,18 @@
     document.body.classList.add('modal-open');
   });
 
+  dom.remindersBtn?.addEventListener('click', e => {
+    e.stopPropagation();
+    if (T.reminders && typeof T.reminders.toggleRemindersTray === 'function') {
+      T.reminders.toggleRemindersTray();
+    }
+  });
+  dom.remindersCloseBtn?.addEventListener('click', () => {
+    if (T.reminders && typeof T.reminders.closeRemindersTray === 'function') {
+      T.reminders.closeRemindersTray();
+    }
+  });
+
   if (T.io && T.io.bindEvents) {
     T.io.bindEvents();
   }
@@ -574,6 +588,11 @@
     if (!e.target.closest('#statusFilterDropdown')) {
       closeStatusFilterDropdown();
     }
+    if (!e.target.closest('#remindersWrapper')) {
+      if (T.reminders && typeof T.reminders.closeRemindersTray === 'function') {
+        T.reminders.closeRemindersTray();
+      }
+    }
   });
 
   // Global keybindings
@@ -581,6 +600,9 @@
     if (e.key === 'Escape') {
       $$('.status-navbar-popup').forEach(p => p.classList.remove('open'));
       closeStatusFilterDropdown();
+      if (T.reminders && typeof T.reminders.closeRemindersTray === 'function') {
+        T.reminders.closeRemindersTray();
+      }
       if (dom.dropletOverlay.classList.contains('open') || dom.fabBtn.classList.contains('hidden-state')) {
         closeDropletModal();
       }
@@ -746,6 +768,9 @@
           hasOptimisticData = true;
         }
       }
+      if (typeof hydrateReminderPrefsFromCache === 'function') {
+        hydrateReminderPrefsFromCache();
+      }
       if (hasOptimisticData) {
         renderAll();
       }
@@ -762,7 +787,11 @@
     }
 
     // 3. Automatically fetch fresh database from Supabase and re-render
-    await Promise.all([loadProjects(), loadClients()]);
+    await Promise.all([
+      loadProjects(),
+      loadClients(),
+      typeof loadReminderPrefs === 'function' ? loadReminderPrefs() : Promise.resolve()
+    ]);
     renderAll();
   }
 

@@ -479,6 +479,9 @@
       T.clients.renderClients();
     }
     updateHeaderBadge();
+    if (T.reminders && typeof T.reminders.renderReminders === 'function') {
+      T.reminders.renderReminders();
+    }
 
     syncStatusFilterUI();
     syncActiveViewUI();
