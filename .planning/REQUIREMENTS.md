@@ -10,22 +10,22 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Code Cleanup & Bug Fixes
 
 - [x] **FIX-01**: Remove `DEFAULT_STUDIO_BACKUP` embedded client/project data and prune unused `StudioDB` methods (`configureCredentials`, `pullCloudToLocal`, `migrateLocalDataToCloud`, `syncStudioBackupToCloud`) in `assets/js/db.js`
-- [ ] **FIX-02**: Implement working CSV export for `#btnExportCsv` in Invoice Studio (`invoices.html`, `assets/js/invoices.js`)
-- [ ] **FIX-03**: Fix offline/failed project deletion resurrection by tracking tombstones/pending deletes before pulling remote rows on sync (`assets/js/db.js`)
-- [ ] **FIX-04**: Prevent historical PDF export from overwriting active `invoice:draft` via autosave suppression or isolated DOM rendering (`assets/js/invoices.js`)
-- [ ] **FIX-05**: Route full JSON backup exports through `StudioDB` (`listAllKeys`, `storeGet`, `loadProjects`) so cloud-only records are included (`tracker.html`, `assets/js/invoices.js`)
-- [ ] **FIX-06**: Fix `ensureReady()` so callers in `'syncing'` or `'error'` states wait or retry properly instead of resolving a stale `initPromise` (`assets/js/db.js`)
-- [ ] **FIX-07**: Make monthly invoice sequence generation atomic and collision-safe across concurrent sessions (`assets/js/invoices.js`, `supabase-schema.sql`)
+- [x] **FIX-02**: Implement working CSV export for `#btnExportCsv` in Invoice Studio (`invoices.html`, `assets/js/invoices.js`)
+- [x] **FIX-03**: Fix offline/failed project deletion resurrection by tracking tombstones/pending deletes before pulling remote rows on sync (`assets/js/db.js`)
+- [x] **FIX-04**: Prevent historical PDF export from overwriting active `invoice:draft` via autosave suppression or isolated DOM rendering (`assets/js/invoices.js`)
+- [x] **FIX-05**: Route full JSON backup exports through `StudioDB` (`listAllKeys`, `storeGet`, `loadProjects`) so cloud-only records are included (`tracker.html`, `assets/js/invoices.js`)
+- [x] **FIX-06**: Fix `ensureReady()` so callers in `'syncing'` or `'error'` states wait or retry properly instead of resolving a stale `initPromise` (`assets/js/db.js`)
+- [x] **FIX-07**: Make monthly invoice sequence generation atomic and collision-safe across concurrent sessions (`assets/js/invoices.js`, `supabase-schema.sql`)
 - [x] **FIX-08**: Fix encoding artifact (`?`) in the analytics pie chart readout (`tracker.html`)
-- [ ] **FIX-09**: Consolidate triple-redundant `localStorage` project keys (`projects-data`, `shoots-data`, `projects-data-backup`) into a single canonical cache with one-time migration (`assets/js/db.js`, `tracker.html`)
-- [ ] **FIX-10**: Make destructive cloud replacements (`clearAllProjects`, `replaceAllProjects`, `replaceInvoiceKV`) and dual-store invoice writes transactional via PostgreSQL RPCs, and replace the blind 2.5s `SELF_ECHO_WINDOW_MS` with per-tab client ID / revision checks (`assets/js/db.js`, `supabase-schema.sql`)
-- [ ] **FIX-11**: Fix performance bottlenecks: single-row `saveProject()`, incremental realtime payload updates, active-view-only rendering with debounced search, `URL.revokeObjectURL()` cleanup, and conditional Database tab re-renders (`tracker.html`, `assets/js/db.js`, `assets/js/invoices.js`)
+- [x] **FIX-09**: Consolidate triple-redundant `localStorage` project keys (`projects-data`, `shoots-data`, `projects-data-backup`) into a single canonical cache with one-time migration (`assets/js/db.js`, `tracker.html`)
+- [x] **FIX-10**: Make destructive cloud replacements (`clearAllProjects`, `replaceAllProjects`, `replaceInvoiceKV`) and dual-store invoice writes transactional via PostgreSQL RPCs, and replace the blind 2.5s `SELF_ECHO_WINDOW_MS` with per-tab client ID / revision checks (`assets/js/db.js`, `supabase-schema.sql`)
+- [x] **FIX-11**: Fix performance bottlenecks: single-row `saveProject()`, incremental realtime payload updates, active-view-only rendering with debounced search, `URL.revokeObjectURL()` cleanup, and conditional Database tab re-renders (`tracker.html`, `assets/js/db.js`, `assets/js/invoices.js`)
 
 ### Security Hardening
 
-- [ ] **SEC-01**: Eliminate DOM/stored XSS by validating `logoDataUrl` mime/base64 and assigning `.src` via DOM properties instead of `innerHTML` (`assets/js/invoices.js`)
-- [ ] **SEC-02**: Eliminate inline `onclick="...('${id}')"` interpolation XSS in `tracker.html` by switching to `data-*` attributes and delegated event listeners
-- [ ] **SEC-03**: Neutralize CSV formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`) on all CSV exports (`tracker.html`, `assets/js/invoices.js`)
+- [x] **SEC-01**: Eliminate DOM/stored XSS by validating `logoDataUrl` mime/base64 and assigning `.src` via DOM properties instead of `innerHTML` (`assets/js/invoices.js`)
+- [x] **SEC-02**: Eliminate inline `onclick="...('${id}')"` interpolation XSS in `tracker.html` by switching to `data-*` attributes and delegated event listeners
+- [x] **SEC-03**: Neutralize CSV formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`) on all CSV exports (`tracker.html`, `assets/js/invoices.js`)
 - [x] **SEC-04**: Pin `@supabase/supabase-js` to an exact version with SRI `integrity` attributes, and add `Content-Security-Policy`, `Referrer-Policy`, and `Strict-Transport-Security` headers in `vercel.json`
 - [x] **SEC-05**: Remove hardcoded Supabase fallback credentials from client JS (`assets/js/db.js`) and rely on `/api/config` (`api/config.js`) environment configuration
 
@@ -70,19 +70,19 @@ Which phases cover which requirements. Updated during roadmap creation.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | FIX-01 | Phase 1 | Complete |
-| FIX-02 | Phase 2 | Pending |
-| FIX-03 | Phase 2 | Pending |
-| FIX-04 | Phase 2 | Pending |
-| FIX-05 | Phase 2 | Pending |
-| FIX-06 | Phase 2 | Pending |
-| FIX-07 | Phase 2 | Pending |
+| FIX-02 | Phase 2 | Complete |
+| FIX-03 | Phase 2 | Complete |
+| FIX-04 | Phase 2 | Complete |
+| FIX-05 | Phase 2 | Complete |
+| FIX-06 | Phase 2 | Complete |
+| FIX-07 | Phase 2 | Complete |
 | FIX-08 | Phase 2 | Complete |
-| FIX-09 | Phase 2 | Pending |
-| FIX-10 | Phase 2 | Pending |
-| FIX-11 | Phase 2 | Pending |
-| SEC-01 | Phase 2 | Pending |
-| SEC-02 | Phase 2 | Pending |
-| SEC-03 | Phase 2 | Pending |
+| FIX-09 | Phase 2 | Complete |
+| FIX-10 | Phase 2 | Complete |
+| FIX-11 | Phase 2 | Complete |
+| SEC-01 | Phase 2 | Complete |
+| SEC-02 | Phase 2 | Complete |
+| SEC-03 | Phase 2 | Complete |
 | SEC-04 | Phase 1 | Complete |
 | SEC-05 | Phase 1 | Complete |
 | AUTH-01 | Phase 1 | Complete |
