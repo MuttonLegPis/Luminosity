@@ -187,7 +187,8 @@
       }
 
       function escapeHtml(str) {
-        return String(str || '').replace(/[&<>"']/g, function (c) {
+        if (str === undefined || str === null) return '';
+        return String(str).replace(/[&<>"']/g, function (c) {
           return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
       }
@@ -250,14 +251,14 @@
         <div class="field-row">
           <div class="field-group">
             <label class="field-label">Quantity</label>
-            <input type="number" class="item-qty" data-idx="${idx}" value="${item.qty}" min="0" step="1">
+            <input type="number" class="item-qty" data-idx="${idx}" value="${escapeHtml(item.qty)}" min="0" step="1">
           </div>
           <div class="field-group">
             <label class="field-label">Price</label>
-            <input type="number" class="item-price" data-idx="${idx}" value="${item.price}" min="0" step="0.01">
+            <input type="number" class="item-price" data-idx="${idx}" value="${escapeHtml(item.price)}" min="0" step="0.01">
           </div>
         </div>
-        <div class="item-amount-line"><span>Amount</span><b class="item-line-amount" data-idx="${idx}">${formatCurrency((Number(item.qty) || 0) * (Number(item.price) || 0))}</b></div>
+        <div class="item-amount-line"><span>Amount</span><b class="item-line-amount" data-idx="${idx}">${escapeHtml(formatCurrency((Number(item.qty) || 0) * (Number(item.price) || 0)))}</b></div>
       `;
           container.appendChild(row);
         });
@@ -335,9 +336,9 @@
             tr.innerHTML = `
           <td class="idx-col">${i + 1}</td>
           <td>${escapeHtml(item.description)}</td>
-          <td class="num-col">${item.qty !== '' ? item.qty : ''}</td>
-          <td class="num-col">${item.price !== '' ? formatCurrency(item.price) : ''}</td>
-          <td class="num-col">${formatCurrency(amount)}</td>
+          <td class="num-col">${item.qty !== '' ? escapeHtml(item.qty) : ''}</td>
+          <td class="num-col">${item.price !== '' ? escapeHtml(formatCurrency(item.price)) : ''}</td>
+          <td class="num-col">${escapeHtml(formatCurrency(amount))}</td>
         `;
           } else {
             tr.className = 'blank-row';
@@ -354,28 +355,28 @@
           document.getElementById('subtotalsBlock').innerHTML = `
               <div class="totals-row" style="margin-top: 18px; padding-top: 10px; border-top: 2px solid #1c1c1c;">
                 <span class="t-label">Subtotal</span>
-                <span class="t-amount">${formatCurrency(subtotal)}</span>
+                <span class="t-amount">${escapeHtml(formatCurrency(subtotal))}</span>
               </div>
               ${discount > 0 ? `
               <div class="subtotal-row">
                 <span class="t-label">Discount</span>
-                <span class="t-amount">- ${formatCurrency(discount)}</span>
+                <span class="t-amount">- ${escapeHtml(formatCurrency(discount))}</span>
               </div>` : ''}
               ${advance > 0 ? `
               <div class="subtotal-row">
                 <span class="t-label">Advance Paid</span>
-                <span class="t-amount">- ${formatCurrency(advance)}</span>
+                <span class="t-amount">- ${escapeHtml(formatCurrency(advance))}</span>
               </div>` : ''}
               <div class="totals-row" style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #1c1c1c;">
                 <span class="t-label">Total Due</span>
-                <span class="t-amount">${formatCurrency(total)}</span>
+                <span class="t-amount">${escapeHtml(formatCurrency(total))}</span>
               </div>
            `;
         } else {
           document.getElementById('subtotalsBlock').innerHTML = `
               <div class="totals-row">
                 <span class="t-label">Total</span>
-                <span class="t-amount">${formatCurrency(subtotal)}</span>
+                <span class="t-amount">${escapeHtml(formatCurrency(subtotal))}</span>
               </div>
            `;
         }
@@ -789,7 +790,7 @@
           <td>${escapeHtml(item.dateDisplay)}</td>
           <td>${escapeHtml(item.billName)}</td>
           <td class="db-project">${escapeHtml(item.project)}</td>
-          <td class="num-col">${formatCurrency(item.total)}</td>
+          <td class="num-col">${escapeHtml(formatCurrency(item.total))}</td>
           <td class="db-actions">
             <button class="db-link" data-load="${escapeHtml(item.id)}">Load</button>
             <button class="db-link" data-dup="${escapeHtml(item.id)}">Duplicate</button>
