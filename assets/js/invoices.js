@@ -1421,8 +1421,15 @@
             }
           });
 
-          window.addEventListener('studio:remote-client-change', async () => {
+          window.addEventListener('studio:remote-client-change', async (e) => {
+            const detail = e && e.detail;
             await loadSavedClients();
+            const deletedMatch = Boolean(detail && detail.eventType === 'DELETE' && detail.id && invoice.clientId === detail.id);
+            const missingAfterReload = Boolean(invoice.clientId && !savedClients.some(c => c && c.id === invoice.clientId));
+            if (deletedMatch || missingAfterReload) {
+              invoice.clientId = '';
+              renderPreview();
+            }
             populateClientSelect(savedClients, invoice.clientId);
           });
 
