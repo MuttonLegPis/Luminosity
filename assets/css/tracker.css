@@ -470,9 +470,285 @@
   }
   #clientSearchClearBtn:focus-visible,
   #clientModalCloseBtn:focus-visible,
-  [data-action="delete-client"]:focus-visible {
+  [data-action="delete-client"]:focus-visible,
+  .btn-icon-bell:focus-visible,
+  #remindersCloseBtn:focus-visible,
+  #resetDismissedRemindersBtn:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+
+  /* ---- SHOOT & DELIVERY REMINDERS BELL & TRAY ---- */
+  .reminders-wrapper {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+  .btn-icon-bell {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: all 0.2s var(--ease-out);
+  }
+  .btn-icon-bell:hover {
+    background: var(--bg-surface-elevated);
+    border-color: var(--border-highlight);
+    transform: translateY(-1px);
+  }
+  .btn-icon-bell:active {
+    transform: scale(0.97);
+  }
+  .reminders-badge {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #141210;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .reminders-badge[hidden] {
+    display: none;
+  }
+  .reminders-badge.is-overdue {
+    background: var(--danger);
+    color: #f5f2eb;
+    animation: reminderPulse 2s infinite;
+  }
+  @keyframes reminderPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(192, 85, 74, 0.55); }
+    50% { box-shadow: 0 0 0 4px rgba(192, 85, 74, 0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .reminders-badge.is-overdue {
+      animation: none;
+    }
+  }
+  .reminders-tray {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: min(calc(100vw - 32px), 400px);
+    max-height: 75vh;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-highlight);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    z-index: 90;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.55);
+  }
+  .reminders-tray[hidden] {
+    display: none;
+  }
+  .reminders-tray-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .reminders-tray-title {
+    font-family: var(--font-title);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text-primary);
+  }
+  #remindersCloseBtn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .reminders-lead-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .reminders-lead-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+  }
+  #reminderLeadTimeGroup .segment-btn {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 6px 10px;
+  }
+  .reminders-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .reminders-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .reminders-section-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .reminders-section-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+  }
+  .reminders-section-label.is-overdue {
+    color: #fca5a5;
+  }
+  .reminder-card {
+    background: var(--bg-primary);
+    border: 1px solid var(--border-subtle);
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .reminder-card.is-overdue {
+    border-left-color: var(--danger);
+  }
+  .reminder-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .reminder-project-title {
+    font-family: var(--font-title);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+    min-width: 0;
+    flex: 1;
+  }
+  .reminder-delta-badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: var(--radius-full);
+    background: var(--accent-dim);
+    color: var(--accent);
+    border: 1px solid var(--border-accent);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .reminder-delta-badge.is-overdue {
+    background: rgba(192, 85, 74, 0.18);
+    color: #fca5a5;
+    border-color: rgba(192, 85, 74, 0.45);
+  }
+  .reminder-card-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+    flex-wrap: wrap;
+  }
+  .reminder-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--rem-status-color, var(--text-secondary));
+  }
+  .reminder-status-pill::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--rem-status-color, var(--text-muted));
+    display: inline-block;
+  }
+  .reminder-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 4px;
+  }
+  .reminders-empty {
+    text-align: center;
+    padding: 24px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg-primary);
+    border: 1px dashed var(--border-subtle);
+    border-radius: 8px;
+  }
+  .reminders-empty-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--bg-surface-elevated);
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .reminders-empty-title {
+    font-family: var(--font-title);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+  .reminders-empty-desc {
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    max-width: 300px;
+  }
+  .reminders-tray-footer {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+  }
+  .reminders-tray-footer[hidden],
+  #resetDismissedRemindersBtn[hidden] {
+    display: none;
   }
 
   /* ---- EMPTY STATE ---- */
@@ -885,6 +1161,11 @@
     .clients-toolbar { padding: 16px; }
     .clients-toolbar-right { width: 100%; justify-content: stretch; }
     .client-search-wrapper { max-width: 100%; width: 100%; min-width: 0; }
+  }
+  @media (max-width: 520px) {
+    .header-inner { position: relative; }
+    .reminders-wrapper { position: static; }
+    .reminders-tray { left: 0; right: 0; width: 100%; }
   }
 
   /* =========================================================================

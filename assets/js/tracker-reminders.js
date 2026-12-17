@@ -76,12 +76,19 @@
     }
 
     if (dom.resetDismissedRemindersBtn) {
+      const footerEl = dom.resetDismissedRemindersBtn.parentElement;
       if (result.dismissedCount > 0) {
         dom.resetDismissedRemindersBtn.hidden = false;
         dom.resetDismissedRemindersBtn.textContent = `Restore Acknowledged (${result.dismissedCount})`;
+        if (footerEl && footerEl.classList && footerEl.classList.contains('reminders-tray-footer')) {
+          footerEl.hidden = false;
+        }
       } else {
         dom.resetDismissedRemindersBtn.hidden = true;
         dom.resetDismissedRemindersBtn.textContent = 'Restore Acknowledged (0)';
+        if (footerEl && footerEl.classList && footerEl.classList.contains('reminders-tray-footer')) {
+          footerEl.hidden = true;
+        }
       }
     }
 

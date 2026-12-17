@@ -399,6 +399,18 @@
     showToast('Live sync: client directory updated from cloud', 'normal');
   });
 
+  window.addEventListener('studio:remote-kv-change', async (e) => {
+    const detail = e && e.detail;
+    const targetKey = T.REMINDERS_PREFS_KEY || 'reminders:prefs';
+    if (!detail || detail.key !== targetKey) return;
+    if (typeof loadReminderPrefs === 'function') {
+      await loadReminderPrefs();
+    }
+    if (T.reminders && typeof T.reminders.renderReminders === 'function') {
+      T.reminders.renderReminders();
+    }
+  });
+
   // ---- UNIFIED DATA & CSV HUB ----
   $('#dataBtn').addEventListener('click', () => {
     dom.dataModalOverlay.classList.add('open');
@@ -419,6 +431,34 @@
   dom.remindersCloseBtn?.addEventListener('click', () => {
     if (T.reminders && typeof T.reminders.closeRemindersTray === 'function') {
       T.reminders.closeRemindersTray();
+    }
+  });
+  dom.remindersTray?.addEventListener('click', e => {
+    const leadBtn = e.target.closest('[data-lead-days]');
+    if (leadBtn) {
+      if (T.reminders && typeof T.reminders.setLeadDays === 'function') {
+        T.reminders.setLeadDays(leadBtn.dataset.leadDays);
+      }
+      return;
+    }
+    const resetBtn = e.target.closest('#resetDismissedRemindersBtn');
+    if (resetBtn) {
+      if (T.reminders && typeof T.reminders.restoreAcknowledgedReminders === 'function') {
+        T.reminders.restoreAcknowledgedReminders();
+      }
+      return;
+    }
+    const actionBtn = e.target.closest('[data-action]');
+    if (!actionBtn) return;
+    const action = actionBtn.dataset.action;
+    if (action === 'open-reminder-project') {
+      if (T.reminders && typeof T.reminders.openReminderProject === 'function') {
+        T.reminders.openReminderProject(actionBtn.dataset.projectId);
+      }
+    } else if (action === 'dismiss-reminder') {
+      if (T.reminders && typeof T.reminders.acknowledgeReminder === 'function') {
+        T.reminders.acknowledgeReminder(actionBtn.dataset.projectId, actionBtn.dataset.targetDate);
+      }
     }
   });
 
@@ -808,7 +848,11 @@
     const now = Date.now();
     if (now - lastFocusSyncAt < FOCUS_SYNC_COOLDOWN_MS) return;
     lastFocusSyncAt = now;
-    await Promise.all([loadProjects(), loadClients()]);
+    await Promise.all([
+      loadProjects(),
+      loadClients(),
+      typeof loadReminderPrefs === 'function' ? loadReminderPrefs() : Promise.resolve()
+    ]);
     renderAll();
   });
 })(window);
