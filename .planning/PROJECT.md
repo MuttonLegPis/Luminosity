@@ -23,11 +23,13 @@ Each studio user can securely log in to manage their own projects, clients, paym
 - ✓ Per-user PostgreSQL Row-Level Security (`user_id` + `auth.uid()`), composite `(user_id, id)` / `(user_id, key)` PKs, and per-user `localStorage` cache isolation — Phase 1
 - ✓ Pinned CDN SRI hashes, CSP/HSTS/Referrer-Policy headers (`vercel.json`), and env-only `/api/config` (`SEC-04`, `SEC-05`) — Phase 1
 - ✓ Sync reliability, transactional RPCs, atomic invoice sequences, active-view rendering, `SEC-01` logo sanitization, `SEC-02` delegated `data-action` event handling, and `SEC-03` CSV formula neutralization (`FIX-02`–`FIX-11`, `SEC-01`–`SEC-03`) — Quick Task `261216-lwt` & Phase 2
+- ✓ Personal Client Directory CRUD (`public.clients` + RLS/Realtime + Tracker `Clients` tab + Project/Invoice linking) and Shoot & Delivery Reminders Tray (`QOL-01`, `QOL-02`) — Phase 3
 
 ### Active
 
-- [ ] Add Client Management (client directory CRUD linked to projects and invoices)
-- [ ] Add Shoot Reminders (upcoming/overdue shoot & delivery alerts/notifications)
+- [ ] Optimize mobile layout across Portal, Tracker, and Invoice Studio (`QOL-03`)
+- [ ] Optimize UI navigation flow and safe cross-page invoice handoff (`QOL-04`)
+- [ ] Add configurable synthesized UI audio feedback (`QOL-05`)
 - [ ] Add Client Management (client directory CRUD linked to projects and invoices)
 - [ ] Add Shoot Reminders (upcoming/overdue shoot & delivery alerts/notifications)
 - [ ] Optimize mobile layout across Portal, Tracker, and Invoice Studio
@@ -80,4 +82,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-17 after Phase 2*
+*Last updated: 2026-12-17 after Phase 3*
