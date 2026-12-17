@@ -426,17 +426,19 @@
 
   function syncActiveViewUI() {
     const isStats = state.currentView === 'stats';
-    const activeListMode = isStats ? state.lastListView : state.currentView;
+    const isClients = state.currentView === 'clients';
+    const activeListMode = (isStats || isClients) ? state.lastListView : state.currentView;
     const toggleBtn = $('#viewToggleBtn');
     const toggleIcon = $('#viewToggleIcon');
     const toggleLabel = $('#viewToggleLabel');
     const analyticsBtn = $('#analyticsBtn');
+    const viewClientsBtn = $('#viewClientsBtn');
 
     if (toggleBtn) {
-      toggleBtn.classList.toggle('active', !isStats);
+      toggleBtn.classList.toggle('active', !isStats && !isClients);
       toggleBtn.classList.toggle('is-grid', activeListMode === 'grid');
-      toggleBtn.setAttribute('aria-pressed', String(activeListMode === 'grid'));
-      toggleBtn.title = isStats
+      toggleBtn.setAttribute('aria-pressed', String(!isStats && !isClients && activeListMode === 'grid'));
+      toggleBtn.title = (isStats || isClients)
         ? `Return to ${activeListMode === 'grid' ? 'Grid' : 'Table'} View`
         : `Switch to ${activeListMode === 'grid' ? 'Table' : 'Grid'} View`;
     }
@@ -446,6 +448,19 @@
       analyticsBtn.classList.toggle('active', isStats);
       analyticsBtn.setAttribute('aria-pressed', String(isStats));
     }
+    if (viewClientsBtn) {
+      viewClientsBtn.classList.toggle('active', isClients);
+      viewClientsBtn.setAttribute('aria-pressed', String(isClients));
+    }
+
+    const statusFilterDropdown = $('#statusFilterDropdown');
+    const dateFilterGroup = $('.date-filter-group');
+    const projectSearchWrapper = dom.searchInput
+      ? dom.searchInput.closest('.search-wrapper')
+      : $('.controls-card > .search-wrapper');
+    if (statusFilterDropdown) statusFilterDropdown.style.display = isClients ? 'none' : '';
+    if (dateFilterGroup) dateFilterGroup.style.display = isClients ? 'none' : '';
+    if (projectSearchWrapper) projectSearchWrapper.style.display = isClients ? 'none' : '';
 
     $$('.view-panel').forEach(p => p.classList.remove('active'));
     const ap = $('#' + state.currentView + 'View');
@@ -460,6 +475,8 @@
       renderGrid(list);
     } else if (state.currentView === 'stats') {
       renderStats(list);
+    } else if (state.currentView === 'clients' && T.clients && typeof T.clients.renderClients === 'function') {
+      T.clients.renderClients();
     }
     updateHeaderBadge();
 

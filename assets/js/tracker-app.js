@@ -22,6 +22,7 @@
     loadProjects,
     saveProject,
     saveProjects,
+    loadClients,
     showToast
   } = T;
 
@@ -149,7 +150,7 @@
   // View & Filter Toggles
   $('#viewToggleBtn')?.addEventListener('click', () => {
     state.hasManualViewSelection = true;
-    if (state.currentView === 'stats') {
+    if (state.currentView === 'stats' || state.currentView === 'clients') {
       state.currentView = state.lastListView;
     } else {
       state.currentView = state.currentView === 'table' ? 'grid' : 'table';
@@ -163,8 +164,23 @@
     if (state.currentView === 'stats') {
       state.currentView = state.lastListView;
     } else {
-      state.lastListView = state.currentView;
+      if (state.currentView === 'table' || state.currentView === 'grid') {
+        state.lastListView = state.currentView;
+      }
       state.currentView = 'stats';
+    }
+    renderAll();
+  });
+
+  $('#viewClientsBtn')?.addEventListener('click', () => {
+    state.hasManualViewSelection = true;
+    if (state.currentView === 'clients') {
+      state.currentView = state.lastListView;
+    } else {
+      if (state.currentView === 'table' || state.currentView === 'grid') {
+        state.lastListView = state.currentView;
+      }
+      state.currentView = 'clients';
     }
     renderAll();
   });
@@ -311,6 +327,48 @@
     showToast('Live sync: records updated from cloud', 'normal');
   });
 
+  window.addEventListener('studio:remote-client-change', async (e) => {
+    const detail = e && e.detail;
+    if (detail && detail.eventType) {
+      if (detail.eventType === 'DELETE' && detail.id) {
+        state.clients = (Array.isArray(state.clients) ? state.clients : []).filter(c => c && c.id !== detail.id);
+        if (Array.isArray(state.projects)) {
+          state.projects.forEach(p => {
+            if (p && p.clientId === detail.id) p.clientId = '';
+          });
+        }
+        if (T.clients && typeof T.clients.populateProjectClientSelect === 'function' && dom.dropletOverlay && dom.dropletOverlay.classList.contains('open')) {
+          T.clients.populateProjectClientSelect(dom.projectClientSelect ? dom.projectClientSelect.value : '');
+        }
+        renderAll();
+        showToast('Live sync: client directory updated from cloud', 'normal');
+        return;
+      }
+      if ((detail.eventType === 'INSERT' || detail.eventType === 'UPDATE') && detail.client && detail.client.id) {
+        const incoming = detail.client;
+        if (!Array.isArray(state.clients)) state.clients = [];
+        const idx = state.clients.findIndex(c => c && c.id === incoming.id);
+        if (idx >= 0) {
+          state.clients[idx] = incoming;
+        } else {
+          state.clients.unshift(incoming);
+        }
+        if (T.clients && typeof T.clients.populateProjectClientSelect === 'function' && dom.dropletOverlay && dom.dropletOverlay.classList.contains('open')) {
+          T.clients.populateProjectClientSelect(dom.projectClientSelect ? dom.projectClientSelect.value : '');
+        }
+        renderAll();
+        showToast('Live sync: client directory updated from cloud', 'normal');
+        return;
+      }
+    }
+    await loadClients();
+    if (T.clients && typeof T.clients.populateProjectClientSelect === 'function' && dom.dropletOverlay && dom.dropletOverlay.classList.contains('open')) {
+      T.clients.populateProjectClientSelect(dom.projectClientSelect ? dom.projectClientSelect.value : '');
+    }
+    renderAll();
+    showToast('Live sync: client directory updated from cloud', 'normal');
+  });
+
   // ---- UNIFIED DATA & CSV HUB ----
   $('#dataBtn').addEventListener('click', () => {
     dom.dataModalOverlay.classList.add('open');
@@ -369,6 +427,32 @@
   }
   $('#tableView')?.addEventListener('click', handleProjectListClick);
   $('#gridView')?.addEventListener('click', handleProjectListClick);
+
+  dom.addClientBtn?.addEventListener('click', () => {
+    if (T.clients && typeof T.clients.openClientModal === 'function') {
+      T.clients.openClientModal(null);
+    }
+  });
+  dom.clientModalCloseBtn?.addEventListener('click', () => {
+    if (T.clients && typeof T.clients.closeClientModal === 'function') {
+      T.clients.closeClientModal();
+    }
+  });
+  dom.clientModalCancelBtn?.addEventListener('click', () => {
+    if (T.clients && typeof T.clients.closeClientModal === 'function') {
+      T.clients.closeClientModal();
+    }
+  });
+  dom.clientModalOverlay?.addEventListener('click', e => {
+    if (e.target === dom.clientModalOverlay && T.clients && typeof T.clients.closeClientModal === 'function') {
+      T.clients.closeClientModal();
+    }
+  });
+  dom.clientForm?.addEventListener('submit', e => {
+    if (T.clients && typeof T.clients.handleClientFormSubmit === 'function') {
+      T.clients.handleClientFormSubmit(e);
+    }
+  });
 
   dom.paymentsModalOverlay.addEventListener('click', e => {
     const btn = e.target.closest('[data-action]');
@@ -443,20 +527,24 @@
       }
       closeAllModalsInternal();
     }
-    if (e.key === '/' && document.activeElement !== dom.searchInput && !document.activeElement.closest('form, input, textarea')) {
+    if (e.key === '/' && document.activeElement !== dom.searchInput && document.activeElement !== dom.clientSearchInput && !document.activeElement.closest('form, input, textarea')) {
       e.preventDefault();
-      dom.searchInput.focus();
+      if (state.currentView === 'clients' && dom.clientSearchInput) {
+        dom.clientSearchInput.focus();
+      } else if (dom.searchInput) {
+        dom.searchInput.focus();
+      }
     }
     if (e.key === '?' && !document.activeElement.closest('form, input, textarea')) {
       e.preventDefault();
       dom.shortcutsModalOverlay.classList.add('open');
       document.body.classList.add('modal-open');
     }
-    if ((e.key === '1' || e.key === '2' || e.key === '3') && !document.activeElement.closest('form, input, textarea') && !document.body.classList.contains('modal-open')) {
+    if ((e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') && !document.activeElement.closest('form, input, textarea') && !document.body.classList.contains('modal-open')) {
       state.hasManualViewSelection = true;
-      const views = ['table', 'grid', 'stats'];
+      const views = ['table', 'grid', 'stats', 'clients'];
       state.currentView = views[parseInt(e.key, 10) - 1];
-      if (state.currentView !== 'stats') state.lastListView = state.currentView;
+      if (state.currentView === 'table' || state.currentView === 'grid') state.lastListView = state.currentView;
       renderAll();
     }
     if ((e.key === 'n' || e.key === 'N') && !document.activeElement.closest('input, textarea, select') && !dom.dropletOverlay.classList.contains('open') && !dom.paymentsModalOverlay.classList.contains('open') && !dom.paymentLedgerModalOverlay.classList.contains('open')) {
@@ -577,13 +665,28 @@
       const projectsLsKey = (auth && typeof auth.getUserStorageKey === 'function')
         ? auth.getUserStorageKey('projects-data')
         : 'projects-data';
+      const clientsLsKey = (auth && typeof auth.getUserStorageKey === 'function')
+        ? auth.getUserStorageKey('clients-data')
+        : 'clients-data';
+      let hasOptimisticData = false;
       const cached = projectsLsKey ? localStorage.getItem(projectsLsKey) : null;
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) {
           state.projects = parsed;
-          renderAll();
+          hasOptimisticData = true;
         }
+      }
+      const cachedClients = clientsLsKey ? localStorage.getItem(clientsLsKey) : null;
+      if (cachedClients) {
+        const parsedClients = JSON.parse(cachedClients);
+        if (Array.isArray(parsedClients) && parsedClients.length > 0) {
+          state.clients = parsedClients;
+          hasOptimisticData = true;
+        }
+      }
+      if (hasOptimisticData) {
+        renderAll();
       }
     } catch (e) {}
 
@@ -598,7 +701,7 @@
     }
 
     // 3. Automatically fetch fresh database from Supabase and re-render
-    await loadProjects();
+    await Promise.all([loadProjects(), loadClients()]);
     renderAll();
   }
 
@@ -615,7 +718,7 @@
     const now = Date.now();
     if (now - lastFocusSyncAt < FOCUS_SYNC_COOLDOWN_MS) return;
     lastFocusSyncAt = now;
-    await loadProjects();
+    await Promise.all([loadProjects(), loadClients()]);
     renderAll();
   });
 })(window);
