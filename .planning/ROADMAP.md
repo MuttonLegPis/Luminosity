@@ -68,12 +68,7 @@ Plans:
   1. A user can create, search, edit, and delete client profiles (name, email, phone, company/billing details) scoped strictly to their account.
   2. When creating or editing a project in Tracker or an invoice in Invoice Studio, the user can select a saved client to auto-populate and link client details.
   3. A user sees clear reminders for upcoming and overdue shoots or deliveries in Tracker, can configure reminder lead-time preferences, and can dismiss or acknowledge individual reminders.
-**Plans**: 2 plans
-
-Plans:
-**Wave 1**
-- [ ] 02-01-PLAN.md — Tracker SEC-02 delegated event controls, SEC-03 CSV formula neutralization, and FIX-05/08/09/11 verification
-- [ ] 02-02-PLAN.md — Invoice Studio SEC-02/03 & FIX-04 hardening plus StudioDB multi-user sync/RPC regression verification
+**Plans**: TBD
 **UI hint**: yes
 
 ### Phase 4: Mobile Experience, Navigation Flow & Audio Feedback
@@ -85,12 +80,7 @@ Plans:
   1. On mobile viewports, Portal (`index.html`), Tracker (`tracker.html`), and Invoice Studio (`invoices.html`) render cleanly without horizontal overflow, with touch-friendly controls, readable project cards/tables, and usable forms and sidebars.
   2. Navigating between Portal, Tracker views, and Invoice Studio is fast and reliable, and triggering "Official Invoice" from a project survives page reloads without losing the staged invoice draft.
   3. Key user interactions (login, save, delete, export, reminders) play subtle synthesized audio feedback that can be toggled on or muted with persistence across reloads.
-**Plans**: 2 plans
-
-Plans:
-**Wave 1**
-- [ ] 02-01-PLAN.md — Tracker SEC-02 delegated event controls, SEC-03 CSV formula neutralization, and FIX-05/08/09/11 verification
-- [ ] 02-02-PLAN.md — Invoice Studio SEC-02/03 & FIX-04 hardening plus StudioDB multi-user sync/RPC regression verification
+**Plans**: TBD
 **UI hint**: yes
 
 ## Progress
