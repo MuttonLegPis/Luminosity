@@ -193,7 +193,7 @@
     row.className = 'expense-builder-row';
     row.innerHTML = `
       <input type="text" class="form-control expense-title-input" placeholder="Expense description" value="${escapeHTML(title)}">
-      <input type="number" class="form-control expense-amount-input" min="0" step="0.01" placeholder="₹ Amount" value="${amount}">
+      <input type="number" class="form-control expense-amount-input" min="0" step="0.01" placeholder="₹ Amount" value="${escapeHTML(amount)}">
       <button type="button" class="btn-icon-del" title="Remove" aria-label="Remove expense item">&times;</button>
     `;
     row.querySelector('.btn-icon-del').addEventListener('click', () => {
@@ -275,7 +275,7 @@
         const safePayId = escapeHTML(r.id);
         return `
         <div class="pay-record-row">
-          <span class="pr-date">${fmtDateSingle(r.date)}</span>
+          <span class="pr-date">${escapeHTML(fmtDateSingle(r.date))}</span>
           <span class="pr-method">${escapeHTML(r.method || 'UPI')}</span>
           <span class="pr-note" title="${escapeHTML(r.note || '')}">${escapeHTML(r.note || '—')}</span>
           <span class="pr-amt">${fmtMoney(r.amount)}</span>
@@ -461,7 +461,7 @@
                 <span class="pay-project-title">${escapeHTML(p.title)}</span>
               </div>
               <div class="pay-project-meta">
-                <span>${fmtDateRange(start, end)}</span>
+                <span>${escapeHTML(fmtDateRange(start, end))}</span>
                 <span>&bull;</span>
                 <span style="color:${st.color};">${st.label}</span>
                 ${records.length ? `<span>&bull;</span><span>${records.length} payment${records.length === 1 ? '' : 's'}</span>` : ''}
@@ -504,7 +504,7 @@
                       const safePayId = escapeHTML(r.id);
                       return `
                       <div class="pay-record-row">
-                        <span class="pr-date">${fmtDateSingle(r.date)}</span>
+                        <span class="pr-date">${escapeHTML(fmtDateSingle(r.date))}</span>
                         <span class="pr-method">${escapeHTML(r.method || 'UPI')}</span>
                         <span class="pr-note" title="${escapeHTML(r.note || '')}">${escapeHTML(r.note || '—')}</span>
                         <span class="pr-amt">${fmtMoney(r.amount)}</span>
@@ -649,7 +649,7 @@
 
     if (Array.isArray(p.paymentRecords) && p.paymentRecords.length > 0) {
       p.paymentRecords.forEach(r => {
-        rows += `<tr><td style="color:#2f855a;">Payment Received (${fmtDateSingle(r.date)} via ${escapeHTML(r.method || 'UPI')})</td><td style="text-align:right;color:#2f855a;">-${fmtMoney(r.amount)}</td></tr>`;
+        rows += `<tr><td style="color:#2f855a;">Payment Received (${escapeHTML(fmtDateSingle(r.date))} via ${escapeHTML(r.method || 'UPI')})</td><td style="text-align:right;color:#2f855a;">-${fmtMoney(r.amount)}</td></tr>`;
       });
     }
 
