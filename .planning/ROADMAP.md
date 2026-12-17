@@ -67,7 +67,7 @@ Plans:
   1. A user can create, search, edit, and delete client profiles (name, email, phone, company/billing details) scoped strictly to their account.
   2. When creating or editing a project in Tracker or an invoice in Invoice Studio, the user can select a saved client to auto-populate and link client details.
   3. A user sees clear reminders for upcoming and overdue shoots or deliveries in Tracker, can configure reminder lead-time preferences, and can dismiss or acknowledge individual reminders.
-**Plans**: 2/3 plans executed
+**Plans**: 3/3 plans executed
 
 Plans:
 **Wave 1**
@@ -77,7 +77,7 @@ Plans:
 - [x] 03-02-PLAN.md — Tracker Client Directory (`#viewClientsBtn`, `#clientsView`, `#clientModalOverlay`), `#projectClientSelect` linking, `Official Invoice` handoff, and backup export/import (`QOL-01`)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 03-03-PLAN.md — Shoot & Delivery Reminders classifier, Header Bell + Reminders Tray, `reminders:prefs` persistence/sync, and lead-time/acknowledge controls (`QOL-02`)
+- [x] 03-03-PLAN.md — Shoot & Delivery Reminders classifier, Header Bell + Reminders Tray, `reminders:prefs` persistence/sync, and lead-time/acknowledge controls (`QOL-02`)
 **UI hint**: yes
 
 ### Phase 4: Mobile Experience, Navigation Flow & Audio Feedback
@@ -101,5 +101,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Multi-User Auth, Data Isolation & Security Foundation | 3/3 | Complete    | 2026-12-17 |
 | 2. Sync Reliability, Performance & Hardening | 2/2 | Complete    | 2026-12-17 |
-| 3. Client Directory & Shoot Reminders | 2/3 | In Progress | - |
+| 3. Client Directory & Shoot Reminders | 3/3 | In Progress | - |
 | 4. Mobile Experience, Navigation Flow & Audio Feedback | 0/0 | Not started | - |

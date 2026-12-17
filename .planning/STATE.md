@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 3
 current_phase_name: Client Directory & Shoot Reminders
-status: executing
-stopped_at: Completed 03-02-PLAN.md
-last_updated: "2026-12-17T21:59:14.323Z"
+status: verifying
+stopped_at: Completed 03-03-PLAN.md
+last_updated: "2026-12-17T22:03:20.349Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 3 execution started
-state_head: 35981404b7e1e1ad57f35ea5911e2696a457883a
+state_head: de04afddb8071222f95c6e6073a0a977a50883ca
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 8
-  completed_plans: 7
+  completed_plans: 8
   percent: 50
 ---
 
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 
 Phase: 3 (Client Directory & Shoot Reminders) — EXECUTING
 Plan: 3 of 3
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-17 — Phase 3 execution started
 
 Progress: [█████░░░░░] 50%
@@ -64,6 +64,7 @@ Progress: [█████░░░░░] 50%
 | Phase 02 P02 | 4 min | 2 tasks | 2 files |
 | Phase 03 P01 | 5 min | 2 tasks | 6 files |
 | Phase 03 P02 | 4 min | 2 tasks | 8 files |
+| Phase 03 P03 | 2 min | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -91,6 +92,8 @@ Recent decisions affecting current work:
 - [Phase 03]: Bump Studio JSON backup payload to version 7 with optional clients array restore via StudioDB.replaceAllClients()
 - [Phase 03]: Restrict state.lastListView to table or grid when toggling into clients or stats so returning to list view never loops
 - [Phase 03]: Deduplicate imported clients by ID during backup Merge while preserving IDs so linked project clientId references stay intact
+- [Phase 03]: Store targetDate alongside each dismissed projectId in reminders:prefs.dismissed so acknowledgments automatically clear if a project shoot/delivery date is rescheduled
+- [Phase 03]: Select targetDate as startDate when both startDate and endDate are valid and startDate >= today, otherwise endDate
 
 ### Pending Todos
 
@@ -115,6 +118,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-17T21:59:14.148Z
-Stopped at: Completed 03-02-PLAN.md
+Last session: 2026-12-17T22:03:20.185Z
+Stopped at: Completed 03-03-PLAN.md
 Resume file: None

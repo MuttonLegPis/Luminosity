@@ -39,7 +39,7 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Quality-of-Life & New Features
 
 - [x] **QOL-01**: **Client Management** — User can create, edit, search, and delete client profiles (name, email, phone, company/billing details) and select/link clients when creating projects and invoices
-- [ ] **QOL-02**: **Shoot Reminders** — User sees upcoming and overdue shoot/delivery reminders with configurable reminder lead times and status dismissal/acknowledgment
+- [x] **QOL-02**: **Shoot Reminders** — User sees upcoming and overdue shoot/delivery reminders with configurable reminder lead times and status dismissal/acknowledgment
 - [ ] **QOL-03**: **Mobile Layout** — Portal, Tracker, and Invoice Studio adapt cleanly to mobile screens with responsive navigation, forms, tables/cards, and touch-friendly controls
 - [ ] **QOL-04**: **UI Navigation Optimization** — Fast, reliable navigation across Portal, Tracker views, and Invoice Studio (including safe cross-page handoff without losing staged invoice drafts)
 - [ ] **QOL-05**: **UI Sounds** — Subtle synthesized audio feedback for key UI actions (login, save, delete, export, reminders) with a persistent mute/enable toggle
@@ -90,7 +90,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | AUTH-03 | Phase 1 | Complete |
 | AUTH-04 | Phase 1 | Complete |
 | QOL-01 | Phase 3 | Complete |
-| QOL-02 | Phase 3 | Pending |
+| QOL-02 | Phase 3 | Complete |
 | QOL-03 | Phase 4 | Pending |
 | QOL-04 | Phase 4 | Pending |
 | QOL-05 | Phase 4 | Pending |
