@@ -12,6 +12,10 @@
   const STORAGE_KEY = 'projects-data';
   const LEGACY_KEY = 'shoots-data';
   const CLIENTS_STORAGE_KEY = 'clients-data';
+  const REMINDERS_PREFS_KEY = 'reminders:prefs';
+  const REMINDERS_STORAGE_KEY = 'invoiceApp:reminders:prefs';
+  const DEFAULT_REMINDER_LEAD_DAYS = 3;
+  const VALID_REMINDER_LEAD_DAYS = [1, 3, 7, 14];
 
   const STATUS = {
     upcoming:  { label: 'Upcoming',        color: '#e07a5f' },
@@ -42,7 +46,8 @@
     mail: svgIcon('<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>', 13),
     phone: svgIcon('<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>', 13),
     trash: svgIcon('<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>', 14),
-    plus: svgIcon('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>', 13)
+    plus: svgIcon('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>', 13),
+    bell: svgIcon('<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>', 22)
   };
 
   const FILTER_META = {
@@ -124,7 +129,15 @@
     clientFormError: '#clientFormError',
     saveClientBtn: '#saveClientBtn',
     projectClientSelect: '#projectClientSelect',
-    projectClientHint: '#projectClientHint'
+    projectClientHint: '#projectClientHint',
+    remindersWrapper: '#remindersWrapper',
+    remindersBtn: '#remindersBtn',
+    remindersBadge: '#remindersBadge',
+    remindersTray: '#remindersTray',
+    remindersCloseBtn: '#remindersCloseBtn',
+    remindersList: '#remindersList',
+    reminderLeadTimeGroup: '#reminderLeadTimeGroup',
+    resetDismissedRemindersBtn: '#resetDismissedRemindersBtn'
   };
 
   const domCache = {};
@@ -182,7 +195,9 @@
     payWindowSearch: '',
     expandedPayProjectIds: new Set(),
     sortColumn: 'date',
-    sortDirection: 'asc'
+    sortDirection: 'asc',
+    reminderPrefs: { leadDays: DEFAULT_REMINDER_LEAD_DAYS, dismissed: {} },
+    isRemindersTrayOpen: false
   };
 
   function uid() {
@@ -643,10 +658,186 @@
     }
   }
 
+  function getLocalTodayISO(dateObj) {
+    const d = dateObj instanceof Date ? dateObj : new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function parseISODateUTC(str) {
+    if (typeof str !== 'string') return null;
+    const m = str.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return null;
+    const year = parseInt(m[1], 10);
+    const month = parseInt(m[2], 10);
+    const day = parseInt(m[3], 10);
+    const ms = Date.UTC(year, month - 1, day);
+    const dt = new Date(ms);
+    if (dt.getUTCFullYear() !== year || dt.getUTCMonth() !== (month - 1) || dt.getUTCDate() !== day) {
+      return null;
+    }
+    return { iso: `${m[1]}-${m[2]}-${m[3]}`, ms };
+  }
+
+  function normalizeReminderPrefs(raw) {
+    let obj = raw;
+    if (typeof raw === 'string') {
+      try {
+        obj = JSON.parse(raw);
+      } catch (e) {
+        obj = null;
+      }
+    }
+    const leadRaw = obj && Number(obj.leadDays);
+    const leadDays = VALID_REMINDER_LEAD_DAYS.includes(leadRaw) ? leadRaw : DEFAULT_REMINDER_LEAD_DAYS;
+    const dismissed = {};
+    if (obj && obj.dismissed && typeof obj.dismissed === 'object' && !Array.isArray(obj.dismissed)) {
+      Object.keys(obj.dismissed).forEach(pid => {
+        const val = obj.dismissed[pid];
+        if (pid && typeof val === 'string' && parseISODateUTC(val)) {
+          dismissed[String(pid)] = val.trim();
+        }
+      });
+    }
+    return { leadDays, dismissed };
+  }
+
+  function classifyProjectReminders(projects, prefs, todayIso) {
+    const normalizedPrefs = normalizeReminderPrefs(prefs);
+    const leadDays = normalizedPrefs.leadDays;
+    const dismissedMap = normalizedPrefs.dismissed;
+    const todayParsed = parseISODateUTC(todayIso) || parseISODateUTC(getLocalTodayISO());
+    const todayStr = todayParsed.iso;
+    const todayMs = todayParsed.ms;
+
+    const overdue = [];
+    const upcoming = [];
+    let dismissedCount = 0;
+
+    (Array.isArray(projects) ? projects : []).forEach(p => {
+      if (!p || !p.id || p.status === 'completed') return;
+      const startParsed = parseISODateUTC(p.startDate);
+      const endParsed = parseISODateUTC(p.endDate);
+      if (!startParsed && !endParsed) return;
+
+      let targetParsed;
+      if (startParsed && endParsed) {
+        targetParsed = startParsed.iso >= todayStr ? startParsed : endParsed;
+      } else {
+        targetParsed = startParsed || endParsed;
+      }
+
+      const targetDate = targetParsed.iso;
+      const diffDays = Math.round((targetParsed.ms - todayMs) / 86400000);
+      let kind = '';
+      let deltaLabel = '';
+
+      if (diffDays < 0) {
+        kind = 'overdue';
+        deltaLabel = `Overdue by ${Math.abs(diffDays)}d`;
+      } else if (diffDays <= leadDays) {
+        kind = 'upcoming';
+        deltaLabel = diffDays === 0 ? 'Due today' : `In ${diffDays}d`;
+      } else {
+        return;
+      }
+
+      if (dismissedMap[p.id] === targetDate) {
+        dismissedCount++;
+        return;
+      }
+
+      const entry = {
+        project: p,
+        id: p.id,
+        targetDate,
+        diffDays,
+        kind,
+        deltaLabel
+      };
+      if (kind === 'overdue') overdue.push(entry);
+      else upcoming.push(entry);
+    });
+
+    const sortAsc = (a, b) => {
+      const cmp = a.targetDate.localeCompare(b.targetDate);
+      if (cmp !== 0) return cmp;
+      return String(a.project.title || '').localeCompare(String(b.project.title || ''));
+    };
+    overdue.sort(sortAsc);
+    upcoming.sort(sortAsc);
+
+    return {
+      overdue,
+      upcoming,
+      activeCount: overdue.length + upcoming.length,
+      overdueCount: overdue.length,
+      dismissedCount,
+      leadDays
+    };
+  }
+
+  function hydrateReminderPrefsFromCache() {
+    if (typeof localStorage === 'undefined') return state.reminderPrefs;
+    try {
+      const scopedKey = getScopedStorageKey(REMINDERS_STORAGE_KEY);
+      const raw = scopedKey ? localStorage.getItem(scopedKey) : null;
+      if (raw) {
+        state.reminderPrefs = normalizeReminderPrefs(raw);
+      }
+    } catch (e) {}
+    return state.reminderPrefs;
+  }
+
+  async function loadReminderPrefs() {
+    try {
+      let raw = null;
+      if (window.StudioDB && typeof window.StudioDB.storeGet === 'function') {
+        raw = await window.StudioDB.storeGet(REMINDERS_PREFS_KEY);
+      } else if (typeof localStorage !== 'undefined') {
+        const scopedKey = getScopedStorageKey(REMINDERS_STORAGE_KEY);
+        raw = scopedKey ? localStorage.getItem(scopedKey) : null;
+      }
+      if (raw !== null && raw !== undefined && raw !== '') {
+        state.reminderPrefs = normalizeReminderPrefs(raw);
+      } else {
+        state.reminderPrefs = normalizeReminderPrefs(null);
+      }
+    } catch (e) {
+      state.reminderPrefs = normalizeReminderPrefs(null);
+    }
+    return state.reminderPrefs;
+  }
+
+  async function saveReminderPrefs(prefs) {
+    const next = normalizeReminderPrefs(prefs !== undefined ? prefs : state.reminderPrefs);
+    state.reminderPrefs = next;
+    const payload = JSON.stringify(next);
+    try {
+      if (window.StudioDB && typeof window.StudioDB.storeSet === 'function') {
+        const ok = await window.StudioDB.storeSet(REMINDERS_PREFS_KEY, payload);
+        return Boolean(ok);
+      }
+      if (typeof localStorage !== 'undefined') {
+        const scopedKey = getScopedStorageKey(REMINDERS_STORAGE_KEY);
+        if (scopedKey) localStorage.setItem(scopedKey, payload);
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   window.TrackerApp = {
     STORAGE_KEY,
     LEGACY_KEY,
     CLIENTS_STORAGE_KEY,
+    REMINDERS_PREFS_KEY,
+    REMINDERS_STORAGE_KEY,
+    DEFAULT_REMINDER_LEAD_DAYS,
+    VALID_REMINDER_LEAD_DAYS,
     STATUS,
     PAYMENT_METHODS,
     ICONS,
@@ -685,6 +876,13 @@
     loadClients,
     saveClient,
     saveClients,
+    getLocalTodayISO,
+    parseISODateUTC,
+    normalizeReminderPrefs,
+    classifyProjectReminders,
+    hydrateReminderPrefsFromCache,
+    loadReminderPrefs,
+    saveReminderPrefs,
     showToast
   };
 })(window);
