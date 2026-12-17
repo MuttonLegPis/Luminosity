@@ -720,12 +720,25 @@
           }
         } catch (e) {}
 
+        // Fetch client records via StudioDB so cloud-only clients are included
+        let clientsList = [];
+        try {
+          if (window.StudioDB && typeof window.StudioDB.loadClients === 'function') {
+            clientsList = await window.StudioDB.loadClients();
+          } else if (hasLocalStorage) {
+            const clientsKey = getScopedStorageKey('clients-data');
+            const raw = clientsKey ? localStorage.getItem(clientsKey) : null;
+            if (raw) clientsList = JSON.parse(raw) || [];
+          }
+        } catch (e) {}
+
         const payload = {
           app: 'luminosity-studio-suite',
-          version: 6,
+          version: 7,
           exportedAt: new Date().toISOString(),
           projects: projectsList,
           shoots: projectsList,
+          clients: Array.isArray(clientsList) ? clientsList : [],
           invoicesData: data,
           data: data
         };
@@ -751,17 +764,19 @@
           return;
         }
 
-        const data = parsed && (parsed.invoicesData || parsed.data) ? (parsed.invoicesData || parsed.data) : (parsed && typeof parsed === 'object' && !parsed.projects && !parsed.shoots ? parsed : null);
+        const data = parsed && (parsed.invoicesData || parsed.data) ? (parsed.invoicesData || parsed.data) : (parsed && typeof parsed === 'object' && !parsed.projects && !parsed.shoots && !parsed.clients ? parsed : null);
         const projectsList = parsed && (parsed.projects || parsed.shoots);
+        const clientsList = parsed && parsed.clients;
 
-        if (!data && !projectsList) {
+        if (!data && !projectsList && !Array.isArray(clientsList)) {
           alert("That file doesn't look like a valid backup.");
           return;
         }
-        if (!confirm('Import this backup? This will restore your saved invoices and project records on this PC.')) return;
+        if (!confirm('Import this backup? This will restore your saved invoices, clients, and project records on this PC.')) return;
 
         let kvCloudSynced = true;
         let prjCloudSynced = true;
+        let clientsCloudSynced = true;
 
         if (data && typeof data === 'object') {
           if (window.StudioDB && window.StudioDB.replaceInvoiceKV) {
@@ -792,7 +807,20 @@
           }
         }
 
-        if (!kvCloudSynced || !prjCloudSynced) {
+        if (Array.isArray(clientsList)) {
+          if (window.StudioDB && window.StudioDB.replaceAllClients) {
+            clientsCloudSynced = await window.StudioDB.replaceAllClients(clientsList);
+          } else if (hasLocalStorage) {
+            try {
+              const clientsKey = getScopedStorageKey('clients-data');
+              if (clientsKey) {
+                localStorage.setItem(clientsKey, JSON.stringify(clientsList));
+              }
+            } catch(e) {}
+          }
+        }
+
+        if (!kvCloudSynced || !prjCloudSynced || !clientsCloudSynced) {
           alert('Backup restored locally, but syncing to the cloud database failed. Check your connection in the Project Tracker.');
         }
 
@@ -1176,6 +1204,7 @@
         invoice = {
           id: '',
           date: todayISO(),
+          clientId: '',
           billName: '',
           billCompany: '',
           billPhone: '',
@@ -1352,6 +1381,11 @@
             }
           });
 
+          window.addEventListener('studio:remote-client-change', async () => {
+            await loadSavedClients();
+            populateClientSelect(savedClients, invoice.clientId);
+          });
+
           const savedSettings = await storeGet('settings');
           if (savedSettings) {
             mergeSettingsFromJson(savedSettings);
@@ -1374,8 +1408,11 @@
           if (incomingProject) {
             invoice.date = incomingProject.date || todayISO();
             invoice.id = await generateInvoiceId(invoice.date);
+            invoice.clientId = incomingProject.clientId || '';
             invoice.billName = incomingProject.clientName || incomingProject.title || '';
             invoice.billCompany = incomingProject.company || '';
+            invoice.billPhone = incomingProject.phone || '';
+            invoice.billEmail = incomingProject.email || '';
             invoice.project = incomingProject.projectScope || incomingProject.deliverables || incomingProject.title || '';
             const fee = Number(incomingProject.payment) || 0;
             invoice.items = [{
@@ -1409,6 +1446,15 @@
           }
 
           await loadSavedClients();
+          if (incomingProject && invoice.clientId) {
+            const matchedClient = savedClients.find(c => c && c.id === invoice.clientId);
+            if (matchedClient) {
+              if (!incomingProject.clientName && matchedClient.name) invoice.billName = matchedClient.name;
+              if (!incomingProject.company && matchedClient.company) invoice.billCompany = matchedClient.company;
+              if (!incomingProject.phone && matchedClient.phone) invoice.billPhone = matchedClient.phone;
+              if (!incomingProject.email && matchedClient.email) invoice.billEmail = matchedClient.email;
+            }
+          }
           populateClientSelect(savedClients, invoice.clientId);
           applyInvoiceToForm();
           document.getElementById('invoiceDate').value = invoice.date;
