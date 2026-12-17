@@ -56,6 +56,11 @@
   .hidden { display: none !important; }
 
   /* ---- AMBIENT BACKDROP ---- */
+  .ambient-backdrop {
+    position: fixed; inset: 0;
+    pointer-events: none; overflow: hidden;
+    z-index: 0;
+  }
   .ambient-glow-1 {
     position: fixed; top: -20%; left: -10%; width: 70vw; height: 70vw;
     background: radial-gradient(circle, rgba(217, 164, 99, 0.08) 0%, rgba(0, 0, 0, 0) 65%);
@@ -70,9 +75,9 @@
   /* ---- VIEW 1: ADMIN SECRET GATE ---- */
   .portal-wrapper {
     position: relative; z-index: 10;
-    width: 100%; min-height: 100vh;
+    width: 100%; min-height: 100dvh;
     display: flex; align-items: center; justify-content: center;
-    padding: 24px;
+    padding: 24px 16px;
   }
 
   .login-card {
@@ -229,7 +234,7 @@
   }
 
   /* ---- VIEW 2: STUDIO USERS MANAGEMENT CONSOLE ---- */
-  .admin-console { position: relative; z-index: 10; min-height: 100vh; display: flex; flex-direction: column; }
+  .admin-console { position: relative; z-index: 10; min-height: 100dvh; display: flex; flex-direction: column; }
 
   .header {
     background: rgba(20, 18, 16, 0.94);
@@ -321,6 +326,8 @@
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
     width: 100%;
   }
   .table {
@@ -432,16 +439,28 @@
   .toast.success { border-left-color: var(--status-completed); }
 
   @media (max-width: 680px) {
-    .login-card { padding: 36px 24px 28px; }
-    .header { padding: 14px 16px; }
+    .login-card { padding: 32px 24px 24px; border-radius: 16px; }
+    .header { padding: 16px; }
+    .header-inner { flex-wrap: wrap; gap: 12px; }
+    .header-actions { width: 100%; flex-wrap: wrap; gap: 8px; }
+    .header-actions .btn,
+    .gate-footer .btn { min-height: 44px; }
     .main-content { padding: 0 16px; margin: 24px auto 48px; gap: 24px; }
     .breakdown-card { padding: 16px; }
+    .create-user-grid { grid-template-columns: 1fr; }
+    #usersTableWrapper .btn-sm { min-height: 44px; min-width: 44px; padding: 8px 12px; }
+    .toast-container { left: 16px; right: 16px; bottom: 16px; }
+    .toast { max-width: 100%; }
+    .modal-overlay { padding: 16px; }
+    .modal-container { max-height: 90dvh; overflow-y: auto; }
   }
 </style>
 </head>
 <body>
-  <div class="ambient-glow-1"></div>
-  <div class="ambient-glow-2"></div>
+  <div class="ambient-backdrop" aria-hidden="true">
+    <div class="ambient-glow-1"></div>
+    <div class="ambient-glow-2"></div>
+  </div>
 
   <!-- VIEW 1: ADMIN SECRET GATE -->
   <main class="portal-wrapper" id="adminGateView">
