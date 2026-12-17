@@ -68,7 +68,7 @@
       <td style="text-align:center;">${renderStatusPickerHTML(p, st, 'tbl_' + p.id)}</td>
       <td class="table-mono" style="color:var(--text-muted);">#${seq}</td>
       <td><div class="table-title">${escapeHTML(p.title)}</div></td>
-      <td class="table-dates ${hasDate ? '' : 'no-date'}">${fmtDateRange(start, end)}</td>
+      <td class="table-dates ${hasDate ? '' : 'no-date'}">${escapeHTML(fmtDateRange(start, end))}</td>
       <td style="max-width:180px;color:var(--text-secondary);font-size:12px;">${escapeHTML(p.deliverables || '—')}</td>
       <td class="table-mono" style="font-weight:600;">${fmtMoney(payment)}</td>
       <td>
@@ -120,7 +120,7 @@
       </div>
       <div class="project-dates ${hasDate ? '' : 'no-date'}">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        <span>${fmtDateRange(start, end)}</span>
+        <span>${escapeHTML(fmtDateRange(start, end))}</span>
       </div>
       ${p.deliverables ? `<div class="project-deliverables">${escapeHTML(p.deliverables)}</div>` : ''}
       ${hasExp ? `
@@ -381,9 +381,9 @@
 
     const s = dom.filterStart ? dom.filterStart.value : '';
     const e = dom.filterEnd ? dom.filterEnd.value : '';
-    if (s && e) $('#statsPeriodLabel').innerHTML = 'Timeframe: <span>' + fmtDateSingle(s) + ' — ' + fmtDateSingle(e) + '</span>';
-    else if (s) $('#statsPeriodLabel').innerHTML = 'Timeframe: <span>From ' + fmtDateSingle(s) + '</span>';
-    else if (e) $('#statsPeriodLabel').innerHTML = 'Timeframe: <span>Up to ' + fmtDateSingle(e) + '</span>';
+    if (s && e) $('#statsPeriodLabel').innerHTML = 'Timeframe: <span>' + escapeHTML(fmtDateSingle(s)) + ' — ' + escapeHTML(fmtDateSingle(e)) + '</span>';
+    else if (s) $('#statsPeriodLabel').innerHTML = 'Timeframe: <span>From ' + escapeHTML(fmtDateSingle(s)) + '</span>';
+    else if (e) $('#statsPeriodLabel').innerHTML = 'Timeframe: <span>Up to ' + escapeHTML(fmtDateSingle(e)) + '</span>';
     else $('#statsPeriodLabel').innerHTML = 'Timeframe: <span>All Time</span>';
   }
 

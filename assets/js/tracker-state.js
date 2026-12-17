@@ -164,7 +164,8 @@
   }
 
   function escapeHTML(str) {
-    return String(str || '').replace(/[&<>"']/g, c => ({
+    if (str === undefined || str === null) return '';
+    return String(str).replace(/[&<>"']/g, c => ({
       '&': '&amp;',
       '<': '&lt;',
       '>': '&gt;',
@@ -184,13 +185,13 @@
 
   function fmtDateSingle(d) {
     if (!d) return '';
-    const p = String(d).split('-');
-    if (p.length === 3) {
+    const mMatch = String(d).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (mMatch) {
       const mo = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      const m = parseInt(p[1], 10) - 1;
-      if (m >= 0 && m < 12) return `${p[2].padStart(2, '0')} ${mo[m]} ${p[0]}`;
+      const m = parseInt(mMatch[2], 10) - 1;
+      if (m >= 0 && m < 12) return `${mMatch[3].padStart(2, '0')} ${mo[m]} ${mMatch[1]}`;
     }
-    return d;
+    return String(d);
   }
 
   function fmtDateRange(s, e) {
