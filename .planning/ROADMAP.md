@@ -51,11 +51,11 @@ Plans:
   3. Clicking "Export all to CSV" in Invoice Studio downloads a valid invoice register CSV, and all CSV exports from both Tracker and Invoice Studio neutralize spreadsheet formula injection.
   4. Project edits, status updates, debounced search, analytics chart inspection (without encoding artifacts), and background database updates respond immediately without full-table upserts, hidden-view rebuilds, or leaked object URLs.
   5. Untrusted project IDs and uploaded or imported `logoDataUrl` values cannot execute scripts in Tracker action controls or Invoice Studio previews.
-**Plans**: 1/2 plans executed
+**Plans**: 2/2 plans executed
 
 Plans:
 - [x] 02-01-PLAN.md — Tracker SEC-02 delegated event controls, SEC-03 CSV formula neutralization, and FIX-05/08/09/11 verification
-- [ ] 02-02-PLAN.md — Invoice Studio SEC-02/03 & FIX-04 hardening plus StudioDB multi-user sync/RPC regression verification
+- [x] 02-02-PLAN.md — Invoice Studio SEC-02/03 & FIX-04 hardening plus StudioDB multi-user sync/RPC regression verification
 **UI hint**: yes
 
 ### Phase 3: Client Directory & Shoot Reminders
@@ -90,6 +90,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Multi-User Auth, Data Isolation & Security Foundation | 3/3 | Complete    | 2026-12-17 |
-| 2. Sync Reliability, Performance & Hardening | 1/2 | In Progress | - |
+| 2. Sync Reliability, Performance & Hardening | 2/2 | In Progress | - |
 | 3. Client Directory & Shoot Reminders | 0/0 | Not started | - |
 | 4. Mobile Experience, Navigation Flow & Audio Feedback | 0/0 | Not started | - |
