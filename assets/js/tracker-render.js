@@ -294,6 +294,10 @@
         <circle cx="${cx}" cy="${cy}" r="${r}" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
         <text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="#7a7568" font-size="12" font-family="JetBrains Mono, monospace">No Data</text>
       `;
+      $$('#statusPieLegend .status-legend-row').forEach(el => {
+        el.onmouseenter = null;
+        el.onmouseleave = null;
+      });
       setPieHighlight(null, slices, 0);
       return;
     }
