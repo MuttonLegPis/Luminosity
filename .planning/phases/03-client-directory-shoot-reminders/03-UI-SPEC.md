@@ -1,7 +1,8 @@
 ---
 phase: "03"
 slug: "client-directory-shoot-reminders"
-status: draft
+status: approved
+reviewed_at: "2026-12-17T05:34:00Z"
 shadcn_initialized: false
 preset: none
 created: "2026-12-17"
@@ -145,7 +146,7 @@ Accent reserved for:
       - **Upcoming:** `today <= targetDate <= today + leadDays` (grouped under `12px` mono `Upcoming` label, card `border-left: 4px solid var(--accent)`).
     - Each `.reminder-card` (`#141210` background, `1px solid var(--border-subtle)`, `padding: 16px`, `border-radius: 8px`, `gap: 8px`) shows:
       - Project title (`14px` Bold), date & relative delta badge (`Overdue by {N}d` / `Due today` / `In {N}d` in `12px` mono), and status label (`Upcoming` / `Ongoing` / `Payment Pending`).
-      - Action row (`gap: 8px`): `Open Project` (`data-action="open-reminder-project"`, opens edit modal for that project) and `Acknowledge` (`data-action="dismiss-reminder"`, records dismissal in `reminders:prefs.dismissed` and removes item immediately).
+      - Action row (`gap: 8px`): `Open Project` (`data-action="open-reminder-project"`, opens edit modal for that project) and `Acknowledge Reminder` (`data-action="dismiss-reminder"`, records dismissal in `reminders:prefs.dismissed` and removes item immediately).
   - **Tray Footer:** When `dismissedCount > 0`, displays `#resetDismissedRemindersBtn` (`Restore Acknowledged ({N})`) so users can un-dismiss cleared reminders.
 
 ---
@@ -154,7 +155,7 @@ Accent reserved for:
 
 | Element | Copy |
 |---------|------|
-| Primary CTA | `+ Add Client` (`#addClientBtn` in `#clientsView`), `Save Client` / `Update Client` (`#saveClientBtn` in `#clientModalOverlay`), `Open Project` / `Acknowledge` (in `#remindersTray`) |
+| Primary CTA | `+ Add Client` (`#addClientBtn` in `#clientsView`), `Save Client` / `Update Client` (`#saveClientBtn` in `#clientModalOverlay`), `Open Project` / `Acknowledge Reminder` (in `#remindersTray`) |
 | Modal secondary / close labels | `Discard Changes` (`#clientModalCancelBtn`), `Keep Client` (delete confirmation secondary button), `Close dialog` (`aria-label` on `.modal-close`), `Close reminders tray` (`aria-label` on `#remindersCloseBtn`) |
 | Empty state heading | `No clients saved yet` (`#clientsGrid` when directory is empty); `No matching clients` (`#clientsGrid` when search returns 0); `All caught up` (`#remindersList` when 0 active reminders) |
 | Empty state body | `Click "+ Add Client" above to save your first client profile for one-click linking across projects and invoices.` (directory empty); `Try clearing your search query or add a new client profile.` (filtered empty); `No shoots or deliveries are overdue or due within the next {N} days.` (reminders empty) |
@@ -190,12 +191,12 @@ Applicable state considerations resolved: 8 covered, 0 backstop, 0 unresolved
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS
 
-**Approval:** pending
+**Approval:** approved (2026-12-17T05:34:00Z)
