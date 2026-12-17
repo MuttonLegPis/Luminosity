@@ -54,7 +54,6 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-**Wave 1**
 - [ ] 02-01-PLAN.md — Tracker SEC-02 delegated event controls, SEC-03 CSV formula neutralization, and FIX-05/08/09/11 verification
 - [ ] 02-02-PLAN.md — Invoice Studio SEC-02/03 & FIX-04 hardening plus StudioDB multi-user sync/RPC regression verification
 **UI hint**: yes
