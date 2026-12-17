@@ -257,6 +257,22 @@
     closeAllModalsInternal();
   }
 
+  function normalizeImportedProjects(list, existingIds) {
+    const ids = existingIds instanceof Set ? existingIds : new Set();
+    return list.map(p => {
+      const copy = Object.assign({}, p);
+      const rawId = typeof copy.id === 'string' ? copy.id.trim() : '';
+      if (!rawId || ids.has(rawId)) {
+        copy.id = uid();
+      } else {
+        copy.id = rawId;
+      }
+      ids.add(copy.id);
+      if (!Array.isArray(copy.paymentRecords)) copy.paymentRecords = [];
+      return copy;
+    });
+  }
+
   function handleBackupFileChange(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -264,12 +280,17 @@
     reader.onload = async ev => {
       try {
         const data = JSON.parse(ev.target.result);
-        const list = Array.isArray(data) ? data : (data.projects || data.shoots || []);
+        const rawList = Array.isArray(data)
+          ? data
+          : (data && typeof data === 'object' ? (data.projects || data.shoots || []) : []);
+        const list = Array.isArray(rawList)
+          ? rawList.filter(p => p && typeof p === 'object' && !Array.isArray(p))
+          : [];
         const invoiceData = (data && typeof data === 'object')
           ? (data.invoicesData || data.data || (!Array.isArray(data) && !data.projects && !data.shoots ? data : null))
           : null;
         const invoiceCount = getInvoiceCountFromBackup(invoiceData);
-        const hasProjects = list && list.length > 0;
+        const hasProjects = list.length > 0;
         const hasInvoices = invoiceData && Object.keys(invoiceData).length > 0;
 
         if (!hasProjects && !hasInvoices) {
@@ -296,13 +317,8 @@
           let prjOk = true;
           let invRes = { cloudSynced: true };
           if (hasProjects) {
-            const ids = new Set(state.projects.map(p => p.id));
-            const prepared = list.map(p => {
-              const copy = Object.assign({}, p);
-              if (ids.has(copy.id)) copy.id = uid();
-              if (!Array.isArray(copy.paymentRecords)) copy.paymentRecords = [];
-              return copy;
-            });
+            const ids = new Set(state.projects.map(p => (p && typeof p.id === 'string' ? p.id.trim() : '')).filter(Boolean));
+            const prepared = normalizeImportedProjects(list, ids);
             state.projects = state.projects.concat(prepared);
             prjOk = await saveProjects();
           }
@@ -322,10 +338,7 @@
           let prjOk = true;
           let invRes = { cloudSynced: true };
           if (hasProjects) {
-            state.projects = list.map(p => {
-              if (!Array.isArray(p.paymentRecords)) p.paymentRecords = [];
-              return p;
-            });
+            state.projects = normalizeImportedProjects(list, new Set());
             if (window.StudioDB && window.StudioDB.replaceAllProjects) {
               prjOk = await window.StudioDB.replaceAllProjects(state.projects);
             } else {
