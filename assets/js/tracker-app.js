@@ -434,6 +434,7 @@
     }
   });
   dom.remindersTray?.addEventListener('click', e => {
+    e.stopPropagation();
     const leadBtn = e.target.closest('[data-lead-days]');
     if (leadBtn) {
       if (T.reminders && typeof T.reminders.setLeadDays === 'function') {
