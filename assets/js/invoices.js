@@ -864,8 +864,16 @@
         document.getElementById('invoiceAdvance').value = invoice.advance || '';
       }
 
-      function csvEscape(val) {
-        const str = String(val === undefined || val === null ? '' : val);
+      const CSV_FORMULA_RE = /^[\s\u0000-\u001f]*[=+\-@\t\r]/;
+
+      function csvSafeCell(val) {
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          return String(val);
+        }
+        let str = String(val === undefined || val === null ? '' : val);
+        if (CSV_FORMULA_RE.test(str)) {
+          str = "'" + str;
+        }
         return '"' + str.replace(/"/g, '""') + '"';
       }
 
@@ -891,7 +899,7 @@
           'Line Items'
         ];
 
-        const rows = [headers.map(csvEscape).join(',')];
+        const rows = [headers.map(csvSafeCell).join(',')];
 
         for (const item of index) {
           if (!item || !item.id) continue;
@@ -925,7 +933,7 @@
             lineItemsSummary
           ];
 
-          rows.push(row.map(csvEscape).join(','));
+          rows.push(row.map(csvSafeCell).join(','));
         }
 
         const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
@@ -976,7 +984,7 @@
           btnEl.style.pointerEvents = 'none';
         }
         const previous = invoice;
-        const isSame = targetInvoice.id === invoice.id;
+        const isSame = targetInvoice === invoice;
         if (!isSame) {
           suppressDraftAutosave = true;
           clearTimeout(draftSaveTimer);
@@ -1073,6 +1081,7 @@
       }
 
       function bindToolbar() {
+        document.getElementById('leftTrackerStrip')?.addEventListener('click', window.slideTransitionToTracker);
         document.getElementById('btnNewInvoiceTop')?.addEventListener('click', startNewInvoice);
         document.getElementById('btnNewInvoiceMain')?.addEventListener('click', startNewInvoice);
         document.getElementById('btnPrint')?.addEventListener('click', async () => {
