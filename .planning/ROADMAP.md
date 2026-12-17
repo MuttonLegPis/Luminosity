@@ -67,7 +67,17 @@ Plans:
   1. A user can create, search, edit, and delete client profiles (name, email, phone, company/billing details) scoped strictly to their account.
   2. When creating or editing a project in Tracker or an invoice in Invoice Studio, the user can select a saved client to auto-populate and link client details.
   3. A user sees clear reminders for upcoming and overdue shoots or deliveries in Tracker, can configure reminder lead-time preferences, and can dismiss or acknowledge individual reminders.
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+**Wave 1**
+- [ ] 03-01-PLAN.md — Multi-tenant `public.clients` schema, `StudioDB` client CRUD/tombstones/Realtime, `LuminosityAuth` cache cleanup, and Invoice Studio saved-client Bill-To picker (`QOL-01`)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 03-02-PLAN.md — Tracker Client Directory (`#viewClientsBtn`, `#clientsView`, `#clientModalOverlay`), `#projectClientSelect` linking, `Official Invoice` handoff, and backup export/import (`QOL-01`)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 03-03-PLAN.md — Shoot & Delivery Reminders classifier, Header Bell + Reminders Tray, `reminders:prefs` persistence/sync, and lead-time/acknowledge controls (`QOL-02`)
 **UI hint**: yes
 
 ### Phase 4: Mobile Experience, Navigation Flow & Audio Feedback
