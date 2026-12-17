@@ -35,18 +35,22 @@
   } = T;
 
   function renderStatusPickerHTML(p, st, cid) {
+    const safeId = escapeHTML(p.id);
+    const safeCid = escapeHTML(cid);
+    const safeLabel = escapeHTML(st.label);
     return `<div class="status-picker-wrapper">
-      <button type="button" class="status-square-trigger" onclick="window.toggleStatusNavbar(event,'${cid}')" title="Status: ${st.label}" style="--sq-color:${st.color};"></button>
-      <div class="status-navbar-popup" id="statusNav_${cid}">
-        <button type="button" class="status-nav-square ${p.status === 'upcoming' ? 'active' : ''}" style="--nav-color:var(--status-upcoming);" title="Upcoming" onclick="window.updateProjectStatus('${p.id}','upcoming')"></button>
-        <button type="button" class="status-nav-square ${p.status === 'ongoing' ? 'active' : ''}" style="--nav-color:var(--status-ongoing);" title="Ongoing" onclick="window.updateProjectStatus('${p.id}','ongoing')"></button>
-        <button type="button" class="status-nav-square ${p.status === 'pending' ? 'active' : ''}" style="--nav-color:var(--status-pending);" title="Payment Pending" onclick="window.updateProjectStatus('${p.id}','pending')"></button>
-        <button type="button" class="status-nav-square ${p.status === 'completed' ? 'active' : ''}" style="--nav-color:var(--status-completed);" title="Completed" onclick="window.updateProjectStatus('${p.id}','completed')"></button>
+      <button type="button" class="status-square-trigger" data-action="toggle-status-navbar" data-picker-id="${safeCid}" title="Status: ${safeLabel}" aria-label="Change project status" style="--sq-color:${st.color};"></button>
+      <div class="status-navbar-popup" id="statusNav_${safeCid}">
+        <button type="button" class="status-nav-square ${p.status === 'upcoming' ? 'active' : ''}" style="--nav-color:var(--status-upcoming);" title="Upcoming" aria-label="Set status to Upcoming" data-action="update-project-status" data-project-id="${safeId}" data-status="upcoming"></button>
+        <button type="button" class="status-nav-square ${p.status === 'ongoing' ? 'active' : ''}" style="--nav-color:var(--status-ongoing);" title="Ongoing" aria-label="Set status to Ongoing" data-action="update-project-status" data-project-id="${safeId}" data-status="ongoing"></button>
+        <button type="button" class="status-nav-square ${p.status === 'pending' ? 'active' : ''}" style="--nav-color:var(--status-pending);" title="Payment Pending" aria-label="Set status to Payment Pending" data-action="update-project-status" data-project-id="${safeId}" data-status="pending"></button>
+        <button type="button" class="status-nav-square ${p.status === 'completed' ? 'active' : ''}" style="--nav-color:var(--status-completed);" title="Completed" aria-label="Set status to Completed" data-action="update-project-status" data-project-id="${safeId}" data-status="completed"></button>
       </div>
     </div>`;
   }
 
   function renderProjectTableRow(p, seqMap) {
+    const safeId = escapeHTML(p.id);
     const payment = Number(p.payment) || 0;
     const expenses = getProjectExpensesTotal(p);
     const profit = payment - expenses;
@@ -68,7 +72,7 @@
       <td style="max-width:180px;color:var(--text-secondary);font-size:12px;">${escapeHTML(p.deliverables || '—')}</td>
       <td class="table-mono" style="font-weight:600;">${fmtMoney(payment)}</td>
       <td>
-        <div class="pay-progress-mini" onclick="window.openPaymentRecorder('${p.id}')" title="Click to view &amp; record payments">
+        <button type="button" class="pay-progress-mini" data-action="open-payment-recorder" data-project-id="${safeId}" title="Click to view &amp; record payments">
           <div class="pay-progress-label">
             <span style="color:${paidColor};font-weight:600;">${fmtMoney(paid)}</span>
             <span style="color:var(--text-muted);font-size:10px;">${paidPct}%</span>
@@ -77,21 +81,22 @@
             <div class="pay-progress-fill" style="width:${paidPct}%;background:${paidColor};"></div>
           </div>
           ${remaining > 0 ? `<div style="font-size:10px;color:var(--status-pending);font-family:var(--font-mono);">${fmtMoney(remaining)} due</div>` : `<div style="font-size:10px;color:var(--status-completed);font-family:var(--font-mono);display:inline-flex;align-items:center;gap:3px;">Settled ${ICONS.check}</div>`}
-        </div>
+        </button>
       </td>
       <td class="table-mono">${fmtMoney(expenses)}</td>
       <td class="table-mono ${profitClass}">${fmtMoney(profit)}</td>
       <td style="text-align:right;white-space:nowrap;">
-        <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.openInInvoiceGenerator('${p.id}')" title="Generate Official Invoice">${ICONS.invoice} Inv ${ICONS.arrowUpRight}</button>
-        <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.openPaymentRecorder('${p.id}')" title="Record Payment">${ICONS.card} Pay</button>
-        <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.duplicateProject('${p.id}')" title="Duplicate Project">${ICONS.copy}</button>
-        <button class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" onclick="window.openEditProject('${p.id}')">Edit</button>
-        <button class="btn btn-sm btn-ghost btn-danger" style="padding:4px 6px;" onclick="window.confirmDeleteProject('${p.id}')" title="Delete Project">${ICONS.close}</button>
+        <button type="button" class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" data-action="open-invoice-generator" data-project-id="${safeId}" title="Generate Official Invoice">${ICONS.invoice} Inv ${ICONS.arrowUpRight}</button>
+        <button type="button" class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" data-action="open-payment-recorder" data-project-id="${safeId}" title="Record Payment">${ICONS.card} Pay</button>
+        <button type="button" class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" data-action="duplicate-project" data-project-id="${safeId}" title="Duplicate Project" aria-label="Duplicate project">${ICONS.copy}</button>
+        <button type="button" class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" data-action="edit-project" data-project-id="${safeId}">Edit</button>
+        <button type="button" class="btn btn-sm btn-ghost btn-danger" style="padding:4px 6px;" data-action="delete-project" data-project-id="${safeId}" title="Delete Project" aria-label="Delete project">${ICONS.close}</button>
       </td>
     </tr>`;
   }
 
   function renderProjectGridCard(p, seqMap) {
+    const safeId = escapeHTML(p.id);
     const payment = Number(p.payment) || 0;
     const expenses = getProjectExpensesTotal(p);
     const profit = payment - expenses;
@@ -120,9 +125,9 @@
       ${p.deliverables ? `<div class="project-deliverables">${escapeHTML(p.deliverables)}</div>` : ''}
       ${hasExp ? `
         <div class="expense-breakdown-card">
-          <div class="expense-breakdown-title" onclick="window.toggleExpenseAccordion(this)">
+          <button type="button" class="expense-breakdown-title" data-action="toggle-expense-accordion" aria-expanded="true">
             <span>Expenses (${p.expenseItems.length})</span><span class="expense-chevron">${ICONS.chevronDown}</span>
-          </div>
+          </button>
           <div class="expense-items-list">
             ${p.expenseItems.map(i => `<div class="expense-item-row"><span>${escapeHTML(i.title || 'Expense')}</span><span class="expense-item-amt">${fmtMoney(i.amount)}</span></div>`).join('')}
           </div>
@@ -132,7 +137,7 @@
         </div>` : '')}
       
       <!-- Payment Bar -->
-      <div class="pay-progress-mini" onclick="window.openPaymentRecorder('${p.id}')" style="margin-top:4px;">
+      <button type="button" class="pay-progress-mini" data-action="open-payment-recorder" data-project-id="${safeId}" style="margin-top:4px;">
         <div class="pay-progress-label">
           <span>Collected: <strong style="color:${paidPct >= 100 ? 'var(--status-completed)' : 'var(--accent)'};">${fmtMoney(paid)}</strong> / ${fmtMoney(payment)}</span>
           <span style="color:var(--text-muted);">${paidPct}%</span>
@@ -144,7 +149,7 @@
           <span style="display:inline-flex;align-items:center;gap:4px;">${remaining > 0 ? `${fmtMoney(remaining)} Remaining` : `Fully Settled ${ICONS.check}`}</span>
           <span style="text-decoration:underline;cursor:pointer;display:inline-flex;align-items:center;gap:4px;">${ICONS.card} Manage Payments</span>
         </div>
-      </div>
+      </button>
 
       <div class="project-finances">
         <div><div class="fin-label">Quotation</div><div class="fin-value">${fmtMoney(payment)}</div></div>
@@ -154,11 +159,11 @@
 
       <div class="project-card-bottom">
         <div class="card-actions">
-          <button class="btn btn-sm btn-ghost" onclick="window.openInInvoiceGenerator('${p.id}')">${ICONS.invoice} Official Inv ${ICONS.arrowUpRight}</button>
-          <button class="btn btn-sm btn-ghost" onclick="window.openPaymentRecorder('${p.id}')">${ICONS.card} Pay</button>
-          <button class="btn btn-sm btn-ghost" onclick="window.duplicateProject('${p.id}')" title="Duplicate Project">${ICONS.copy} Clone</button>
-          <button class="btn btn-sm btn-ghost" onclick="window.openEditProject('${p.id}')">Edit</button>
-          <button class="btn btn-sm btn-ghost btn-danger" onclick="window.confirmDeleteProject('${p.id}')">Del</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-action="open-invoice-generator" data-project-id="${safeId}">${ICONS.invoice} Official Inv ${ICONS.arrowUpRight}</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-action="open-payment-recorder" data-project-id="${safeId}">${ICONS.card} Pay</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-action="duplicate-project" data-project-id="${safeId}" title="Duplicate Project">${ICONS.copy} Clone</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-action="edit-project" data-project-id="${safeId}">Edit</button>
+          <button type="button" class="btn btn-sm btn-ghost btn-danger" data-action="delete-project" data-project-id="${safeId}">Del</button>
         </div>
       </div>
     </div>`;
@@ -469,7 +474,8 @@
   };
 
   window.toggleExpenseAccordion = function (titleEl) {
-    titleEl.classList.toggle('collapsed');
+    const isCollapsed = titleEl.classList.toggle('collapsed');
+    titleEl.setAttribute('aria-expanded', String(!isCollapsed));
     const list = titleEl.nextElementSibling;
     if (list) list.classList.toggle('hidden-exp');
   };
@@ -477,7 +483,7 @@
   window.toggleStatusNavbar = function (e, id) {
     e.stopPropagation();
     const all = $$('.status-navbar-popup');
-    const tgt = $(`#statusNav_${id}`);
+    const tgt = document.getElementById('statusNav_' + id);
     all.forEach(p => { if (p !== tgt) p.classList.remove('open'); });
     if (tgt) tgt.classList.toggle('open');
   };

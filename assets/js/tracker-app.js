@@ -328,7 +328,82 @@
 
   // ---- REMAINING PAYMENTS BUTTON ----
   $('#paymentsOverviewBtn').addEventListener('click', window.openPaymentsModal);
+  $('#rightInvoiceStrip')?.addEventListener('click', e => {
+    if (window.slideTransitionToInvoice) window.slideTransitionToInvoice(e);
+  });
+
+  function handleProjectListClick(e) {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const projectId = btn.dataset.projectId;
+    switch (action) {
+      case 'toggle-completed-projects':
+        if (window.toggleCompletedProjects) window.toggleCompletedProjects();
+        break;
+      case 'toggle-status-navbar':
+        if (window.toggleStatusNavbar) window.toggleStatusNavbar(e, btn.dataset.pickerId);
+        break;
+      case 'update-project-status':
+        if (window.updateProjectStatus) window.updateProjectStatus(projectId, btn.dataset.status);
+        break;
+      case 'open-payment-recorder':
+        if (window.openPaymentRecorder) window.openPaymentRecorder(projectId);
+        break;
+      case 'open-invoice-generator':
+        if (window.openInInvoiceGenerator) window.openInInvoiceGenerator(projectId);
+        break;
+      case 'duplicate-project':
+        if (window.duplicateProject) window.duplicateProject(projectId);
+        break;
+      case 'edit-project':
+        if (window.openEditProject) window.openEditProject(projectId);
+        break;
+      case 'delete-project':
+        if (window.confirmDeleteProject) window.confirmDeleteProject(projectId);
+        break;
+      case 'toggle-expense-accordion':
+        if (window.toggleExpenseAccordion) window.toggleExpenseAccordion(btn);
+        break;
+    }
+  }
+  $('#tableView')?.addEventListener('click', handleProjectListClick);
+  $('#gridView')?.addEventListener('click', handleProjectListClick);
+
   dom.paymentsModalOverlay.addEventListener('click', e => {
+    const btn = e.target.closest('[data-action]');
+    if (btn) {
+      const action = btn.dataset.action;
+      const projectId = btn.dataset.projectId;
+      switch (action) {
+        case 'close-payments-modal':
+          if (window.closePaymentsModal) window.closePaymentsModal();
+          break;
+        case 'toggle-pay-project-details':
+          if (window.togglePayProjectDetails) window.togglePayProjectDetails(projectId);
+          break;
+        case 'win-delete-pay':
+          if (window.winDeletePay) window.winDeletePay(projectId, btn.dataset.paymentId);
+          break;
+        case 'win-add-payment':
+          if (window.winAddPayment) window.winAddPayment(projectId);
+          break;
+        case 'quick-settle-project':
+          if (window.quickSettleProject) window.quickSettleProject(projectId);
+          break;
+        case 'open-invoice-generator':
+          if (window.openInInvoiceGenerator) window.openInInvoiceGenerator(projectId);
+          break;
+        case 'open-invoice-summary':
+          if (window.openInvoiceSummary) window.openInvoiceSummary(projectId);
+          break;
+        case 'edit-from-payments':
+          if (window.closePaymentsModal) window.closePaymentsModal();
+          if (window.openEditProject) window.openEditProject(projectId);
+          break;
+      }
+      return;
+    }
     if (e.target === dom.paymentsModalOverlay) window.closePaymentsModal();
   });
 
@@ -341,8 +416,8 @@
       <p style="margin-top:6px;">This will irrevocably erase all projects, expenses, and payment records from your browser.</p>
     `;
     dom.confirmButtons.innerHTML = `
-      <button class="btn btn-ghost" onclick="window.closeAllModals()">Cancel</button>
-      <button class="btn btn-danger" onclick="window.executeReset()">Yes, Clear Everything</button>
+      <button type="button" class="btn btn-ghost" data-action="close-all-modals">Cancel</button>
+      <button type="button" class="btn btn-danger" data-action="execute-reset">Yes, Clear Everything</button>
     `;
     dom.confirmModalOverlay.classList.add('open');
     document.body.classList.add('modal-open');
@@ -389,22 +464,63 @@
   });
 
   dom.dropletOverlay.addEventListener('click', e => {
+    const btn = e.target.closest('[data-action]');
+    if (btn && btn.dataset.action === 'add-preset-expense') {
+      if (window.addPresetExpense) window.addPresetExpense(btn.dataset.preset);
+      return;
+    }
     if (e.target === dom.dropletOverlay) closeDropletModal();
   });
   dom.paymentLedgerModalOverlay.addEventListener('click', e => {
+    const btn = e.target.closest('[data-action]');
+    if (btn) {
+      const action = btn.dataset.action;
+      if (action === 'close-payment-ledger' && window.closePaymentLedger) {
+        window.closePaymentLedger();
+      } else if (action === 'delete-payment-record' && window.deletePaymentRecord) {
+        window.deletePaymentRecord(btn.dataset.projectId, btn.dataset.paymentId);
+      }
+      return;
+    }
     if (e.target === dom.paymentLedgerModalOverlay) window.closePaymentLedger();
   });
   dom.confirmModalOverlay.addEventListener('click', e => {
+    const btn = e.target.closest('[data-action]');
+    if (btn) {
+      const action = btn.dataset.action;
+      if (action === 'close-all-modals') {
+        closeAllModalsInternal();
+      } else if (action === 'execute-delete' && window.executeDelete) {
+        window.executeDelete(btn.dataset.projectId);
+      } else if (action === 'execute-reset' && window.executeReset) {
+        window.executeReset();
+      }
+      return;
+    }
     if (e.target === dom.confirmModalOverlay) closeAllModalsInternal();
   });
   dom.dataModalOverlay.addEventListener('click', e => {
-    if (e.target === dom.dataModalOverlay) closeAllModalsInternal();
+    const btn = e.target.closest('[data-action="close-all-modals"]');
+    if (btn || e.target === dom.dataModalOverlay) closeAllModalsInternal();
   });
   dom.invoiceModalOverlay.addEventListener('click', e => {
+    const btn = e.target.closest('[data-action]');
+    if (btn) {
+      const action = btn.dataset.action;
+      if (action === 'close-invoice-modal' && window.closeInvoiceModal) {
+        window.closeInvoiceModal();
+      } else if (action === 'open-current-invoice-generator' && window.openCurrentInInvoiceGenerator) {
+        window.openCurrentInInvoiceGenerator();
+      } else if (action === 'print-invoice-summary') {
+        window.print();
+      }
+      return;
+    }
     if (e.target === dom.invoiceModalOverlay) window.closeInvoiceModal();
   });
   dom.shortcutsModalOverlay.addEventListener('click', e => {
-    if (e.target === dom.shortcutsModalOverlay) closeAllModalsInternal();
+    const btn = e.target.closest('[data-action="close-all-modals"]');
+    if (btn || e.target === dom.shortcutsModalOverlay) closeAllModalsInternal();
   });
 
   function hydrateActiveUserChip(user) {

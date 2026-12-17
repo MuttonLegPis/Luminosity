@@ -183,6 +183,19 @@
     closeAllModalsInternal();
   }
 
+  const CSV_FORMULA_RE = /^[\s\u0000-\u001f]*[=+\-@\t\r]/;
+
+  function csvSafeCell(val) {
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      return String(val);
+    }
+    let str = String(val === undefined || val === null ? '' : val);
+    if (CSV_FORMULA_RE.test(str)) {
+      str = "'" + str;
+    }
+    return '"' + str.replace(/"/g, '""') + '"';
+  }
+
   function exportProjectsCsv() {
     if (!state.projects.length) {
       showToast('No data to export', 'error');
@@ -216,7 +229,7 @@
 
       return [
         `PROJECT-${seqMap.get(p.id) || '001'}`,
-        `"${(p.title || '').replace(/"/g, '""')}"`,
+        p.title || '',
         start || 'N/A',
         end || 'N/A',
         (STATUS[p.status] || STATUS.upcoming).label,
@@ -225,12 +238,12 @@
         remaining,
         expenses,
         profit,
-        `"${(p.deliverables || '').replace(/"/g, '""')}"`,
-        `"${paySummary.replace(/"/g, '""')}"`
-      ].join(',');
+        p.deliverables || '',
+        paySummary
+      ].map(csvSafeCell).join(',');
     });
 
-    const csvContent = '\uFEFF' + headers.join(',') + '\n' + rows.join('\n');
+    const csvContent = '\uFEFF' + headers.map(csvSafeCell).join(',') + '\n' + rows.join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -272,9 +285,9 @@
         dom.confirmTitle.textContent = 'Import Studio Backup';
         dom.confirmMessage.innerHTML = `<p>Found ${countParts.join(' and ')} in the backup file.</p><p style="color:var(--text-secondary);font-size:12.5px;margin-top:6px;">Choose whether to merge records with existing data or replace everything.</p>`;
         dom.confirmButtons.innerHTML = `
-          <button class="btn btn-ghost" onclick="window.closeAllModals()">Cancel</button>
-          <button class="btn btn-primary" id="mergeBtn">Merge with Existing</button>
-          <button class="btn btn-danger" id="replaceBtn">Replace All</button>
+          <button type="button" class="btn btn-ghost" data-action="close-all-modals">Cancel</button>
+          <button type="button" class="btn btn-primary" id="mergeBtn">Merge with Existing</button>
+          <button type="button" class="btn btn-danger" id="replaceBtn">Replace All</button>
         `;
         dom.confirmModalOverlay.classList.add('open');
         document.body.classList.add('modal-open');
@@ -348,6 +361,7 @@
   }
 
   T.io = {
+    csvSafeCell,
     getInvoiceDatabaseBackup,
     getInvoiceCountFromBackup,
     restoreInvoiceDatabase,
