@@ -1162,6 +1162,13 @@
 
     return await runTrackedSync(async () => {
       const dbRows = projectsList.map(mapProjectToDb);
+      const keepIds = new Set(dbRows.map(r => r.id));
+      const removedIds = Array.from(new Set(
+        readLocalProjectsCache()
+          .map(p => (p && typeof p.id === 'string' ? p.id.trim() : ''))
+          .concat(readPendingDeletes())
+          .filter(id => id && !keepIds.has(id))
+      ));
       writeLocalProjectsCache(projectsList);
       clearPendingDeletes();
       safeLSRemove(userKey(LS_CLEAR_PENDING_KEY));
@@ -1179,6 +1186,7 @@
       try {
         setStatus('syncing', 'Replacing cloud projects...');
         dbRows.forEach(row => recordLocalProjectWrite(row.id, row.updated_at));
+        removedIds.forEach(id => recordLocalProjectDelete(id));
 
         const { error: rpcErr } = await state.client.rpc('replace_all_projects', { p_projects: dbRows });
         if (rpcErr) {
@@ -1187,7 +1195,6 @@
           const { data: existing, error: listErr } = await state.client.from('projects').select('id').eq('user_id', state.userId);
           if (listErr) throw listErr;
 
-          const keepIds = new Set(dbRows.map(r => r.id));
           const staleIds = (existing || []).map(r => r.id).filter(id => !keepIds.has(id));
 
           if (staleIds.length > 0) {
@@ -1592,6 +1599,13 @@
 
     return await runTrackedSync(async () => {
       const dbRows = clientsList.map(mapClientToDb);
+      const keepIds = new Set(dbRows.map(r => r.id));
+      const removedIds = Array.from(new Set(
+        readLocalClientsCache()
+          .map(c => (c && typeof c.id === 'string' ? c.id.trim() : ''))
+          .concat(readPendingClientDeletes())
+          .filter(id => id && !keepIds.has(id))
+      ));
       writeLocalClientsCache(clientsList);
       clearPendingClientDeletes();
       safeLSRemove(userKey(LS_CLIENTS_CLEAR_PENDING_KEY));
@@ -1609,6 +1623,7 @@
       try {
         setStatus('syncing', 'Replacing cloud clients...');
         dbRows.forEach(row => recordLocalClientWrite(row.id, row.updated_at));
+        removedIds.forEach(id => recordLocalClientDelete(id));
 
         const { error: rpcErr } = await state.client.rpc('replace_all_clients', { p_clients: dbRows });
         if (rpcErr) {
@@ -1617,7 +1632,6 @@
           const { data: existing, error: listErr } = await state.client.from('clients').select('id').eq('user_id', state.userId);
           if (listErr) throw listErr;
 
-          const keepIds = new Set(dbRows.map(r => r.id));
           const staleIds = (existing || []).map(r => r.id).filter(id => !keepIds.has(id));
 
           if (staleIds.length > 0) {
