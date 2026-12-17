@@ -978,7 +978,10 @@
       /* ---------------------------------------------------------------
          PDF EXPORT (auto-downloads, no print dialog)
       --------------------------------------------------------------- */
+      let isExportingPdf = false;
       async function exportInvoiceAsPDF(targetInvoice, btnEl) {
+        if (isExportingPdf) return;
+        isExportingPdf = true;
         const previousText = btnEl ? btnEl.textContent : '';
         if (btnEl) {
           btnEl.textContent = 'Generating...';
@@ -986,54 +989,57 @@
         }
         const previous = invoice;
         const isSame = targetInvoice === invoice;
-        if (!isSame) {
-          suppressDraftAutosave = true;
-          clearTimeout(draftSaveTimer);
-          invoice = targetInvoice;
-          renderPreview({ skipDraftSave: true });
-        }
-        await new Promise(r => setTimeout(r, 80));
-
-        const el = document.getElementById('sheet');
         const trackerStrip = document.getElementById('leftTrackerStrip');
         const slideCurtain = document.getElementById('slideCurtainLeft');
         const prevTrackerDisplay = trackerStrip ? trackerStrip.style.display : '';
         const prevCurtainDisplay = slideCurtain ? slideCurtain.style.display : '';
 
-        // Temporarily hide tracker strip & curtain during PDF export to ensure 100% clean PDF
-        if (trackerStrip) trackerStrip.style.display = 'none';
-        if (slideCurtain) slideCurtain.style.display = 'none';
-
-        const safeName = (invoice.billName || 'invoice').replace(/[^\w\- ]+/g, '').trim() || 'invoice';
-        const filename = `${invoice.id || 'INVOICE'} - ${safeName}.pdf`;
-
         try {
-          if (typeof html2pdf !== 'undefined') {
-            await html2pdf().set({
-              margin: [0, 0, 0, 0],
-              filename: filename,
-              image: { type: 'jpeg', quality: 0.98 },
-              html2canvas: {
-                scale: 2,
-                useCORS: true,
-                allowTaint: true,
-                logging: false,
-                ignoreElements: (element) => {
-                  return element.id === 'leftTrackerStrip' ||
-                         element.id === 'slideCurtainLeft' ||
-                         element.classList?.contains('left-edge-strip') ||
-                         element.classList?.contains('stage-toolbar') ||
-                         element.classList?.contains('sidebar');
-                }
-              },
-              jsPDF: { unit: 'pt', format: 'a4', orientation: 'portrait' }
-            }).from(el).save();
-          } else {
+          if (!isSame) {
+            suppressDraftAutosave = true;
+            clearTimeout(draftSaveTimer);
+            invoice = targetInvoice;
+            renderPreview({ skipDraftSave: true });
+          }
+          await new Promise(r => setTimeout(r, 80));
+
+          const el = document.getElementById('sheet');
+
+          // Temporarily hide tracker strip & curtain during PDF export to ensure 100% clean PDF
+          if (trackerStrip) trackerStrip.style.display = 'none';
+          if (slideCurtain) slideCurtain.style.display = 'none';
+
+          const safeName = (invoice.billName || 'invoice').replace(/[^\w\- ]+/g, '').trim() || 'invoice';
+          const filename = `${invoice.id || 'INVOICE'} - ${safeName}.pdf`;
+
+          try {
+            if (typeof html2pdf !== 'undefined') {
+              await html2pdf().set({
+                margin: [0, 0, 0, 0],
+                filename: filename,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: {
+                  scale: 2,
+                  useCORS: true,
+                  allowTaint: true,
+                  logging: false,
+                  ignoreElements: (element) => {
+                    return element.id === 'leftTrackerStrip' ||
+                           element.id === 'slideCurtainLeft' ||
+                           element.classList?.contains('left-edge-strip') ||
+                           element.classList?.contains('stage-toolbar') ||
+                           element.classList?.contains('sidebar');
+                  }
+                },
+                jsPDF: { unit: 'pt', format: 'a4', orientation: 'portrait' }
+              }).from(el).save();
+            } else {
+              printInvoiceCleanly();
+            }
+          } catch (err) {
+            console.warn('html2pdf generation error, falling back to clean print:', err);
             printInvoiceCleanly();
           }
-        } catch (err) {
-          console.warn('html2pdf generation error, falling back to clean print:', err);
-          printInvoiceCleanly();
         } finally {
           if (trackerStrip) trackerStrip.style.display = prevTrackerDisplay;
           if (slideCurtain) slideCurtain.style.display = prevCurtainDisplay;
@@ -1047,6 +1053,7 @@
             btnEl.textContent = previousText;
             btnEl.style.pointerEvents = '';
           }
+          isExportingPdf = false;
         }
       }
 
@@ -1086,10 +1093,12 @@
         document.getElementById('btnNewInvoiceTop')?.addEventListener('click', startNewInvoice);
         document.getElementById('btnNewInvoiceMain')?.addEventListener('click', startNewInvoice);
         document.getElementById('btnPrint')?.addEventListener('click', async () => {
+          if (isExportingPdf) return;
           await saveCurrentInvoiceToHistory();
           printInvoiceCleanly();
         });
         document.getElementById('btnExportPdf')?.addEventListener('click', async (e) => {
+          if (isExportingPdf) return;
           await saveCurrentInvoiceToHistory();
           await exportInvoiceAsPDF(invoice, e.target);
         });
