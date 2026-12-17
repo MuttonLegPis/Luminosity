@@ -108,6 +108,7 @@
       let invoice = {
         id: '',
         date: todayISO(),
+        clientId: '',
         billName: '',
         billCompany: '',
         billPhone: '',
@@ -117,6 +118,8 @@
         discount: 0,
         advance: 0
       };
+
+      let savedClients = [];
 
       let dbSort = { key: 'dateIso', dir: 'desc' };
       let dbSearch = '';
@@ -403,6 +406,68 @@
         }, 1000);
       }
 
+      function syncInvoiceClientHint(clientId) {
+        const hintEl = document.getElementById('invoiceClientHint');
+        if (!hintEl) return;
+        const cleanId = clientId ? String(clientId) : '';
+        const client = cleanId ? savedClients.find(c => c && c.id === cleanId) : null;
+        if (client) {
+          hintEl.textContent = `Linked to ${client.name || 'Saved client'}`;
+          hintEl.hidden = false;
+        } else {
+          hintEl.textContent = '';
+          hintEl.hidden = true;
+        }
+      }
+
+      function populateClientSelect(clientsList, selectedId) {
+        const selectEl = document.getElementById('invoiceClientSelect');
+        if (!selectEl) return;
+        const list = Array.isArray(clientsList) ? clientsList.slice() : [];
+        list.sort((a, b) => String((a && a.name) || '').localeCompare(String((b && b.name) || ''), undefined, { sensitivity: 'base' }));
+
+        selectEl.textContent = '';
+        const defaultOpt = document.createElement('option');
+        defaultOpt.value = '';
+        defaultOpt.textContent = '— Select saved client —';
+        selectEl.appendChild(defaultOpt);
+
+        let matchedSelected = false;
+        list.forEach(c => {
+          if (!c || !c.id) return;
+          const opt = document.createElement('option');
+          opt.value = String(c.id);
+          opt.textContent = c.company ? `${c.name || 'Unnamed Client'} — ${c.company}` : (c.name || 'Unnamed Client');
+          if (selectedId && String(c.id) === String(selectedId)) {
+            matchedSelected = true;
+          }
+          selectEl.appendChild(opt);
+        });
+
+        selectEl.value = matchedSelected ? String(selectedId) : '';
+        syncInvoiceClientHint(selectEl.value);
+      }
+
+      async function loadSavedClients() {
+        let list = [];
+        try {
+          if (window.StudioDB && typeof window.StudioDB.loadClients === 'function') {
+            list = await window.StudioDB.loadClients();
+          } else if (hasLocalStorage) {
+            const clientsKey = getScopedStorageKey('clients-data');
+            const raw = clientsKey ? localStorage.getItem(clientsKey) : null;
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (Array.isArray(parsed)) list = parsed;
+            }
+          }
+        } catch (e) {
+          list = [];
+        }
+        savedClients = Array.isArray(list) ? list : [];
+        return savedClients;
+      }
+
       /* ---------------------------------------------------------------
          BIND: invoice form fields <-> state
       --------------------------------------------------------------- */
@@ -415,6 +480,36 @@
           const el = document.getElementById(id);
           if (el) el.addEventListener('click', fn);
         };
+
+        const clientSelect = document.getElementById('invoiceClientSelect');
+        if (clientSelect) {
+          clientSelect.addEventListener('change', e => {
+            const selectedId = e.target.value || '';
+            invoice.clientId = selectedId;
+            if (!selectedId) {
+              syncInvoiceClientHint('');
+              renderPreview();
+              return;
+            }
+            const client = savedClients.find(c => c && c.id === selectedId);
+            if (client) {
+              invoice.billName = client.name || '';
+              invoice.billCompany = client.company || '';
+              invoice.billPhone = client.phone || '';
+              invoice.billEmail = client.email || '';
+              const setVal = (id, val) => {
+                const el = document.getElementById(id);
+                if (el) el.value = val;
+              };
+              setVal('billName', invoice.billName);
+              setVal('billCompany', invoice.billCompany);
+              setVal('billPhone', invoice.billPhone);
+              setVal('billEmail', invoice.billEmail);
+            }
+            syncInvoiceClientHint(selectedId);
+            renderPreview();
+          });
+        }
 
         bindInput('billName', e => { invoice.billName = e.target.value; renderPreview(); });
         bindInput('billCompany', e => { invoice.billCompany = e.target.value; renderPreview(); });
@@ -856,6 +951,12 @@
       }
 
       function applyInvoiceToForm() {
+        const clientSelect = document.getElementById('invoiceClientSelect');
+        if (clientSelect) {
+          const hasMatch = invoice.clientId && savedClients.some(c => c && c.id === invoice.clientId);
+          clientSelect.value = hasMatch ? invoice.clientId : '';
+          syncInvoiceClientHint(clientSelect.value);
+        }
         document.getElementById('billName').value = invoice.billName || '';
         document.getElementById('billCompany').value = invoice.billCompany || '';
         document.getElementById('billPhone').value = invoice.billPhone || '';
@@ -1151,7 +1252,7 @@
       let isHydrated = false;
       function setFormHydrating(hydrating) {
         document.querySelectorAll(
-          '#panel-invoice input, #panel-invoice textarea, #panel-invoice button, ' +
+          '#panel-invoice input, #panel-invoice textarea, #panel-invoice select, #panel-invoice button, ' +
           '#panel-settings input, #panel-settings textarea, #panel-settings button, ' +
           '#btnNewInvoiceTop, #btnPrint, #btnExportPdf'
         ).forEach(el => {
@@ -1307,6 +1408,8 @@
             }
           }
 
+          await loadSavedClients();
+          populateClientSelect(savedClients, invoice.clientId);
           applyInvoiceToForm();
           document.getElementById('invoiceDate').value = invoice.date;
           document.getElementById('invoiceIdInput').value = invoice.id;
