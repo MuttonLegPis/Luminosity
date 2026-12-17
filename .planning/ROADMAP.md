@@ -89,7 +89,14 @@ Plans:
   1. On mobile viewports, Portal (`index.html`), Tracker (`tracker.html`), and Invoice Studio (`invoices.html`) render cleanly without horizontal overflow, with touch-friendly controls, readable project cards/tables, and usable forms and sidebars.
   2. Navigating between Portal, Tracker views, and Invoice Studio is fast and reliable, and triggering "Official Invoice" from a project survives page reloads without losing the staged invoice draft.
   3. Key user interactions (login, save, delete, export, reminders) play subtle synthesized audio feedback that can be toggled on or muted with persistence across reloads.
-**Plans**: TBD
+**Plans**: 3 plans
+Plans:
+**Wave 1**
+- [ ] 04-01-PLAN.md — Zero-dependency `LuminosityAudio` synthesizer (`assets/js/audio.js`), Portal `#soundToggleBtn` + login cue, and Portal/Admin `100dvh` mobile hardening (`QOL-03`, `QOL-05`)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 04-02-PLAN.md — Tracker mobile layout, active view hash/session persistence, `#mobileInvoiceNavBtn`, `stagedAt` handoff, and Tracker audio cues (`QOL-03`, `QOL-04`, `QOL-05`)
+- [ ] 04-03-PLAN.md — Invoice Studio `#mobileModeBar` (`Controls` / scaled `A4 Preview`), reload-safe `Official Invoice` draft handoff, `flushPendingDraftSave()`, and audio cues (`QOL-03`, `QOL-04`, `QOL-05`)
 **UI hint**: yes
 
 ## Progress
