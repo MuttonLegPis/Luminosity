@@ -39,8 +39,10 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   
   html, body {
-    width: 100%; height: 100%;
-    overflow: hidden;
+    width: 100%;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
     background-color: var(--bg-primary);
     color: var(--text-primary);
     font-family: var(--font-title);
@@ -48,8 +50,14 @@
   }
 
   /* ---- BACKGROUND CANVAS & AMBIENT AURA ---- */
+  .ambient-backdrop {
+    position: fixed; inset: 0;
+    pointer-events: none; overflow: hidden;
+    z-index: 1;
+  }
   #bgCanvas {
-    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    position: fixed; inset: 0; width: 100vw; height: 100dvh;
+    max-width: 100vw; max-height: 100dvh;
     z-index: 1; pointer-events: none;
   }
   .ambient-glow-1 {
@@ -72,9 +80,9 @@
   /* ---- MAIN PORTAL CONTAINER ---- */
   .portal-wrapper {
     position: relative; z-index: 10;
-    width: 100vw; height: 100vh;
+    width: 100%; min-height: 100dvh;
     display: flex; align-items: center; justify-content: center;
-    padding: 24px;
+    padding: 24px 16px;
   }
 
   .login-card {
@@ -456,14 +464,30 @@
     transition: opacity 0.35s ease-out;
   }
 
+  @media (max-width: 520px) {
+    .login-card {
+      padding: 32px 24px 24px;
+      border-radius: 16px;
+    }
+    .portal-title {
+      font-size: 30px;
+      line-height: 1.2;
+    }
+    .portal-btn {
+      min-height: 48px;
+    }
+  }
+
 </style>
 </head>
 <body>
 
   <!-- Ambient Glowing Backdrops -->
-  <div class="ambient-glow-1"></div>
-  <div class="ambient-glow-2"></div>
-  <canvas id="bgCanvas"></canvas>
+  <div class="ambient-backdrop" aria-hidden="true">
+    <div class="ambient-glow-1"></div>
+    <div class="ambient-glow-2"></div>
+    <canvas id="bgCanvas"></canvas>
+  </div>
 
   <!-- Login Card Interface -->
   <main class="portal-wrapper">
