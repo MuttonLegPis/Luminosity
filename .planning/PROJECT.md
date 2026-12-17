@@ -18,14 +18,15 @@ Each studio user can securely log in to manage their own projects, clients, paym
 - ✓ Offline-first `localStorage` caching paired with Supabase PostgreSQL persistence (`projects`, `invoices`, `studio_kv`) and Realtime sync (`assets/js/db.js`, `supabase-schema.sql`) — existing
 - ✓ JSON studio backup import/export and project financial CSV export (`tracker.html`, `assets/js/invoices.js`) — existing
 - ✓ Vercel static hosting with clean URL rewrites and `/api/config` serverless runtime configuration (`vercel.json`, `api/config.js`) — existing
+- ✓ Removed `DEFAULT_STUDIO_BACKUP` embedded client/project data and pruned unused `StudioDB` management methods (`assets/js/db.js`) — Quick Task `261216-lwt` & Phase 1
+- ✓ Admin-provisioned multi-user authentication (`/admin`, `/api/admin/users`, `/api/auth/*`, `index.html`) with server-verified Studio User ID + Password — Phase 1
+- ✓ Per-user PostgreSQL Row-Level Security (`user_id` + `auth.uid()`), composite `(user_id, id)` / `(user_id, key)` PKs, and per-user `localStorage` cache isolation — Phase 1
+- ✓ Pinned CDN SRI hashes, CSP/HSTS/Referrer-Policy headers (`vercel.json`), and env-only `/api/config` (`SEC-04`, `SEC-05`) — Phase 1
 
 ### Active
 
-- [ ] Remove `DEFAULT_STUDIO_BACKUP` embedded client/project data and prune unused `StudioDB` management methods (`assets/js/db.js`)
-- [ ] Systematically fix known bugs and technical debt documented in `.planning/codebase/CONCERNS.md` (dead `#btnExportCsv` button, offline delete resurrection, PDF export overwriting `invoice:draft`, incomplete cloud/local backup exports, `ensureReady()` state bug, non-atomic invoice sequences, encoding artifact, triple-redundant `localStorage` caching, non-transactional cloud replacements, realtime echo window, monolithic `tracker.html` maintainability, etc.)
-- [ ] Harden application security (eliminate XSS vectors in `logoDataUrl` and inline `onclick` handlers, CSV formula injection protection, CSP/SRI/security headers in `vercel.json`, remove exposed PII/credentials from client code)
-- [ ] Implement an admin-provisioned multi-user authentication system (user IDs & hashed passwords/accounts stored in database, admin-only account creation, server-enforced session/JWT + RLS)
-- [ ] Enforce per-user data isolation so each user only reads and writes their own projects, invoices, settings, and clients
+- [ ] Systematically fix known bugs and technical debt documented in `.planning/codebase/CONCERNS.md` (Phase 2: verify `FIX-02`..`FIX-11` from quick task `261216-lwt` and complete `SEC-01`..`SEC-03` XSS/CSV hardening)
+- [ ] Harden application security (eliminate inline `onclick` interpolation XSS in Tracker, `SEC-03` CSV formula injection protection, strict CSP without `'unsafe-inline'` if feasible)
 - [ ] Add Client Management (client directory CRUD linked to projects and invoices)
 - [ ] Add Shoot Reminders (upcoming/overdue shoot & delivery alerts/notifications)
 - [ ] Optimize mobile layout across Portal, Tracker, and Invoice Studio
@@ -55,10 +56,10 @@ Each studio user can securely log in to manage their own projects, clients, paym
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Per-user data isolation (multi-tenant) | Each user has separate projects and invoices rather than sharing one global studio dataset | — Pending |
-| Admin-only account creation | Prevent unauthorized signups; admin provisions user IDs and passwords | — Pending |
-| Auth mechanism (Supabase Auth + Admin API vs custom DB + Vercel JWT) | Needs research against Vercel + Supabase stack and per-user RLS requirements | — Pending |
-| Systematic triage of `CONCERNS.md` bugs & tech debt | Fix known data-loss, sync, security, and maintainability issues alongside `DEFAULT_STUDIO_BACKUP` removal | — Pending |
+| Per-user data isolation (multi-tenant) | Each user has separate projects and invoices rather than sharing one global studio dataset | ✓ Validated in Phase 1 (`user_id` + `auth.uid()` RLS, composite PKs) |
+| Admin-only account creation | Prevent unauthorized signups; admin provisions user IDs and passwords | ✓ Validated in Phase 1 (`/admin` + `/api/admin/users` gated by `ADMIN_SECRET_KEY`) |
+| Auth mechanism (Supabase Auth + Admin API vs custom DB + Vercel JWT) | Needs research against Vercel + Supabase stack and per-user RLS requirements | ✓ Selected Supabase Auth + Vercel Admin Serverless API (Phase 1) |
+| Systematic triage of `CONCERNS.md` bugs & tech debt | Fix known data-loss, sync, security, and maintainability issues alongside `DEFAULT_STUDIO_BACKUP` removal | ◆ In Progress (quick tasks `261216-lkf`/`261216-lwt` + Phase 2) |
 
 ## Evolution
 
@@ -78,4 +79,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-16 after initialization*
+*Last updated: 2026-12-17 after Phase 1*
