@@ -194,7 +194,7 @@
     row.innerHTML = `
       <input type="text" class="form-control expense-title-input" placeholder="Expense description" value="${escapeHTML(title)}">
       <input type="number" class="form-control expense-amount-input" min="0" step="0.01" placeholder="₹ Amount" value="${amount}">
-      <button type="button" class="btn-icon-del" title="Remove">&times;</button>
+      <button type="button" class="btn-icon-del" title="Remove" aria-label="Remove expense item">&times;</button>
     `;
     row.querySelector('.btn-icon-del').addEventListener('click', () => {
       row.remove();
@@ -268,17 +268,21 @@
     $('#payLedgerRecordCount').textContent = `${p.paymentRecords.length} records`;
 
     // Render Transaction Log
+    const safeId = escapeHTML(p.id);
     const historyList = $('#payLedgerHistoryList');
     if (p.paymentRecords.length > 0) {
-      historyList.innerHTML = p.paymentRecords.map(r => `
+      historyList.innerHTML = p.paymentRecords.map(r => {
+        const safePayId = escapeHTML(r.id);
+        return `
         <div class="pay-record-row">
           <span class="pr-date">${fmtDateSingle(r.date)}</span>
           <span class="pr-method">${escapeHTML(r.method || 'UPI')}</span>
           <span class="pr-note" title="${escapeHTML(r.note || '')}">${escapeHTML(r.note || '—')}</span>
           <span class="pr-amt">${fmtMoney(r.amount)}</span>
-          <button type="button" class="btn-icon-del" style="height:24px;width:24px;font-size:11px;" title="Delete Record" onclick="window.deletePaymentRecord('${p.id}','${r.id}')">&times;</button>
+          <button type="button" class="btn-icon-del" style="height:24px;width:24px;font-size:11px;" title="Delete Record" aria-label="Delete payment record" data-action="delete-payment-record" data-project-id="${safeId}" data-payment-id="${safePayId}">&times;</button>
         </div>
-      `).join('');
+      `;
+      }).join('');
     } else {
       historyList.innerHTML = `<div style="font-size:12px;color:var(--text-muted);font-family:var(--font-mono);padding:8px 0;text-align:center;">No payment installments recorded yet.</div>`;
     }
@@ -381,7 +385,7 @@
   window.togglePayProjectDetails = function (id) {
     if (state.expandedPayProjectIds.has(id)) state.expandedPayProjectIds.delete(id);
     else state.expandedPayProjectIds.add(id);
-    const card = document.querySelector(`.pay-project-card[data-pay-id="${id}"]`);
+    const card = Array.from(document.querySelectorAll('.pay-project-card')).find(el => el.dataset.payId === id) || null;
     if (card) {
       const isExpanded = state.expandedPayProjectIds.has(id);
       card.classList.toggle('expanded', isExpanded);
@@ -447,9 +451,10 @@
       const isExpanded = state.expandedPayProjectIds.has(p.id);
       const records = Array.isArray(p.paymentRecords) ? p.paymentRecords : [];
 
+      const safeId = escapeHTML(p.id);
       return `
-        <div class="pay-project-card ${isSettled ? 'settled' : 'pending'}${isExpanded ? ' expanded' : ''}" data-pay-id="${p.id}">
-          <button type="button" class="pay-project-summary" aria-expanded="${isExpanded}" onclick="window.togglePayProjectDetails('${p.id}')">
+        <div class="pay-project-card ${isSettled ? 'settled' : 'pending'}${isExpanded ? ' expanded' : ''}" data-pay-id="${safeId}">
+          <button type="button" class="pay-project-summary" aria-expanded="${isExpanded}" data-action="toggle-pay-project-details" data-project-id="${safeId}">
             <div class="pay-project-main">
               <div class="pay-project-title-row">
                 <span class="pay-project-seq">#${seq}</span>
@@ -495,38 +500,41 @@
                 ${records.length ? `
                   <div class="pay-history-container">
                     <div class="pay-history-title"><span>Payment History</span><span>${records.length} record${records.length === 1 ? '' : 's'}</span></div>
-                    ${records.map(r => `
+                    ${records.map(r => {
+                      const safePayId = escapeHTML(r.id);
+                      return `
                       <div class="pay-record-row">
                         <span class="pr-date">${fmtDateSingle(r.date)}</span>
                         <span class="pr-method">${escapeHTML(r.method || 'UPI')}</span>
                         <span class="pr-note" title="${escapeHTML(r.note || '')}">${escapeHTML(r.note || '—')}</span>
                         <span class="pr-amt">${fmtMoney(r.amount)}</span>
-                        <button type="button" class="btn-icon-del" style="height:22px;width:22px;font-size:11px;" title="Delete" onclick="window.winDeletePay('${p.id}','${r.id}')">&times;</button>
+                        <button type="button" class="btn-icon-del" style="height:22px;width:22px;font-size:11px;" title="Delete" aria-label="Delete payment record" data-action="win-delete-pay" data-project-id="${safeId}" data-payment-id="${safePayId}">&times;</button>
                       </div>
-                    `).join('')}
+                    `;
+                    }).join('')}
                   </div>` : `<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No installments logged yet.</div>`}
 
                 <div class="quick-pay-form">
-                  <input type="number" class="form-control" id="winAmt_${p.id}" min="0.01" step="0.01" placeholder="₹ Amount" value="${remaining > 0 ? remaining : ''}">
-                  <input type="date" class="form-control" id="winDate_${p.id}" value="${today}">
-                  <select class="form-control" id="winMethod_${p.id}">
+                  <input type="number" class="form-control" id="winAmt_${safeId}" min="0.01" step="0.01" placeholder="₹ Amount" value="${remaining > 0 ? remaining : ''}">
+                  <input type="date" class="form-control" id="winDate_${safeId}" value="${today}">
+                  <select class="form-control" id="winMethod_${safeId}">
                     ${PAYMENT_METHODS.map(m => `<option value="${m}">${m}</option>`).join('')}
                   </select>
-                  <input type="text" class="form-control" id="winNote_${p.id}" placeholder="Ref / note">
-                  <button type="button" class="btn btn-primary btn-sm" onclick="window.winAddPayment('${p.id}')">
+                  <input type="text" class="form-control" id="winNote_${safeId}" placeholder="Ref / note">
+                  <button type="button" class="btn btn-primary btn-sm" data-action="win-add-payment" data-project-id="${safeId}">
                     + Record Pay
                   </button>
-                  ${remaining > 0 ? `<button type="button" class="btn btn-sm btn-ghost" style="color:var(--accent);border-color:var(--border-accent);" title="Quickly settle the full ${fmtMoney(remaining)} balance" onclick="window.quickSettleProject('${p.id}')">${ICONS.zap} Settle All</button>` : ''}
+                  ${remaining > 0 ? `<button type="button" class="btn btn-sm btn-ghost" style="color:var(--accent);border-color:var(--border-accent);" title="Quickly settle the full ${fmtMoney(remaining)} balance" data-action="quick-settle-project" data-project-id="${safeId}">${ICONS.zap} Settle All</button>` : ''}
                 </div>
 
                 <div class="pay-details-actions">
-                  <button type="button" class="btn btn-sm btn-primary" onclick="window.openInInvoiceGenerator('${p.id}')">
+                  <button type="button" class="btn btn-sm btn-primary" data-action="open-invoice-generator" data-project-id="${safeId}">
                     ${ICONS.invoice} Official Invoice ${ICONS.arrowUpRight}
                   </button>
-                  <button type="button" class="btn btn-sm btn-ghost" onclick="window.openInvoiceSummary('${p.id}')">
+                  <button type="button" class="btn btn-sm btn-ghost" data-action="open-invoice-summary" data-project-id="${safeId}">
                     Summary
                   </button>
-                  <button type="button" class="btn btn-sm btn-ghost" onclick="window.closePaymentsModal();window.openEditProject('${p.id}');">
+                  <button type="button" class="btn btn-sm btn-ghost" data-action="edit-from-payments" data-project-id="${safeId}">
                     ${ICONS.edit} Edit Details
                   </button>
                 </div>
@@ -666,11 +674,12 @@
   window.confirmDeleteProject = function (id) {
     const p = state.projects.find(x => x.id === id);
     if (!p) return;
+    const safeId = escapeHTML(id);
     dom.confirmTitle.textContent = 'Delete Project';
     dom.confirmMessage.innerHTML = `<p>Are you sure you want to permanently delete <strong>"${escapeHTML(p.title)}"</strong>?</p><p style="color:var(--text-muted);font-size:12px;margin-top:6px;">This will remove all associated itemized expenses and payment records.</p>`;
     dom.confirmButtons.innerHTML = `
-      <button class="btn btn-ghost" onclick="window.closeAllModals()">Cancel</button>
-      <button class="btn btn-danger" onclick="window.executeDelete('${id}')">Delete Forever</button>
+      <button type="button" class="btn btn-ghost" data-action="close-all-modals">Cancel</button>
+      <button type="button" class="btn btn-danger" data-action="execute-delete" data-project-id="${safeId}">Delete Forever</button>
     `;
     dom.confirmModalOverlay.classList.add('open');
     document.body.classList.add('modal-open');
