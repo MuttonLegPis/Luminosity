@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Multi-User Auth, Data Isolation & Security Foundation** - Admin-provisioned user accounts, server-verified login/logout, per-user RLS scoping, and removal of embedded PII and hardcoded credentials (completed 2026-12-17)
 - [x] **Phase 2: Sync Reliability, Performance & Hardening** - Offline-safe deletions, transactional cloud RPCs, atomic invoice sequences, fast view rendering, full backups, CSV exports, and XSS/formula injection fixes (completed 2026-12-17)
-- [ ] **Phase 3: Client Directory & Shoot Reminders** - User-scoped client CRUD linked to projects and invoices, plus configurable upcoming/overdue shoot and delivery reminders
+- [x] **Phase 3: Client Directory & Shoot Reminders** - User-scoped client CRUD linked to projects and invoices, plus configurable upcoming/overdue shoot and delivery reminders (completed 2026-12-17)
 - [ ] **Phase 4: Mobile Experience, Navigation Flow & Audio Feedback** - Responsive mobile layouts across Portal, Tracker, and Invoice Studio, safe cross-page draft handoff, and toggleable UI sounds
 
 ## Phase Details
@@ -67,7 +67,7 @@ Plans:
   1. A user can create, search, edit, and delete client profiles (name, email, phone, company/billing details) scoped strictly to their account.
   2. When creating or editing a project in Tracker or an invoice in Invoice Studio, the user can select a saved client to auto-populate and link client details.
   3. A user sees clear reminders for upcoming and overdue shoots or deliveries in Tracker, can configure reminder lead-time preferences, and can dismiss or acknowledge individual reminders.
-**Plans**: 3/3 plans executed
+**Plans**: 3/3 plans complete
 
 Plans:
 **Wave 1**
@@ -101,5 +101,5 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Multi-User Auth, Data Isolation & Security Foundation | 3/3 | Complete    | 2026-12-17 |
 | 2. Sync Reliability, Performance & Hardening | 2/2 | Complete    | 2026-12-17 |
-| 3. Client Directory & Shoot Reminders | 3/3 | In Progress | - |
+| 3. Client Directory & Shoot Reminders | 3/3 | Complete    | 2026-12-17 |
 | 4. Mobile Experience, Navigation Flow & Audio Feedback | 0/0 | Not started | - |
