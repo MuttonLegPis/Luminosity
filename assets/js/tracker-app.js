@@ -438,7 +438,9 @@
     if (e.key === 'Escape') {
       $$('.status-navbar-popup').forEach(p => p.classList.remove('open'));
       closeStatusFilterDropdown();
-      closeDropletModal();
+      if (dom.dropletOverlay.classList.contains('open') || dom.fabBtn.classList.contains('hidden-state')) {
+        closeDropletModal();
+      }
       closeAllModalsInternal();
     }
     if (e.key === '/' && document.activeElement !== dom.searchInput && !document.activeElement.closest('form, input, textarea')) {

@@ -100,7 +100,13 @@
     setTimeout(() => ring.remove(), 800);
   }
 
+  let dropletOpenTimer = null;
+  let dropletCloseTimer = null;
+
   function openDropletModal() {
+    clearTimeout(dropletCloseTimer);
+    dropletCloseTimer = null;
+    clearTimeout(dropletOpenTimer);
     const rect = dom.fabBtn.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
@@ -108,7 +114,8 @@
     triggerDropletSplash(cx, cy);
     dom.fabBtn.classList.add('hidden-state');
 
-    setTimeout(() => {
+    dropletOpenTimer = setTimeout(() => {
+      dropletOpenTimer = null;
       dom.dropletOverlay.classList.remove('closing');
       dom.dropletOverlay.classList.add('open');
       document.body.classList.add('modal-open');
@@ -116,8 +123,20 @@
   }
 
   function closeDropletModal() {
+    if (dropletOpenTimer) {
+      clearTimeout(dropletOpenTimer);
+      dropletOpenTimer = null;
+      dom.dropletOverlay.classList.remove('open', 'closing');
+      document.body.classList.remove('modal-open');
+      state.editingId = null;
+      dom.fabBtn.classList.remove('hidden-state');
+      return;
+    }
+    if (!dom.dropletOverlay.classList.contains('open')) return;
+    clearTimeout(dropletCloseTimer);
     dom.dropletOverlay.classList.add('closing');
-    setTimeout(() => {
+    dropletCloseTimer = setTimeout(() => {
+      dropletCloseTimer = null;
       dom.dropletOverlay.classList.remove('open', 'closing');
       document.body.classList.remove('modal-open');
       state.editingId = null;
@@ -718,6 +737,10 @@
 
   // Close all modal instances cleanly
   function closeAllModalsInternal() {
+    clearTimeout(dropletOpenTimer);
+    dropletOpenTimer = null;
+    clearTimeout(dropletCloseTimer);
+    dropletCloseTimer = null;
     dom.dropletOverlay.classList.remove('open', 'closing');
     dom.paymentLedgerModalOverlay.classList.remove('open');
     dom.confirmModalOverlay.classList.remove('open');
