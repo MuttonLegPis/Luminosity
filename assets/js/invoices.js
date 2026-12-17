@@ -441,6 +441,7 @@
           renderPreview();
         });
         bindClick('btnSaveInvoice', async () => {
+          if (!isHydrated) return;
           const cleanId = String(invoice.id || '').trim();
           if (!cleanId) {
             flashButton('btnSaveInvoice', 'ID Required');
@@ -557,6 +558,7 @@
           await persistSettingsNow();
         });
         document.getElementById('btnSaveSettings')?.addEventListener('click', async () => {
+          if (!isHydrated) return;
           clearTimeout(settingsSaveTimer);
           readSettingsFieldsIntoState();
           const ok = await persistSettingsNow();
@@ -950,7 +952,7 @@
       }
 
       function bindDatabaseControls() {
-        document.getElementById('dbSearch').addEventListener('input', e => {
+        document.getElementById('dbSearch')?.addEventListener('input', e => {
           dbSearch = e.target.value;
           renderDatabaseView();
         });
@@ -1069,6 +1071,7 @@
          NEW INVOICE / EXPORT / PRINT
       --------------------------------------------------------------- */
       async function startNewInvoice() {
+        if (!isHydrated) return;
         invoice = {
           id: '',
           date: todayISO(),
@@ -1093,12 +1096,12 @@
         document.getElementById('btnNewInvoiceTop')?.addEventListener('click', startNewInvoice);
         document.getElementById('btnNewInvoiceMain')?.addEventListener('click', startNewInvoice);
         document.getElementById('btnPrint')?.addEventListener('click', async () => {
-          if (isExportingPdf) return;
+          if (!isHydrated || isExportingPdf) return;
           await saveCurrentInvoiceToHistory();
           printInvoiceCleanly();
         });
         document.getElementById('btnExportPdf')?.addEventListener('click', async (e) => {
-          if (isExportingPdf) return;
+          if (!isHydrated || isExportingPdf) return;
           await saveCurrentInvoiceToHistory();
           await exportInvoiceAsPDF(invoice, e.target);
         });
@@ -1145,20 +1148,32 @@
         return { workingNow, survivedRefresh: !!previousLoadMarker };
       }
 
+      let isHydrated = false;
+      function setFormHydrating(hydrating) {
+        document.querySelectorAll(
+          '#panel-invoice input, #panel-invoice textarea, #panel-invoice button, ' +
+          '#panel-settings input, #panel-settings textarea, #panel-settings button, ' +
+          '#btnNewInvoiceTop, #btnPrint, #btnExportPdf'
+        ).forEach(el => {
+          el.disabled = Boolean(hydrating);
+        });
+      }
+
+      window.slideTransitionToTracker = function(e) {
+        if (e) e.preventDefault();
+        document.body.style.transform = 'translateX(100vw)';
+        document.body.style.opacity = '0.1';
+        document.body.style.filter = 'blur(6px)';
+        document.body.style.transition = 'transform 0.42s cubic-bezier(0.76, 0, 0.24, 1), opacity 0.42s';
+        setTimeout(() => {
+          window.location.href = 'tracker.html';
+        }, 380);
+      };
+
       async function init() {
         const auth = window.LuminosityAuth;
         if (auth && typeof auth.ensureUserCacheIsolation === 'function') {
           auth.ensureUserCacheIsolation();
-        }
-        if (auth && typeof auth.verifyServerSession === 'function') {
-          const nearExpiry = typeof auth.isSessionNearExpiry === 'function' && auth.isSessionNearExpiry(60);
-          const needsAuth = typeof auth.isAuthenticated === 'function' && !auth.isAuthenticated();
-          if (nearExpiry || needsAuth) {
-            const verifyRes = await auth.verifyServerSession();
-            if (verifyRes && verifyRes.valid === false) return;
-          } else {
-            auth.verifyServerSession().catch(() => {});
-          }
         }
 
         const logoutBtn = document.getElementById('logoutBtn');
@@ -1178,120 +1193,134 @@
           });
         }
 
-        const persistNote = document.getElementById('persistNote');
-        const diag = await runPersistenceDiagnostic();
-        if (persistNote) {
-          if (window.StudioDB && window.StudioDB.state.status === 'connected') {
-            window.StudioDB.updateDOMStatusIndicators();
-          } else if (!diag.workingNow) {
-            persistNote.innerHTML = '<span class="cloud-status-dot error" style="width:7px;height:7px;"></span>Storage blocked by browser.';
-          } else if (window.StudioDB) {
-            window.StudioDB.updateDOMStatusIndicators();
-          } else {
-            persistNote.innerHTML = '<span class="cloud-status-dot connected" style="width:7px;height:7px;"></span>Local Database Online';
-          }
-        }
-
-        window.addEventListener('studio:db-status', () => {
-          if (window.StudioDB) window.StudioDB.updateDOMStatusIndicators();
-        });
-        window.addEventListener('studio:remote-kv-change', async () => {
-          const s = await storeGet('settings');
-          if (s) {
-            mergeSettingsFromJson(s);
-            populateSettingsForm();
-          }
-          await updateSidebarSummary();
-          const dbPanel = document.getElementById('panel-database');
-          const dbStage = document.getElementById('stageDatabaseView');
-          const isDbActive = (dbPanel && dbPanel.classList.contains('active')) ||
-            (dbStage && dbStage.style.display === 'block');
-          if (isDbActive) {
-            await renderDatabaseView();
-          }
-        });
-
-        const savedSettings = await storeGet('settings');
-        if (savedSettings) {
-          mergeSettingsFromJson(savedSettings);
-        }
-        populateSettingsForm();
-
-        // Check for incoming project from Project Tracker
-        let incomingProject = null;
-        try {
-          const incomingLsKey = getScopedStorageKey('invoiceApp:incoming_project');
-          const incomingRaw = sessionStorage.getItem('invoiceApp:incoming_project') ||
-            (incomingLsKey ? localStorage.getItem(incomingLsKey) : null);
-          if (incomingRaw) {
-            incomingProject = JSON.parse(incomingRaw);
-            if (incomingLsKey) localStorage.removeItem(incomingLsKey);
-            sessionStorage.removeItem('invoiceApp:incoming_project');
-          }
-        } catch(e) {}
-
-        if (incomingProject) {
-          invoice.date = incomingProject.date || todayISO();
-          invoice.id = await generateInvoiceId(invoice.date);
-          invoice.billName = incomingProject.clientName || incomingProject.title || '';
-          invoice.billCompany = incomingProject.company || '';
-          invoice.project = incomingProject.projectScope || incomingProject.deliverables || incomingProject.title || '';
-          const fee = Number(incomingProject.payment) || 0;
-          invoice.items = [{
-            key: Math.random().toString(36).slice(2, 9),
-            description: incomingProject.deliverables ? `${incomingProject.title} — ${incomingProject.deliverables}` : (incomingProject.title || 'Studio & Production Services'),
-            qty: 1,
-            price: fee
-          }];
-          invoice.advance = Number(incomingProject.paid) || 0;
-          invoice.discount = 0;
-        } else {
-          const draft = await storeGet('invoice:draft');
-          let loadedDraft = false;
-          if (draft) {
-            try {
-              const parsedDraft = JSON.parse(draft);
-              if (parsedDraft && typeof parsedDraft === 'object') {
-                invoice = Object.assign(invoice, parsedDraft);
-                if (!Array.isArray(invoice.items) || !invoice.items.length) invoice.items = [newItem()];
-                if (!invoice.date) invoice.date = todayISO();
-                if (!String(invoice.id || '').trim()) invoice.id = await generateInvoiceId(invoice.date);
-                loadedDraft = true;
-              }
-            } catch (e) { }
-          }
-          if (!loadedDraft) {
-            invoice.items = [newItem()];
-            invoice.date = todayISO();
-            invoice.id = await generateInvoiceId(invoice.date);
-          }
-        }
-
-        applyInvoiceToForm();
-        document.getElementById('invoiceDate').value = invoice.date;
-        document.getElementById('invoiceIdInput').value = invoice.id;
-
+        // Bind navigation, tabs, toolbar, and field listeners synchronously so
+        // #leftTrackerStrip, tab switching, and logout work immediately before cloud hydration.
         bindInvoiceFields();
         bindSettingsFields();
         bindToolbar();
         bindTabs();
         bindDatabaseControls();
+        setFormHydrating(true);
 
-        renderItemRows();
-        renderPreview();
-        updateSidebarSummary();
+        let authFailed = false;
+        try {
+          if (auth && typeof auth.verifyServerSession === 'function') {
+            const nearExpiry = typeof auth.isSessionNearExpiry === 'function' && auth.isSessionNearExpiry(60);
+            const needsAuth = typeof auth.isAuthenticated === 'function' && !auth.isAuthenticated();
+            if (nearExpiry || needsAuth) {
+              const verifyRes = await auth.verifyServerSession();
+              if (verifyRes && verifyRes.valid === false) {
+                authFailed = true;
+                return;
+              }
+            } else {
+              auth.verifyServerSession().catch(() => {});
+            }
+          }
+
+          const persistNote = document.getElementById('persistNote');
+          const diag = await runPersistenceDiagnostic();
+          if (persistNote) {
+            if (window.StudioDB && window.StudioDB.state.status === 'connected') {
+              window.StudioDB.updateDOMStatusIndicators();
+            } else if (!diag.workingNow) {
+              persistNote.innerHTML = '<span class="cloud-status-dot error" style="width:7px;height:7px;"></span>Storage blocked by browser.';
+            } else if (window.StudioDB) {
+              window.StudioDB.updateDOMStatusIndicators();
+            } else {
+              persistNote.innerHTML = '<span class="cloud-status-dot connected" style="width:7px;height:7px;"></span>Local Database Online';
+            }
+          }
+
+          window.addEventListener('studio:db-status', () => {
+            if (window.StudioDB) window.StudioDB.updateDOMStatusIndicators();
+          });
+          window.addEventListener('studio:remote-kv-change', async () => {
+            const s = await storeGet('settings');
+            if (s) {
+              mergeSettingsFromJson(s);
+              populateSettingsForm();
+            }
+            await updateSidebarSummary();
+            const dbPanel = document.getElementById('panel-database');
+            const dbStage = document.getElementById('stageDatabaseView');
+            const isDbActive = (dbPanel && dbPanel.classList.contains('active')) ||
+              (dbStage && dbStage.style.display === 'block');
+            if (isDbActive) {
+              await renderDatabaseView();
+            }
+          });
+
+          const savedSettings = await storeGet('settings');
+          if (savedSettings) {
+            mergeSettingsFromJson(savedSettings);
+          }
+          populateSettingsForm();
+
+          // Check for incoming project from Project Tracker
+          let incomingProject = null;
+          try {
+            const incomingLsKey = getScopedStorageKey('invoiceApp:incoming_project');
+            const incomingRaw = sessionStorage.getItem('invoiceApp:incoming_project') ||
+              (incomingLsKey ? localStorage.getItem(incomingLsKey) : null);
+            if (incomingRaw) {
+              incomingProject = JSON.parse(incomingRaw);
+              if (incomingLsKey) localStorage.removeItem(incomingLsKey);
+              sessionStorage.removeItem('invoiceApp:incoming_project');
+            }
+          } catch(e) {}
+
+          if (incomingProject) {
+            invoice.date = incomingProject.date || todayISO();
+            invoice.id = await generateInvoiceId(invoice.date);
+            invoice.billName = incomingProject.clientName || incomingProject.title || '';
+            invoice.billCompany = incomingProject.company || '';
+            invoice.project = incomingProject.projectScope || incomingProject.deliverables || incomingProject.title || '';
+            const fee = Number(incomingProject.payment) || 0;
+            invoice.items = [{
+              key: Math.random().toString(36).slice(2, 9),
+              description: incomingProject.deliverables ? `${incomingProject.title} — ${incomingProject.deliverables}` : (incomingProject.title || 'Studio & Production Services'),
+              qty: 1,
+              price: fee
+            }];
+            invoice.advance = Number(incomingProject.paid) || 0;
+            invoice.discount = 0;
+          } else {
+            const draft = await storeGet('invoice:draft');
+            let loadedDraft = false;
+            if (draft) {
+              try {
+                const parsedDraft = JSON.parse(draft);
+                if (parsedDraft && typeof parsedDraft === 'object') {
+                  invoice = Object.assign(invoice, parsedDraft);
+                  if (!Array.isArray(invoice.items) || !invoice.items.length) invoice.items = [newItem()];
+                  if (!invoice.date) invoice.date = todayISO();
+                  if (!String(invoice.id || '').trim()) invoice.id = await generateInvoiceId(invoice.date);
+                  loadedDraft = true;
+                }
+              } catch (e) { }
+            }
+            if (!loadedDraft) {
+              invoice.items = [newItem()];
+              invoice.date = todayISO();
+              invoice.id = await generateInvoiceId(invoice.date);
+            }
+          }
+
+          applyInvoiceToForm();
+          document.getElementById('invoiceDate').value = invoice.date;
+          document.getElementById('invoiceIdInput').value = invoice.id;
+
+          renderItemRows();
+          renderPreview();
+          updateSidebarSummary();
+        } finally {
+          if (!authFailed) {
+            isHydrated = true;
+            setFormHydrating(false);
+          }
+        }
       }
-
-      window.slideTransitionToTracker = function(e) {
-        if (e) e.preventDefault();
-        document.body.style.transform = 'translateX(100vw)';
-        document.body.style.opacity = '0.1';
-        document.body.style.filter = 'blur(6px)';
-        document.body.style.transition = 'transform 0.42s cubic-bezier(0.76, 0, 0.24, 1), opacity 0.42s';
-        setTimeout(() => {
-          window.location.href = 'tracker.html';
-        }, 380);
-      };
 
       init();
 
