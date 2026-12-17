@@ -764,11 +764,51 @@
           return;
         }
 
-        const data = parsed && (parsed.invoicesData || parsed.data) ? (parsed.invoicesData || parsed.data) : (parsed && typeof parsed === 'object' && !parsed.projects && !parsed.shoots && !parsed.clients ? parsed : null);
+        const data = parsed && (parsed.invoicesData || parsed.data) ? (parsed.invoicesData || parsed.data) : (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && !parsed.projects && !parsed.shoots && !parsed.clients ? parsed : null);
         const projectsList = parsed && (parsed.projects || parsed.shoots);
         const clientsList = parsed && parsed.clients;
 
-        if (!data && !projectsList && !Array.isArray(clientsList)) {
+        const seenProjectIds = new Set();
+        const normalizedProjects = Array.isArray(projectsList)
+          ? projectsList
+              .filter(p => p && typeof p === 'object' && !Array.isArray(p))
+              .map(p => {
+                const rawId = typeof p.id === 'string' ? p.id.trim() : '';
+                const id = (rawId && !seenProjectIds.has(rawId))
+                  ? rawId
+                  : ('prj_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+                seenProjectIds.add(id);
+                return Object.assign({}, p, {
+                  id,
+                  paymentRecords: Array.isArray(p.paymentRecords) ? p.paymentRecords : []
+                });
+              })
+          : null;
+
+        const seenClientIds = new Set();
+        const normalizedClients = Array.isArray(clientsList)
+          ? clientsList
+              .filter(c => c && typeof c === 'object' && !Array.isArray(c))
+              .map(c => {
+                const rawId = typeof c.id === 'string' ? c.id.trim() : '';
+                const id = (rawId && !seenClientIds.has(rawId))
+                  ? rawId
+                  : ('cli_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+                seenClientIds.add(id);
+                return Object.assign({}, c, {
+                  id,
+                  name: String(c.name || '').trim(),
+                  company: String(c.company || '').trim(),
+                  email: String(c.email || '').trim(),
+                  phone: String(c.phone || '').trim(),
+                  notes: String(c.notes || '').trim(),
+                  createdAt: Number(c.createdAt) || Date.now(),
+                  updatedAt: Number(c.updatedAt) || Date.now()
+                });
+              })
+          : null;
+
+        if (!data && !normalizedProjects && !normalizedClients) {
           alert("That file doesn't look like a valid backup.");
           return;
         }
@@ -793,28 +833,28 @@
           }
         }
 
-        if (Array.isArray(projectsList)) {
+        if (normalizedProjects) {
           if (window.StudioDB && window.StudioDB.replaceAllProjects) {
-            prjCloudSynced = await window.StudioDB.replaceAllProjects(projectsList);
-          } else if (projectsList.length > 0 && hasLocalStorage) {
+            prjCloudSynced = await window.StudioDB.replaceAllProjects(normalizedProjects);
+          } else if (normalizedProjects.length > 0 && hasLocalStorage) {
             try {
               const projectsKey = getScopedStorageKey('projects-data');
               if (projectsKey) {
-                const projectsJson = JSON.stringify(projectsList);
+                const projectsJson = JSON.stringify(normalizedProjects);
                 localStorage.setItem(projectsKey, projectsJson);
               }
             } catch(e) {}
           }
         }
 
-        if (Array.isArray(clientsList)) {
+        if (normalizedClients) {
           if (window.StudioDB && window.StudioDB.replaceAllClients) {
-            clientsCloudSynced = await window.StudioDB.replaceAllClients(clientsList);
+            clientsCloudSynced = await window.StudioDB.replaceAllClients(normalizedClients);
           } else if (hasLocalStorage) {
             try {
               const clientsKey = getScopedStorageKey('clients-data');
               if (clientsKey) {
-                localStorage.setItem(clientsKey, JSON.stringify(clientsList));
+                localStorage.setItem(clientsKey, JSON.stringify(normalizedClients));
               }
             } catch(e) {}
           }
