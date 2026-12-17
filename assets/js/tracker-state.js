@@ -11,6 +11,7 @@
 
   const STORAGE_KEY = 'projects-data';
   const LEGACY_KEY = 'shoots-data';
+  const CLIENTS_STORAGE_KEY = 'clients-data';
 
   const STATUS = {
     upcoming:  { label: 'Upcoming',        color: '#e07a5f' },
@@ -36,7 +37,12 @@
     folder: svgIcon('<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>', 22),
     chevronDown: svgIcon('<polyline points="6 9 12 15 18 9"/>', 12),
     zap: svgIcon('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>', 12),
-    edit: svgIcon('<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>', 12)
+    edit: svgIcon('<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>', 12),
+    user: svgIcon('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>', 22),
+    mail: svgIcon('<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>', 13),
+    phone: svgIcon('<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>', 13),
+    trash: svgIcon('<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/>', 14),
+    plus: svgIcon('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>', 13)
   };
 
   const FILTER_META = {
@@ -97,7 +103,28 @@
     confirmMessage: '#confirmMessage',
     confirmButtons: '#confirmButtons',
     fileInput: '#fileInput',
-    toastContainer: '#toastContainer'
+    toastContainer: '#toastContainer',
+    viewClientsBtn: '#viewClientsBtn',
+    clientsView: '#clientsView',
+    clientsGrid: '#clientsGrid',
+    clientsCountBadge: '#clientsCountBadge',
+    clientSearchInput: '#clientSearchInput',
+    clientSearchClearBtn: '#clientSearchClearBtn',
+    addClientBtn: '#addClientBtn',
+    clientModalOverlay: '#clientModalOverlay',
+    clientForm: '#clientForm',
+    clientModalTitle: '#clientModalTitle',
+    clientModalCloseBtn: '#clientModalCloseBtn',
+    clientModalCancelBtn: '#clientModalCancelBtn',
+    clientNameInput: '#clientNameInput',
+    clientCompanyInput: '#clientCompanyInput',
+    clientEmailInput: '#clientEmailInput',
+    clientPhoneInput: '#clientPhoneInput',
+    clientNotesInput: '#clientNotesInput',
+    clientFormError: '#clientFormError',
+    saveClientBtn: '#saveClientBtn',
+    projectClientSelect: '#projectClientSelect',
+    projectClientHint: '#projectClientHint'
   };
 
   const domCache = {};
@@ -139,13 +166,16 @@
 
   const state = {
     projects: [],
+    clients: [],
     currentView: initialView,
     lastListView: initialView,
     hasManualViewSelection: false,
     showCompletedProjects: false,
     currentFilter: 'all',
     searchQuery: '',
+    clientSearchQuery: '',
     editingId: null,
+    editingClientId: null,
     activePaymentProjectId: null,
     activeInvoiceProjectId: null,
     payWindowFilter: 'pending',
@@ -161,6 +191,10 @@
 
   function payUid() {
     return 'py_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function clientUid() {
+    return 'cli_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   }
 
   function escapeHTML(str) {
@@ -373,6 +407,60 @@
     return list;
   }
 
+  function getClientById(id) {
+    if (!id) return null;
+    const target = String(id).trim();
+    if (!target || !Array.isArray(state.clients)) return null;
+    return state.clients.find(c => c && c.id === target) || null;
+  }
+
+  function getClientUsageCounts(clientId) {
+    const target = clientId ? String(clientId).trim() : '';
+    if (!target) return { projectCount: 0, invoiceCount: 0 };
+    let projectCount = 0;
+    if (Array.isArray(state.projects)) {
+      state.projects.forEach(p => {
+        if (p && p.clientId === target) projectCount++;
+      });
+    }
+    let invoiceCount = 0;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const userPrefix = (window.LuminosityAuth && typeof window.LuminosityAuth.getUserStoragePrefix === 'function')
+          ? window.LuminosityAuth.getUserStoragePrefix()
+          : '';
+        const invPrefix = (userPrefix || '') + 'invoiceApp:invoice:';
+        const draftKey = (userPrefix || '') + 'invoiceApp:invoice:draft';
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.indexOf(invPrefix) === 0 && k !== draftKey) {
+            try {
+              const parsed = JSON.parse(localStorage.getItem(k));
+              if (parsed && parsed.clientId === target) invoiceCount++;
+            } catch (err) {}
+          }
+        }
+      } catch (err) {}
+    }
+    return { projectCount, invoiceCount };
+  }
+
+  function getFilteredClients() {
+    let list = Array.isArray(state.clients) ? state.clients.filter(Boolean).slice() : [];
+    const q = String(state.clientSearchQuery || '').trim().toLowerCase();
+    if (q) {
+      list = list.filter(c => {
+        return (c.name || '').toLowerCase().includes(q) ||
+          (c.company || '').toLowerCase().includes(q) ||
+          (c.email || '').toLowerCase().includes(q) ||
+          (c.phone || '').toLowerCase().includes(q) ||
+          (c.notes || '').toLowerCase().includes(q);
+      });
+    }
+    list.sort((a, b) => String((a && a.name) || '').trim().localeCompare(String((b && b.name) || '').trim(), undefined, { sensitivity: 'base' }));
+    return list;
+  }
+
   function showToast(msg, type = 'normal') {
     if (typeof document === 'undefined' || !dom.toastContainer) return;
     const t = document.createElement('div');
@@ -488,9 +576,77 @@
     }
   }
 
+  async function loadClients(options) {
+    const throwOnError = Boolean(options && options.throwOnError);
+    try {
+      if (window.StudioDB && typeof window.StudioDB.loadClients === 'function') {
+        state.clients = await window.StudioDB.loadClients(options);
+      } else if (typeof localStorage !== 'undefined') {
+        const scopedStorageKey = getScopedStorageKey(CLIENTS_STORAGE_KEY);
+        const saved = scopedStorageKey ? localStorage.getItem(scopedStorageKey) : null;
+        state.clients = saved ? (JSON.parse(saved) || []) : [];
+      } else {
+        state.clients = [];
+      }
+      if (!Array.isArray(state.clients)) state.clients = [];
+      state.clients.forEach(c => {
+        if (c && !c.id) c.id = clientUid();
+      });
+    } catch (e) {
+      if (throwOnError) throw e;
+      state.clients = [];
+    }
+  }
+
+  async function saveClient(client) {
+    if (!client) return false;
+    try {
+      if (window.StudioDB && typeof window.StudioDB.saveClient === 'function') {
+        const ok = await window.StudioDB.saveClient(client, state.clients);
+        if (!ok) {
+          showToast('Saved client locally, but cloud sync failed. Check your connection status in the header.', 'error');
+          return false;
+        }
+      } else if (window.StudioDB && typeof window.StudioDB.saveClients === 'function') {
+        const ok = await window.StudioDB.saveClients(state.clients);
+        if (!ok) {
+          showToast('Saved client locally, but cloud sync failed. Check your connection status in the header.', 'error');
+          return false;
+        }
+      } else if (typeof localStorage !== 'undefined') {
+        const scopedStorageKey = getScopedStorageKey(CLIENTS_STORAGE_KEY);
+        if (scopedStorageKey) localStorage.setItem(scopedStorageKey, JSON.stringify(state.clients));
+      }
+      return true;
+    } catch (e) {
+      showToast('Save failed', 'error');
+      return false;
+    }
+  }
+
+  async function saveClients() {
+    try {
+      if (window.StudioDB && typeof window.StudioDB.saveClients === 'function') {
+        const ok = await window.StudioDB.saveClients(state.clients);
+        if (!ok) {
+          showToast('Saved client locally, but cloud sync failed. Check your connection status in the header.', 'error');
+          return false;
+        }
+      } else if (typeof localStorage !== 'undefined') {
+        const scopedStorageKey = getScopedStorageKey(CLIENTS_STORAGE_KEY);
+        if (scopedStorageKey) localStorage.setItem(scopedStorageKey, JSON.stringify(state.clients));
+      }
+      return true;
+    } catch (e) {
+      showToast('Save failed', 'error');
+      return false;
+    }
+  }
+
   window.TrackerApp = {
     STORAGE_KEY,
     LEGACY_KEY,
+    CLIENTS_STORAGE_KEY,
     STATUS,
     PAYMENT_METHODS,
     ICONS,
@@ -504,6 +660,7 @@
     getDefaultViewForOrientation,
     uid,
     payUid,
+    clientUid,
     escapeHTML,
     fmtMoney,
     fmtDateSingle,
@@ -518,10 +675,16 @@
     buildProjectSeqMap,
     getProjectSeq,
     getFilteredProjects,
+    getClientById,
+    getClientUsageCounts,
+    getFilteredClients,
     migrateLegacyLocalProjects,
     loadProjects,
     saveProject,
     saveProjects,
+    loadClients,
+    saveClient,
+    saveClients,
     showToast
   };
 })(window);

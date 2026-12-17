@@ -101,6 +101,10 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
           <span>Analytics</span>
         </button>
+        <button type="button" class="analytics-toggle-btn" id="viewClientsBtn" data-view="clients" aria-pressed="false" title="Client Directory (Press 4)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Clients</span>
+        </button>
         <button type="button" class="btn btn-sm controls-payments-btn" id="paymentsOverviewBtn" title="Check all remaining payments and balances">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
           <span>Remaining Payments</span>
@@ -284,6 +288,25 @@
         </div>
       </div>
     </div>
+
+    <!-- CLIENTS DIRECTORY VIEW -->
+    <div id="clientsView" class="view-panel">
+      <div class="clients-toolbar">
+        <div class="clients-toolbar-left">
+          <h2 class="clients-heading">Clients</h2>
+          <span class="badge-chip" id="clientsCountBadge">0 clients</span>
+        </div>
+        <div class="clients-toolbar-right">
+          <div class="search-wrapper client-search-wrapper">
+            <span class="search-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+            <input type="text" class="search-input" id="clientSearchInput" placeholder="Search clients by name, company, email, or phone…" aria-label="Search clients">
+            <button type="button" class="search-clear-btn" id="clientSearchClearBtn" title="Clear client search" aria-label="Clear client search">&times;</button>
+          </div>
+          <button type="button" class="btn btn-primary" id="addClientBtn">+ Add Client</button>
+        </div>
+      </div>
+      <div class="clients-grid" id="clientsGrid"></div>
+    </div>
   </main>
 
   <!-- =========================================================================
@@ -307,6 +330,13 @@
         <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close dialog">&times;</button>
       </div>
       <form id="projectForm">
+        <div class="form-group">
+          <label class="form-label" for="projectClientSelect">Saved Client (Optional)</label>
+          <select class="form-control" id="projectClientSelect">
+            <option value="">— No saved client (Manual entry) —</option>
+          </select>
+          <div class="linked-client-hint" id="projectClientHint" hidden></div>
+        </div>
         <div class="form-group">
           <label class="form-label" for="titleInput">Project Title / Client</label>
           <input type="text" class="form-control" id="titleInput" placeholder="e.g. Vogue — Autumn Editorial / Brand Promo Edit" required>
@@ -627,8 +657,48 @@
         <div class="shortcut-row"><span>Table View</span><span class="kbd-key">1</span></div>
         <div class="shortcut-row"><span>Grid View</span><span class="kbd-key">2</span></div>
         <div class="shortcut-row"><span>Analytics View</span><span class="kbd-key">3</span></div>
+        <div class="shortcut-row"><span>Client Directory</span><span class="kbd-key">4</span></div>
         <div class="shortcut-row"><span>Close Dialogs</span><span class="kbd-key">Esc</span></div>
       </div>
+    </div>
+  </div>
+
+  <!-- ADD / EDIT CLIENT MODAL -->
+  <div class="modal-overlay" id="clientModalOverlay">
+    <div class="modal-container" role="dialog" aria-modal="true" aria-labelledby="clientModalTitle">
+      <div class="modal-head">
+        <div class="modal-title" id="clientModalTitle">Add Client</div>
+        <button type="button" class="modal-close" id="clientModalCloseBtn" aria-label="Close dialog">&times;</button>
+      </div>
+      <form id="clientForm" novalidate>
+        <div class="form-group">
+          <label class="form-label" for="clientNameInput">Client Name *</label>
+          <input type="text" class="form-control" id="clientNameInput" placeholder="e.g. Aarav Mehta" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="clientCompanyInput">Company / Studio</label>
+          <input type="text" class="form-control" id="clientCompanyInput" placeholder="e.g. Prism Production House">
+        </div>
+        <div class="form-group date-range-grid">
+          <div>
+            <label class="form-label" for="clientEmailInput">Email</label>
+            <input type="email" class="form-control" id="clientEmailInput" placeholder="client@studio.com">
+          </div>
+          <div>
+            <label class="form-label" for="clientPhoneInput">Phone</label>
+            <input type="tel" class="form-control" id="clientPhoneInput" placeholder="+91 98765 43210">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="clientNotesInput">Billing Address &amp; Notes</label>
+          <textarea class="form-control" id="clientNotesInput" placeholder="GSTIN, billing address, preferred deliverables, or notes…"></textarea>
+        </div>
+        <div class="input-error" id="clientFormError" role="alert" aria-live="polite"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="clientModalCancelBtn">Discard Changes</button>
+          <button type="submit" class="btn btn-primary" id="saveClientBtn">Save Client</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -647,6 +717,7 @@
   <script src="assets/js/tracker-state.js"></script>
   <script src="assets/js/tracker-render.js"></script>
   <script src="assets/js/tracker-modals.js"></script>
+  <script src="assets/js/tracker-clients.js"></script>
   <script src="assets/js/tracker-io.js"></script>
   <script src="assets/js/tracker-app.js"></script>
 </body>
