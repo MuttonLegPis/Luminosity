@@ -48,6 +48,8 @@
 
   const localProjectWrites = new Map(); // id -> updated_at
   const localProjectDeletes = new Set(); // id
+  const localClientWrites = new Map(); // id -> updated_at
+  const localClientDeletes = new Set(); // id
   const localKvWrites = new Map(); // key -> value string
   const localKvDeletes = new Set(); // key
 
@@ -104,6 +106,18 @@
     if (!id) return;
     localProjectWrites.delete(id);
     trackSetAdd(localProjectDeletes, String(id));
+  }
+
+  function recordLocalClientWrite(id, updatedAt) {
+    if (!id) return;
+    localClientDeletes.delete(id);
+    trackMapSet(localClientWrites, String(id), Number(updatedAt) || 0);
+  }
+
+  function recordLocalClientDelete(id) {
+    if (!id) return;
+    localClientWrites.delete(id);
+    trackSetAdd(localClientDeletes, String(id));
   }
 
   function recordLocalKvWrite(key, valStr) {
@@ -201,6 +215,69 @@
 
   function clearPendingDeletes() {
     safeLSRemove(userKey(LS_DELETED_PROJECTS_KEY));
+  }
+
+  function readPendingClientDeletes() {
+    try {
+      const raw = safeLSGet(userKey(LS_DELETED_CLIENTS_KEY));
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      const seen = new Set();
+      const ids = [];
+      parsed.forEach(item => {
+        const id = typeof item === 'string' ? item.trim() : '';
+        if (id && !seen.has(id)) {
+          seen.add(id);
+          ids.push(id);
+        }
+      });
+      return ids;
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function writePendingClientDeletes(ids) {
+    const key = userKey(LS_DELETED_CLIENTS_KEY);
+    if (!key) return;
+    if (!Array.isArray(ids) || ids.length === 0) {
+      safeLSRemove(key);
+      return;
+    }
+    safeLSSet(key, JSON.stringify(ids));
+  }
+
+  function addPendingClientDelete(id) {
+    const cleanId = typeof id === 'string' ? id.trim() : '';
+    if (!cleanId) return;
+    const ids = readPendingClientDeletes();
+    if (!ids.includes(cleanId)) {
+      ids.push(cleanId);
+      writePendingClientDeletes(ids);
+    }
+  }
+
+  function removePendingClientDelete(id) {
+    const cleanId = typeof id === 'string' ? id.trim() : '';
+    if (!cleanId) return;
+    const ids = readPendingClientDeletes();
+    if (ids.includes(cleanId)) {
+      writePendingClientDeletes(ids.filter(item => item !== cleanId));
+    }
+  }
+
+  function removePendingClientDeletesForList(clientsList) {
+    if (!Array.isArray(clientsList) || clientsList.length === 0) return;
+    const activeIds = new Set(clientsList.map(c => (c && typeof c.id === 'string' ? c.id.trim() : '')).filter(Boolean));
+    if (activeIds.size === 0) return;
+    const ids = readPendingClientDeletes();
+    if (ids.length === 0) return;
+    writePendingClientDeletes(ids.filter(id => !activeIds.has(id)));
+  }
+
+  function clearPendingClientDeletes() {
+    safeLSRemove(userKey(LS_DELETED_CLIENTS_KEY));
   }
 
   function isCloudDisabled() {
@@ -591,6 +668,61 @@
 
           window.dispatchEvent(new CustomEvent('studio:remote-project-change', {
             detail: { eventType, id: null, project: null, tabClientId: TAB_CLIENT_ID, payload }
+          }));
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'clients' }, (payload) => {
+          const eventType = payload && payload.eventType ? payload.eventType : '';
+
+          if (eventType === 'DELETE') {
+            const oldUserId = payload.old && payload.old.user_id ? String(payload.old.user_id) : '';
+            if (oldUserId && state.userId && oldUserId !== state.userId) return;
+            const delId = payload.old && payload.old.id ? String(payload.old.id) : '';
+            if (delId && localClientDeletes.has(delId)) {
+              localClientDeletes.delete(delId);
+              return;
+            }
+            if (delId) {
+              const cached = readLocalClientsCache().filter(c => c && c.id !== delId);
+              writeLocalClientsCache(cached);
+              state.cloudClientsCount = cached.length;
+            }
+            window.dispatchEvent(new CustomEvent('studio:remote-client-change', {
+              detail: { eventType: 'DELETE', id: delId, client: null, tabClientId: TAB_CLIENT_ID, payload }
+            }));
+            return;
+          }
+
+          const row = payload && payload.new;
+          if (row && row.user_id && state.userId && String(row.user_id) !== state.userId) {
+            return;
+          }
+          if (row && row.id) {
+            const rowId = String(row.id);
+            const trackedUpdatedAt = localClientWrites.get(rowId);
+            if (trackedUpdatedAt !== undefined && Number(row.updated_at) === Number(trackedUpdatedAt)) {
+              localClientWrites.delete(rowId);
+              return;
+            }
+
+            const mapped = mapDbToClient(row);
+            const cached = readLocalClientsCache();
+            const idx = cached.findIndex(c => c && c.id === mapped.id);
+            if (idx >= 0) {
+              cached[idx] = mapped;
+            } else {
+              cached.unshift(mapped);
+            }
+            writeLocalClientsCache(cached);
+            state.cloudClientsCount = cached.length;
+
+            window.dispatchEvent(new CustomEvent('studio:remote-client-change', {
+              detail: { eventType, id: mapped.id, client: mapped, tabClientId: TAB_CLIENT_ID, payload }
+            }));
+            return;
+          }
+
+          window.dispatchEvent(new CustomEvent('studio:remote-client-change', {
+            detail: { eventType, id: null, client: null, tabClientId: TAB_CLIENT_ID, payload }
           }));
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'studio_kv' }, (payload) => {
@@ -1185,6 +1317,98 @@
     }
   }
 
+  async function clearAllClientsInternal() {
+    const existing = readLocalClientsCache();
+    const priorPendingDeletes = readPendingClientDeletes();
+    const deletedIds = Array.from(new Set(
+      priorPendingDeletes.concat(
+        existing.map(c => (c && typeof c.id === 'string' ? c.id.trim() : '')).filter(Boolean)
+      )
+    ));
+
+    writeLocalClientsCache([]);
+    safeLSSet(userKey(LS_CLIENTS_CLEAR_PENDING_KEY), '1');
+    deletedIds.forEach(id => recordLocalClientDelete(id));
+
+    if (isCloudDisabled()) {
+      clearPendingClientDeletes();
+      safeLSRemove(userKey(LS_CLIENTS_CLEAR_PENDING_KEY));
+      safeLSRemove(userKey(LS_CLIENTS_DIRTY_KEY));
+      return true;
+    }
+
+    if (!state.client) {
+      writePendingClientDeletes(deletedIds);
+      safeLSSet(userKey(LS_CLIENTS_DIRTY_KEY), '1');
+      return false;
+    }
+
+    try {
+      setStatus('syncing', 'Clearing cloud clients...');
+
+      let { error } = await state.client.rpc('clear_all_clients');
+      if (error && isMissingRpcError(error)) {
+        const res = await state.client.from('clients').delete().eq('user_id', state.userId);
+        error = res.error;
+      }
+      if (error) throw error;
+
+      clearPendingClientDeletes();
+      safeLSRemove(userKey(LS_CLIENTS_CLEAR_PENDING_KEY));
+      safeLSRemove(userKey(LS_CLIENTS_DIRTY_KEY));
+      state.cloudClientsCount = 0;
+      setStatus('connected', 'Cloud Database Active');
+      return true;
+    } catch (err) {
+      console.error('Supabase clearAllClients error:', err);
+      writePendingClientDeletes(deletedIds);
+      safeLSSet(userKey(LS_CLIENTS_DIRTY_KEY), '1');
+      setStatus('error', 'Cloud sync failed: ' + (err.message || 'Error'));
+      return false;
+    }
+  }
+
+  async function saveClientsInternal(clientsList) {
+    if (!Array.isArray(clientsList)) return false;
+
+    if (clientsList.length === 0) {
+      return await clearAllClientsInternal();
+    }
+
+    const dbRows = clientsList.map(mapClientToDb);
+    writeLocalClientsCache(clientsList);
+    removePendingClientDeletesForList(clientsList);
+    safeLSRemove(userKey(LS_CLIENTS_CLEAR_PENDING_KEY));
+
+    if (isCloudDisabled()) {
+      safeLSRemove(userKey(LS_CLIENTS_DIRTY_KEY));
+      return true;
+    }
+
+    if (!state.client) {
+      safeLSSet(userKey(LS_CLIENTS_DIRTY_KEY), '1');
+      return false;
+    }
+
+    try {
+      setStatus('syncing', 'Syncing clients to cloud...');
+      dbRows.forEach(row => recordLocalClientWrite(row.id, row.updated_at));
+
+      const { error } = await state.client.from('clients').upsert(dbRows, { onConflict: 'user_id,id' });
+      if (error) throw error;
+
+      safeLSRemove(userKey(LS_CLIENTS_DIRTY_KEY));
+      state.cloudClientsCount = clientsList.length;
+      setStatus('connected', 'Cloud Database Active');
+      return true;
+    } catch (err) {
+      console.error('Supabase client upsert error:', err);
+      safeLSSet(userKey(LS_CLIENTS_DIRTY_KEY), '1');
+      setStatus('error', 'Cloud sync failed: ' + (err.message || 'Error'));
+      return false;
+    }
+  }
+
   async function loadClients(options) {
     const throwOnError = Boolean(options && options.throwOnError);
     await ensureReady();
@@ -1195,6 +1419,55 @@
 
     return await runTrackedSync(async () => {
       if (state.client) {
+        const flushedDeleteIds = new Set();
+        let clearedThisSync = false;
+
+        // 1. Flush pending clear-all intent if recorded while offline
+        if (safeLSGet(userKey(LS_CLIENTS_CLEAR_PENDING_KEY)) === '1') {
+          const cachedBeforeClear = readLocalClientsCache();
+          const pendingBeforeClear = readPendingClientDeletes();
+          const clearOk = await clearAllClientsInternal();
+          if (clearOk) {
+            clearedThisSync = true;
+            cachedBeforeClear.forEach(c => { if (c && c.id) flushedDeleteIds.add(c.id); });
+            pendingBeforeClear.forEach(id => flushedDeleteIds.add(id));
+          }
+        }
+
+        // 2. Flush pending delete tombstones BEFORE pulling remote rows
+        const pendingDeletes = readPendingClientDeletes();
+        if (pendingDeletes.length > 0) {
+          try {
+            pendingDeletes.forEach(id => recordLocalClientDelete(id));
+            const { error: delErr } = await state.client.from('clients').delete().eq('user_id', state.userId).in('id', pendingDeletes);
+            if (!delErr) {
+              pendingDeletes.forEach(id => flushedDeleteIds.add(id));
+              clearPendingClientDeletes();
+            } else {
+              console.warn('Failed to flush pending client deletes:', delErr.message);
+            }
+          } catch (delEx) {
+            console.warn('Exception flushing pending client deletes:', delEx);
+          }
+        }
+
+        // 3. Push unsynced local mutations (never invoke clearAllClients just because local cache is empty)
+        const pendingLocalIds = new Set();
+        if (safeLSGet(userKey(LS_CLIENTS_DIRTY_KEY)) === '1') {
+          const stillDeleted = new Set(readPendingClientDeletes());
+          const pendingLocal = readLocalClientsCache().filter(c => c && c.id && !stillDeleted.has(c.id));
+          if (pendingLocal.length > 0) {
+            pendingLocal.forEach(c => {
+              pendingLocalIds.add(c.id);
+              flushedDeleteIds.delete(c.id);
+            });
+            await saveClientsInternal(pendingLocal);
+          } else {
+            safeLSRemove(userKey(LS_CLIENTS_DIRTY_KEY));
+          }
+        }
+
+        // 4. Pull canonical cloud state
         try {
           const { data, error } = await state.client
             .from('clients')
@@ -1207,9 +1480,17 @@
             setStatus('error', 'Cloud fetch failed: ' + error.message);
             if (throwOnError) throw new Error(error.message || 'Failed to load clients from Supabase');
           } else if (Array.isArray(data)) {
-            const mapped = data.map(mapDbToClient);
+            const activeTombstones = new Set(readPendingClientDeletes());
+            const mapped = clearedThisSync
+              ? []
+              : data
+                  .map(mapDbToClient)
+                  .filter(c => !activeTombstones.has(c.id) && (!flushedDeleteIds.has(c.id) || pendingLocalIds.has(c.id)));
+
             writeLocalClientsCache(mapped);
-            safeLSRemove(userKey(LS_CLIENTS_DIRTY_KEY));
+            if (activeTombstones.size === 0 && safeLSGet(userKey(LS_CLIENTS_CLEAR_PENDING_KEY)) !== '1') {
+              safeLSRemove(userKey(LS_CLIENTS_DIRTY_KEY));
+            }
             state.cloudClientsCount = mapped.length;
             setStatus('connected', 'Cloud Database Active');
             return mapped;
@@ -1220,8 +1501,14 @@
         }
       }
 
-      return readLocalClientsCache();
+      const fallbackTombstones = new Set(readPendingClientDeletes());
+      return readLocalClientsCache().filter(c => c && !fallbackTombstones.has(c.id));
     });
+  }
+
+  async function clearAllClients() {
+    await ensureReady();
+    return await runTrackedSync(async () => await clearAllClientsInternal());
   }
 
   async function saveClient(client, allClientsList) {
@@ -1245,6 +1532,7 @@
 
     const row = mapClientToDb(client);
     writeLocalClientsCache(cachedList);
+    removePendingClientDelete(id);
     safeLSRemove(userKey(LS_CLIENTS_CLEAR_PENDING_KEY));
 
     await ensureReady();
@@ -1260,12 +1548,17 @@
     }
 
     return await runTrackedSync(async () => {
+      const wasDirtyBefore = safeLSGet(userKey(LS_CLIENTS_DIRTY_KEY)) === '1';
       try {
         setStatus('syncing', 'Syncing client...');
+        recordLocalClientWrite(row.id, row.updated_at);
+
         const { error } = await state.client.from('clients').upsert(row, { onConflict: 'user_id,id' });
         if (error) throw error;
 
-        safeLSRemove(userKey(LS_CLIENTS_DIRTY_KEY));
+        if (!wasDirtyBefore && readPendingClientDeletes().length === 0 && safeLSGet(userKey(LS_CLIENTS_CLEAR_PENDING_KEY)) !== '1') {
+          safeLSRemove(userKey(LS_CLIENTS_DIRTY_KEY));
+        }
         state.cloudClientsCount = cachedList.length;
         setStatus('connected', 'Cloud Database Active');
         return true;
@@ -1273,6 +1566,122 @@
         console.error('Supabase saveClient error:', err);
         safeLSSet(userKey(LS_CLIENTS_DIRTY_KEY), '1');
         setStatus('error', 'Cloud sync failed: ' + (err.message || 'Error'));
+        return false;
+      }
+    });
+  }
+
+  async function saveClients(clientsList) {
+    if (!Array.isArray(clientsList)) return false;
+
+    if (clientsList.length === 0) {
+      return await clearAllClients();
+    }
+
+    await ensureReady();
+    return await runTrackedSync(async () => await saveClientsInternal(clientsList));
+  }
+
+  async function replaceAllClients(clientsList) {
+    if (!Array.isArray(clientsList)) return false;
+    if (clientsList.length === 0) {
+      return await clearAllClients();
+    }
+
+    await ensureReady();
+
+    return await runTrackedSync(async () => {
+      const dbRows = clientsList.map(mapClientToDb);
+      writeLocalClientsCache(clientsList);
+      clearPendingClientDeletes();
+      safeLSRemove(userKey(LS_CLIENTS_CLEAR_PENDING_KEY));
+
+      if (isCloudDisabled()) {
+        safeLSRemove(userKey(LS_CLIENTS_DIRTY_KEY));
+        return true;
+      }
+
+      if (!state.client) {
+        safeLSSet(userKey(LS_CLIENTS_DIRTY_KEY), '1');
+        return false;
+      }
+
+      try {
+        setStatus('syncing', 'Replacing cloud clients...');
+        dbRows.forEach(row => recordLocalClientWrite(row.id, row.updated_at));
+
+        const { error: rpcErr } = await state.client.rpc('replace_all_clients', { p_clients: dbRows });
+        if (rpcErr) {
+          if (!isMissingRpcError(rpcErr)) throw rpcErr;
+
+          const { data: existing, error: listErr } = await state.client.from('clients').select('id').eq('user_id', state.userId);
+          if (listErr) throw listErr;
+
+          const keepIds = new Set(dbRows.map(r => r.id));
+          const staleIds = (existing || []).map(r => r.id).filter(id => !keepIds.has(id));
+
+          if (staleIds.length > 0) {
+            staleIds.forEach(id => recordLocalClientDelete(id));
+            const { error: delErr } = await state.client.from('clients').delete().eq('user_id', state.userId).in('id', staleIds);
+            if (delErr) throw delErr;
+          }
+
+          const { error: upErr } = await state.client.from('clients').upsert(dbRows, { onConflict: 'user_id,id' });
+          if (upErr) throw upErr;
+        }
+
+        safeLSRemove(userKey(LS_CLIENTS_DIRTY_KEY));
+        state.cloudClientsCount = clientsList.length;
+        setStatus('connected', 'Cloud Database Active');
+        return true;
+      } catch (err) {
+        console.error('Supabase replaceAllClients error:', err);
+        safeLSSet(userKey(LS_CLIENTS_DIRTY_KEY), '1');
+        setStatus('error', 'Cloud sync failed: ' + (err.message || 'Error'));
+        return false;
+      }
+    });
+  }
+
+  async function deleteClient(id) {
+    const cleanId = typeof id === 'string' ? id.trim() : '';
+    if (!cleanId) return false;
+
+    try {
+      const list = readLocalClientsCache().filter(c => c && c.id !== cleanId);
+      writeLocalClientsCache(list);
+    } catch (e) {}
+
+    addPendingClientDelete(cleanId);
+
+    await ensureReady();
+
+    if (isCloudDisabled()) {
+      removePendingClientDelete(cleanId);
+      return true;
+    }
+
+    if (!state.client) {
+      safeLSSet(userKey(LS_CLIENTS_DIRTY_KEY), '1');
+      return false;
+    }
+
+    return await runTrackedSync(async () => {
+      try {
+        setStatus('syncing', 'Deleting client...');
+        recordLocalClientDelete(cleanId);
+        const { error } = await state.client.from('clients').delete().eq('user_id', state.userId).eq('id', cleanId);
+        if (error) throw error;
+
+        removePendingClientDelete(cleanId);
+        state.cloudClientsCount = readLocalClientsCache().length;
+        setStatus('connected', 'Cloud Database Active');
+        return true;
+      } catch (err) {
+        console.error('Supabase client delete error:', err);
+        addPendingClientDelete(cleanId);
+        safeLSSet(userKey(LS_CLIENTS_DIRTY_KEY), '1');
+        setStatus('error', 'Cloud delete failed: ' + (err.message || 'Error'));
         return false;
       }
     });
@@ -1637,6 +2046,10 @@
     deleteProject,
     loadClients,
     saveClient,
+    saveClients,
+    replaceAllClients,
+    clearAllClients,
+    deleteClient,
     storeGet,
     storeSet,
     storeDelete,

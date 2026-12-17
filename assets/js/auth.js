@@ -27,6 +27,10 @@
     'luminosity_projects_dirty',
     'luminosity_deleted_projects',
     'luminosity_projects_clear_pending',
+    'clients-data',
+    'luminosity_clients_dirty',
+    'luminosity_deleted_clients',
+    'luminosity_clients_clear_pending',
     'invoiceApp:incoming_project',
     ACTIVE_USER_LS_KEY
   ];
