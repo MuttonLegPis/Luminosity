@@ -22,11 +22,12 @@ Each studio user can securely log in to manage their own projects, clients, paym
 - ✓ Admin-provisioned multi-user authentication (`/admin`, `/api/admin/users`, `/api/auth/*`, `index.html`) with server-verified Studio User ID + Password — Phase 1
 - ✓ Per-user PostgreSQL Row-Level Security (`user_id` + `auth.uid()`), composite `(user_id, id)` / `(user_id, key)` PKs, and per-user `localStorage` cache isolation — Phase 1
 - ✓ Pinned CDN SRI hashes, CSP/HSTS/Referrer-Policy headers (`vercel.json`), and env-only `/api/config` (`SEC-04`, `SEC-05`) — Phase 1
+- ✓ Sync reliability, transactional RPCs, atomic invoice sequences, active-view rendering, `SEC-01` logo sanitization, `SEC-02` delegated `data-action` event handling, and `SEC-03` CSV formula neutralization (`FIX-02`–`FIX-11`, `SEC-01`–`SEC-03`) — Quick Task `261216-lwt` & Phase 2
 
 ### Active
 
-- [ ] Systematically fix known bugs and technical debt documented in `.planning/codebase/CONCERNS.md` (Phase 2: verify `FIX-02`..`FIX-11` from quick task `261216-lwt` and complete `SEC-01`..`SEC-03` XSS/CSV hardening)
-- [ ] Harden application security (eliminate inline `onclick` interpolation XSS in Tracker, `SEC-03` CSV formula injection protection, strict CSP without `'unsafe-inline'` if feasible)
+- [ ] Add Client Management (client directory CRUD linked to projects and invoices)
+- [ ] Add Shoot Reminders (upcoming/overdue shoot & delivery alerts/notifications)
 - [ ] Add Client Management (client directory CRUD linked to projects and invoices)
 - [ ] Add Shoot Reminders (upcoming/overdue shoot & delivery alerts/notifications)
 - [ ] Optimize mobile layout across Portal, Tracker, and Invoice Studio
@@ -59,7 +60,7 @@ Each studio user can securely log in to manage their own projects, clients, paym
 | Per-user data isolation (multi-tenant) | Each user has separate projects and invoices rather than sharing one global studio dataset | ✓ Validated in Phase 1 (`user_id` + `auth.uid()` RLS, composite PKs) |
 | Admin-only account creation | Prevent unauthorized signups; admin provisions user IDs and passwords | ✓ Validated in Phase 1 (`/admin` + `/api/admin/users` gated by `ADMIN_SECRET_KEY`) |
 | Auth mechanism (Supabase Auth + Admin API vs custom DB + Vercel JWT) | Needs research against Vercel + Supabase stack and per-user RLS requirements | ✓ Selected Supabase Auth + Vercel Admin Serverless API (Phase 1) |
-| Systematic triage of `CONCERNS.md` bugs & tech debt | Fix known data-loss, sync, security, and maintainability issues alongside `DEFAULT_STUDIO_BACKUP` removal | ◆ In Progress (quick tasks `261216-lkf`/`261216-lwt` + Phase 2) |
+| Systematic triage of `CONCERNS.md` bugs & tech debt | Fix known data-loss, sync, security, and maintainability issues alongside `DEFAULT_STUDIO_BACKUP` removal | ✓ Completed in Quick Tasks `261216-lkf`/`261216-lwt` & Phase 2 |
 
 ## Evolution
 
@@ -79,4 +80,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-17 after Phase 1*
+*Last updated: 2026-12-17 after Phase 2*
