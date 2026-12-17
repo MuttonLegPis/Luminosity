@@ -10,6 +10,7 @@
   'use strict';
 
   const STORAGE_PROJECTS_KEY = 'projects-data';
+  const STORAGE_CLIENTS_KEY = 'clients-data';
   const STORAGE_LEGACY_KEY = 'shoots-data';
   const STORAGE_BACKUP_KEY = 'projects-data-backup';
   const STORAGE_PREFIX = 'invoiceApp:';
@@ -18,6 +19,9 @@
   const LS_PROJECTS_DIRTY_KEY = 'luminosity_projects_dirty';
   const LS_DELETED_PROJECTS_KEY = 'luminosity_deleted_projects';
   const LS_CLEAR_PENDING_KEY = 'luminosity_projects_clear_pending';
+  const LS_CLIENTS_DIRTY_KEY = 'luminosity_clients_dirty';
+  const LS_DELETED_CLIENTS_KEY = 'luminosity_deleted_clients';
+  const LS_CLIENTS_CLEAR_PENDING_KEY = 'luminosity_clients_clear_pending';
   const TRANSIENT_KV_KEYS = new Set(['diagnostic:write-test', 'diagnostic:last-load', 'incoming_project']);
 
   const TAB_CLIENT_ID = 'tab_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
@@ -32,6 +36,7 @@
     statusMessage: 'Connecting to Cloud Database...',
     isSyncing: false,
     cloudProjectsCount: 0,
+    cloudClientsCount: 0,
     cloudInvoicesCount: 0,
     realtimeSubscription: null
   };
@@ -248,12 +253,13 @@
 
   async function verifyCloudSchema(client) {
     const checks = await Promise.all([
+      client.from('clients').select('id').limit(1),
       client.from('projects').select('id').limit(1),
       client.from('studio_kv').select('key').limit(1),
       client.from('invoices').select('id').limit(1)
     ]);
 
-    const labels = ['projects', 'studio_kv', 'invoices'];
+    const labels = ['clients', 'projects', 'studio_kv', 'invoices'];
     for (let i = 0; i < checks.length; i++) {
       const err = checks[i].error;
       if (err) {
@@ -689,6 +695,7 @@
   function mapDbToProject(row) {
     return {
       id: row.id,
+      clientId: row.client_id || '',
       title: row.title || '',
       startDate: row.start_date || '',
       endDate: row.end_date || '',
@@ -708,6 +715,7 @@
     if (p && !p.id) p.id = id;
     const row = {
       id: id,
+      client_id: (p && p.clientId) ? String(p.clientId) : '',
       title: String((p && p.title) || ''),
       start_date: String((p && p.startDate) || ''),
       end_date: String((p && p.endDate) || ''),
@@ -1118,6 +1126,159 @@
   }
 
   // =========================================================================
+  // CLIENTS REPOSITORY
+  // =========================================================================
+  function ensureClientId(c) {
+    if (c && typeof c.id === 'string' && c.id.trim()) return c.id.trim();
+    return 'cli_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function mapDbToClient(row) {
+    return {
+      id: row.id,
+      name: row.name || '',
+      company: row.company || '',
+      email: row.email || '',
+      phone: row.phone || '',
+      notes: row.notes || '',
+      createdAt: Number(row.created_at) || Date.now(),
+      updatedAt: Number(row.updated_at) || Date.now()
+    };
+  }
+
+  function mapClientToDb(c) {
+    const id = ensureClientId(c);
+    if (c && !c.id) c.id = id;
+    const row = {
+      id: id,
+      name: String((c && c.name) || ''),
+      company: String((c && c.company) || ''),
+      email: String((c && c.email) || ''),
+      phone: String((c && c.phone) || ''),
+      notes: String((c && c.notes) || ''),
+      created_at: toDbTimestamp(c && c.createdAt),
+      updated_at: toDbTimestamp(c && c.updatedAt)
+    };
+    if (state.userId) {
+      row.user_id = state.userId;
+    }
+    return row;
+  }
+
+  function writeLocalClientsCache(clientsList) {
+    try {
+      const json = JSON.stringify(clientsList);
+      safeLSSet(userKey(STORAGE_CLIENTS_KEY), json);
+    } catch (e) {
+      console.warn('Local storage client write error:', e);
+    }
+  }
+
+  function readLocalClientsCache() {
+    try {
+      const saved = safeLSGet(userKey(STORAGE_CLIENTS_KEY));
+      if (!saved) return [];
+      const list = JSON.parse(saved);
+      return Array.isArray(list) ? list : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  async function loadClients(options) {
+    const throwOnError = Boolean(options && options.throwOnError);
+    await ensureReady();
+
+    if (throwOnError && !state.client) {
+      throw new Error(state.statusMessage || 'Supabase is not connected.');
+    }
+
+    return await runTrackedSync(async () => {
+      if (state.client) {
+        try {
+          const { data, error } = await state.client
+            .from('clients')
+            .select('*')
+            .eq('user_id', state.userId)
+            .order('name', { ascending: true });
+
+          if (error) {
+            console.warn('Failed to load clients from Supabase:', error.message);
+            setStatus('error', 'Cloud fetch failed: ' + error.message);
+            if (throwOnError) throw new Error(error.message || 'Failed to load clients from Supabase');
+          } else if (Array.isArray(data)) {
+            const mapped = data.map(mapDbToClient);
+            writeLocalClientsCache(mapped);
+            safeLSRemove(userKey(LS_CLIENTS_DIRTY_KEY));
+            state.cloudClientsCount = mapped.length;
+            setStatus('connected', 'Cloud Database Active');
+            return mapped;
+          }
+        } catch (e) {
+          if (throwOnError) throw e;
+          console.warn('Failed to load clients from Supabase, falling back to local storage:', e);
+        }
+      }
+
+      return readLocalClientsCache();
+    });
+  }
+
+  async function saveClient(client, allClientsList) {
+    if (!client || typeof client !== 'object') return false;
+
+    const id = ensureClientId(client);
+    if (!client.id) client.id = id;
+
+    let cachedList;
+    if (Array.isArray(allClientsList)) {
+      cachedList = allClientsList.slice();
+      const idx = cachedList.findIndex(c => c && c.id === id);
+      if (idx >= 0) cachedList[idx] = client;
+      else cachedList.unshift(client);
+    } else {
+      cachedList = readLocalClientsCache();
+      const idx = cachedList.findIndex(c => c && c.id === id);
+      if (idx >= 0) cachedList[idx] = client;
+      else cachedList.unshift(client);
+    }
+
+    const row = mapClientToDb(client);
+    writeLocalClientsCache(cachedList);
+    safeLSRemove(userKey(LS_CLIENTS_CLEAR_PENDING_KEY));
+
+    await ensureReady();
+
+    if (isCloudDisabled()) {
+      safeLSRemove(userKey(LS_CLIENTS_DIRTY_KEY));
+      return true;
+    }
+
+    if (!state.client) {
+      safeLSSet(userKey(LS_CLIENTS_DIRTY_KEY), '1');
+      return false;
+    }
+
+    return await runTrackedSync(async () => {
+      try {
+        setStatus('syncing', 'Syncing client...');
+        const { error } = await state.client.from('clients').upsert(row, { onConflict: 'user_id,id' });
+        if (error) throw error;
+
+        safeLSRemove(userKey(LS_CLIENTS_DIRTY_KEY));
+        state.cloudClientsCount = cachedList.length;
+        setStatus('connected', 'Cloud Database Active');
+        return true;
+      } catch (err) {
+        console.error('Supabase saveClient error:', err);
+        safeLSSet(userKey(LS_CLIENTS_DIRTY_KEY), '1');
+        setStatus('error', 'Cloud sync failed: ' + (err.message || 'Error'));
+        return false;
+      }
+    });
+  }
+
+  // =========================================================================
   // KEY-VALUE & INVOICE REPOSITORY
   // =========================================================================
   function buildInvoiceRow(invoiceJson) {
@@ -1132,6 +1293,7 @@
 
       const row = {
         id: String(inv.id),
+        client_id: (inv && inv.clientId) ? String(inv.clientId) : '',
         date: String(inv.date || ''),
         bill_name: String(inv.billName || ''),
         bill_company: String(inv.billCompany || ''),
@@ -1473,6 +1635,8 @@
     replaceAllProjects,
     clearAllProjects,
     deleteProject,
+    loadClients,
+    saveClient,
     storeGet,
     storeSet,
     storeDelete,
@@ -1480,15 +1644,18 @@
     replaceInvoiceKV,
     nextInvoiceSeq,
     mapDbToProject,
+    mapDbToClient,
     updateDOMStatusIndicators
   };
 
-  window.addEventListener('luminosity:session-updated', function (e) {
-    const updatedSession = e && e.detail ? e.detail.session : null;
-    if (updatedSession) {
-      syncSession(updatedSession);
-    }
-  });
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('luminosity:session-updated', function (e) {
+      const updatedSession = e && e.detail ? e.detail.session : null;
+      if (updatedSession) {
+        syncSession(updatedSession);
+      }
+    });
+  }
 
   // Auto-run initialization when DOM is ready
   if (document.readyState === 'loading') {

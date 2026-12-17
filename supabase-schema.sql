@@ -17,10 +17,31 @@ create table if not exists public.studio_profiles (
 create index if not exists idx_studio_profiles_studio_user_id on public.studio_profiles(studio_user_id);
 create index if not exists idx_studio_profiles_created_at on public.studio_profiles(created_at desc, studio_user_id asc);
 
--- 2. PROJECTS TABLE
+-- 2. CLIENTS TABLE
+create table if not exists public.clients (
+    id text not null,                                    -- e.g. 'cli_muefn48ntvpef'
+    user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+    name text not null,                                  -- Client full name
+    company text default '',                             -- Studio / Company / Agency
+    email text default '',                               -- Contact email
+    phone text default '',                               -- Contact phone
+    notes text default '',                               -- Billing address & notes
+    created_at bigint default (extract(epoch from now()) * 1000)::bigint,
+    updated_at bigint default (extract(epoch from now()) * 1000)::bigint,
+    primary key (user_id, id)
+);
+
+alter table public.clients add column if not exists user_id uuid references auth.users(id) on delete cascade;
+
+create index if not exists idx_clients_user_id on public.clients(user_id);
+create index if not exists idx_clients_name on public.clients(name);
+create index if not exists idx_clients_updated_at on public.clients(updated_at desc);
+
+-- 3. PROJECTS TABLE
 create table if not exists public.projects (
     id text not null,                                    -- e.g. 'prj_muefn48ntvpef'
     user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+    client_id text default '',                           -- Optional linked client ID (cli_*)
     title text not null,                                 -- Project / Shoot title
     start_date text default '',                          -- YYYY-MM-DD
     end_date text default '',                            -- YYYY-MM-DD
@@ -36,16 +57,19 @@ create table if not exists public.projects (
 );
 
 alter table public.projects add column if not exists user_id uuid references auth.users(id) on delete cascade;
+alter table public.projects add column if not exists client_id text default '';
 
 create index if not exists idx_projects_status on public.projects(status);
 create index if not exists idx_projects_created_at on public.projects(created_at desc);
 create index if not exists idx_projects_updated_at on public.projects(updated_at desc);
 create index if not exists idx_projects_user_id on public.projects(user_id);
+create index if not exists idx_projects_client_id on public.projects(user_id, client_id);
 
--- 3. INVOICES TABLE
+-- 4. INVOICES TABLE
 create table if not exists public.invoices (
     id text not null,                                    -- e.g. 'JUL0171' or 'AUG0113'
     user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+    client_id text default '',                           -- Optional linked client ID (cli_*)
     date text not null,                                  -- YYYY-MM-DD
     bill_name text default '',                           -- Client recipient name
     bill_company text default '',                        -- Client company / organization
@@ -62,9 +86,11 @@ create table if not exists public.invoices (
 );
 
 alter table public.invoices add column if not exists user_id uuid references auth.users(id) on delete cascade;
+alter table public.invoices add column if not exists client_id text default '';
 
 create index if not exists idx_invoices_saved_at on public.invoices(saved_at desc);
 create index if not exists idx_invoices_user_id on public.invoices(user_id);
+create index if not exists idx_invoices_client_id on public.invoices(user_id, client_id);
 
 -- 4. STUDIO KEY-VALUE STORE
 -- Stores studio branding settings, sequence counters, and drafts per user
@@ -89,6 +115,7 @@ declare
     v_owner_email text;
     v_owner_handle text;
     v_owner_display text;
+    v_clients_nulls bigint;
     v_projects_nulls bigint;
     v_invoices_nulls bigint;
     v_kv_nulls bigint;
@@ -106,6 +133,7 @@ begin
     limit 1;
 
     if v_owner_id is not null then
+        update public.clients set user_id = v_owner_id where user_id is null;
         update public.projects set user_id = v_owner_id where user_id is null;
         update public.invoices set user_id = v_owner_id where user_id is null;
         update public.studio_kv set user_id = v_owner_id where user_id is null;
@@ -123,13 +151,41 @@ begin
         on conflict (user_id) do nothing;
     end if;
 
+    execute 'alter table public.clients alter column user_id set default auth.uid()';
     execute 'alter table public.projects alter column user_id set default auth.uid()';
     execute 'alter table public.invoices alter column user_id set default auth.uid()';
     execute 'alter table public.studio_kv alter column user_id set default auth.uid()';
 
+    select count(*) into v_clients_nulls from public.clients where user_id is null;
     select count(*) into v_projects_nulls from public.projects where user_id is null;
     select count(*) into v_invoices_nulls from public.invoices where user_id is null;
     select count(*) into v_kv_nulls from public.studio_kv where user_id is null;
+
+    if v_clients_nulls = 0 then
+        execute 'alter table public.clients alter column user_id set not null';
+
+        v_pk_name := null;
+        v_pk_cols := null;
+        select
+            c.conname,
+            array_agg(a.attname::text order by u.ord)
+        into v_pk_name, v_pk_cols
+        from pg_constraint c
+        join lateral unnest(c.conkey) with ordinality as u(attnum, ord) on true
+        join pg_attribute a on a.attrelid = c.conrelid and a.attnum = u.attnum
+        where c.conrelid = 'public.clients'::regclass
+          and c.contype = 'p'
+        group by c.conname;
+
+        if v_pk_name is null then
+            execute 'alter table public.clients add primary key (user_id, id)';
+        elsif v_pk_cols is distinct from array['user_id', 'id'] then
+            execute format('alter table public.clients drop constraint %I', v_pk_name);
+            execute 'alter table public.clients add primary key (user_id, id)';
+        end if;
+    else
+        raise notice 'public.clients has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run supabase-schema.sql to enforce NOT NULL and composite PK (user_id, id).', v_clients_nulls;
+    end if;
 
     if v_projects_nulls = 0 then
         execute 'alter table public.projects alter column user_id set not null';
@@ -217,6 +273,7 @@ end $$;
 revoke all on schema public from public;
 grant usage on schema public to authenticated, service_role;
 
+revoke all on table public.clients from anon, public;
 revoke all on table public.projects from anon, public;
 revoke all on table public.invoices from anon, public;
 revoke all on table public.studio_kv from anon, public;
@@ -230,11 +287,13 @@ alter default privileges in schema public revoke all on tables from anon, public
 alter default privileges in schema public revoke all on sequences from anon, public;
 alter default privileges in schema public revoke all on functions from anon, public;
 
+grant select, insert, update, delete on table public.clients to authenticated;
 grant select, insert, update, delete on table public.projects to authenticated;
 grant select, insert, update, delete on table public.invoices to authenticated;
 grant select, insert, update, delete on table public.studio_kv to authenticated;
 grant select on table public.studio_profiles to authenticated;
 
+grant all privileges on table public.clients to service_role;
 grant all privileges on table public.projects to service_role;
 grant all privileges on table public.invoices to service_role;
 grant all privileges on table public.studio_kv to service_role;
@@ -243,22 +302,31 @@ grant all privileges on table public.studio_profiles to service_role;
 -- =========================================================================
 -- 7. STRICT PER-USER ROW LEVEL SECURITY (RLS) POLICIES
 -- =========================================================================
+alter table public.clients enable row level security;
 alter table public.projects enable row level security;
 alter table public.invoices enable row level security;
 alter table public.studio_kv enable row level security;
 alter table public.studio_profiles enable row level security;
 
 -- Drop any legacy permissive policies and prior named policies
+drop policy if exists "Allow all operations for anon" on public.clients;
 drop policy if exists "Allow all operations for anon" on public.projects;
 drop policy if exists "Allow all operations for anon" on public.invoices;
 drop policy if exists "Allow all operations for anon" on public.studio_kv;
+drop policy if exists "Allow all access" on public.clients;
 drop policy if exists "Allow all access" on public.projects;
 drop policy if exists "Allow all access" on public.invoices;
 drop policy if exists "Allow all access" on public.studio_kv;
+drop policy if exists "Users manage own clients" on public.clients;
 drop policy if exists "Users manage own projects" on public.projects;
 drop policy if exists "Users manage own invoices" on public.invoices;
 drop policy if exists "Users manage own studio_kv" on public.studio_kv;
 drop policy if exists "Users read own profile" on public.studio_profiles;
+
+create policy "Users manage own clients" on public.clients
+    for all to authenticated
+    using (auth.uid() = user_id)
+    with check (auth.uid() = user_id);
 
 create policy "Users manage own projects" on public.projects
     for all to authenticated
@@ -284,6 +352,13 @@ create policy "Users read own profile" on public.studio_profiles
 -- =========================================================================
 do $$
 begin
+    if not exists (
+        select 1 from pg_publication_tables
+        where pubname = 'supabase_realtime' and tablename = 'clients'
+    ) then
+        alter publication supabase_realtime add table public.clients;
+    end if;
+
     if not exists (
         select 1 from pg_publication_tables
         where pubname = 'supabase_realtime' and tablename = 'projects'
@@ -337,6 +412,85 @@ begin
 end;
 $$;
 
+-- Atomically clear all rows owned by the authenticated user from public.clients
+create or replace function public.clear_all_clients()
+returns void
+language plpgsql
+set search_path = public
+as $$
+declare
+    v_uid uuid := auth.uid();
+begin
+    if v_uid is null then
+        raise exception 'Authentication required';
+    end if;
+
+    delete from public.clients where user_id = v_uid;
+end;
+$$;
+
+-- Atomically replace all rows owned by the authenticated user in public.clients
+create or replace function public.replace_all_clients(p_clients jsonb)
+returns integer
+language plpgsql
+set search_path = public
+as $$
+declare
+    v_uid uuid := auth.uid();
+    v_rows jsonb := coalesce(p_clients, '[]'::jsonb);
+    v_count integer := 0;
+begin
+    if v_uid is null then
+        raise exception 'Authentication required';
+    end if;
+
+    delete from public.clients
+    where user_id = v_uid
+      and id not in (
+        select r.id
+        from jsonb_to_recordset(v_rows) as r(id text)
+        where r.id is not null
+    );
+
+    insert into public.clients (
+        id, user_id, name, company, email, phone, notes, created_at, updated_at
+    )
+    select
+        r.id,
+        v_uid,
+        coalesce(r.name, ''),
+        coalesce(r.company, ''),
+        coalesce(r.email, ''),
+        coalesce(r.phone, ''),
+        coalesce(r.notes, ''),
+        coalesce(r.created_at, (extract(epoch from now()) * 1000)::bigint),
+        coalesce(r.updated_at, (extract(epoch from now()) * 1000)::bigint)
+    from jsonb_to_recordset(v_rows) as r(
+        id text,
+        name text,
+        company text,
+        email text,
+        phone text,
+        notes text,
+        created_at bigint,
+        updated_at bigint
+    )
+    where r.id is not null
+    on conflict (user_id, id) do update set
+        name = excluded.name,
+        company = excluded.company,
+        email = excluded.email,
+        phone = excluded.phone,
+        notes = excluded.notes,
+        created_at = excluded.created_at,
+        updated_at = excluded.updated_at
+    where public.clients.user_id = v_uid;
+
+    get diagnostics v_count = row_count;
+    return v_count;
+end;
+$$;
+
 -- Atomically clear all rows owned by the authenticated user from public.projects
 create or replace function public.clear_all_projects()
 returns void
@@ -378,13 +532,14 @@ begin
     );
 
     insert into public.projects (
-        id, user_id, title, start_date, end_date, deliverables,
+        id, user_id, client_id, title, start_date, end_date, deliverables,
         payment, expenses, expense_items, status,
         payment_records, created_at, updated_at
     )
     select
         r.id,
         v_uid,
+        coalesce(r.client_id, ''),
         coalesce(r.title, ''),
         coalesce(r.start_date, ''),
         coalesce(r.end_date, ''),
@@ -398,6 +553,7 @@ begin
         coalesce(r.updated_at, (extract(epoch from now()) * 1000)::bigint)
     from jsonb_to_recordset(v_rows) as r(
         id text,
+        client_id text,
         title text,
         start_date text,
         end_date text,
@@ -412,6 +568,7 @@ begin
     )
     where r.id is not null
     on conflict (user_id, id) do update set
+        client_id = excluded.client_id,
         title = excluded.title,
         start_date = excluded.start_date,
         end_date = excluded.end_date,
@@ -471,12 +628,13 @@ begin
         updated_at = excluded.updated_at;
 
     insert into public.invoices (
-        id, user_id, date, bill_name, bill_company, bill_phone, bill_email,
+        id, user_id, client_id, date, bill_name, bill_company, bill_phone, bill_email,
         project, items, discount, advance, total, saved_at, updated_at
     )
     select
         r.id,
         v_uid,
+        coalesce(r.client_id, ''),
         coalesce(r.date, ''),
         coalesce(r.bill_name, ''),
         coalesce(r.bill_company, ''),
@@ -491,6 +649,7 @@ begin
         now()
     from jsonb_to_recordset(v_inv) as r(
         id text,
+        client_id text,
         date text,
         bill_name text,
         bill_company text,
@@ -505,6 +664,7 @@ begin
     )
     where r.id is not null
     on conflict (user_id, id) do update set
+        client_id = excluded.client_id,
         date = excluded.date,
         bill_name = excluded.bill_name,
         bill_company = excluded.bill_company,
@@ -546,12 +706,13 @@ begin
 
     if p_invoice is not null and nullif(p_invoice->>'id', '') is not null then
         insert into public.invoices (
-            id, user_id, date, bill_name, bill_company, bill_phone, bill_email,
+            id, user_id, client_id, date, bill_name, bill_company, bill_phone, bill_email,
             project, items, discount, advance, total, saved_at, updated_at
         )
         values (
             p_invoice->>'id',
             v_uid,
+            coalesce(p_invoice->>'client_id', ''),
             coalesce(p_invoice->>'date', ''),
             coalesce(p_invoice->>'bill_name', ''),
             coalesce(p_invoice->>'bill_company', ''),
@@ -566,6 +727,7 @@ begin
             now()
         )
         on conflict (user_id, id) do update set
+            client_id = excluded.client_id,
             date = excluded.date,
             bill_name = excluded.bill_name,
             bill_company = excluded.bill_company,
@@ -607,6 +769,8 @@ end;
 $$;
 
 revoke all on function public.next_invoice_seq(text) from anon, public;
+revoke all on function public.clear_all_clients() from anon, public;
+revoke all on function public.replace_all_clients(jsonb) from anon, public;
 revoke all on function public.clear_all_projects() from anon, public;
 revoke all on function public.replace_all_projects(jsonb) from anon, public;
 revoke all on function public.replace_invoice_kv(jsonb, jsonb, boolean) from anon, public;
@@ -614,6 +778,8 @@ revoke all on function public.upsert_invoice_kv(text, text, jsonb) from anon, pu
 revoke all on function public.delete_invoice_kv(text, text) from anon, public;
 
 grant execute on function public.next_invoice_seq(text) to authenticated, service_role;
+grant execute on function public.clear_all_clients() to authenticated, service_role;
+grant execute on function public.replace_all_clients(jsonb) to authenticated, service_role;
 grant execute on function public.clear_all_projects() to authenticated, service_role;
 grant execute on function public.replace_all_projects(jsonb) to authenticated, service_role;
 grant execute on function public.replace_invoice_kv(jsonb, jsonb, boolean) to authenticated, service_role;
