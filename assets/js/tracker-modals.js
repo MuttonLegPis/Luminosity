@@ -60,10 +60,17 @@
     if (!p) return;
     const { start } = getProjectDates(p);
     const paid = getProjectPaidTotal(p);
+    const linkedClient = (p.clientId && typeof T.getClientById === 'function')
+      ? T.getClientById(p.clientId)
+      : null;
     const payload = {
       projectId: p.id,
+      clientId: p.clientId || '',
       title: p.title,
-      clientName: p.title,
+      clientName: (linkedClient && linkedClient.name) ? linkedClient.name : p.title,
+      company: (linkedClient && linkedClient.company) ? linkedClient.company : '',
+      phone: (linkedClient && linkedClient.phone) ? linkedClient.phone : '',
+      email: (linkedClient && linkedClient.email) ? linkedClient.email : '',
       deliverables: p.deliverables || '',
       projectScope: p.deliverables ? `${p.title}\nScope: ${p.deliverables}` : p.title,
       date: start || new Date().toISOString().slice(0, 10),
@@ -102,6 +109,24 @@
 
   let dropletOpenTimer = null;
   let dropletCloseTimer = null;
+  let lastAutoClientTitle = '';
+
+  function handleProjectClientSelectChange() {
+    const selectedId = dom.projectClientSelect ? dom.projectClientSelect.value : '';
+    if (T.clients && typeof T.clients.updateProjectClientHint === 'function') {
+      T.clients.updateProjectClientHint(selectedId);
+    }
+    const client = (selectedId && typeof T.getClientById === 'function') ? T.getClientById(selectedId) : null;
+    if (client && dom.titleInput) {
+      const current = dom.titleInput.value.trim();
+      if (!current || current === lastAutoClientTitle) {
+        dom.titleInput.value = client.name || '';
+        lastAutoClientTitle = client.name || '';
+      }
+    } else if (!client) {
+      lastAutoClientTitle = '';
+    }
+  }
 
   function openDropletModal() {
     clearTimeout(dropletCloseTimer);
@@ -153,6 +178,33 @@
     dom.modalStartDate.value = '';
     dom.modalEndDate.value = '';
     dom.modalEndDate.min = '';
+    lastAutoClientTitle = '';
+    if (T.clients && typeof T.clients.populateProjectClientSelect === 'function') {
+      T.clients.populateProjectClientSelect('');
+    }
+    updateModalCalculations();
+    openDropletModal();
+    setTimeout(() => dom.titleInput.focus(), 400);
+  };
+
+  window.openNewProjectForClient = function (clientId) {
+    state.editingId = null;
+    dom.modalTitle.textContent = 'New Project';
+    dom.projectForm.reset();
+    dom.expenseItemsContainer.innerHTML = '';
+    setModalStatus('upcoming');
+    dom.modalStartDate.value = '';
+    dom.modalEndDate.value = '';
+    dom.modalEndDate.min = '';
+    lastAutoClientTitle = '';
+    if (T.clients && typeof T.clients.populateProjectClientSelect === 'function') {
+      T.clients.populateProjectClientSelect(clientId || '');
+    }
+    const client = (clientId && typeof T.getClientById === 'function') ? T.getClientById(clientId) : null;
+    if (client && dom.titleInput) {
+      dom.titleInput.value = client.name || '';
+      lastAutoClientTitle = client.name || '';
+    }
     updateModalCalculations();
     openDropletModal();
     setTimeout(() => dom.titleInput.focus(), 400);
@@ -164,6 +216,11 @@
     state.editingId = id;
     dom.modalTitle.textContent = 'Edit Project';
     dom.titleInput.value = p.title || '';
+    const linkedClient = (p.clientId && typeof T.getClientById === 'function') ? T.getClientById(p.clientId) : null;
+    lastAutoClientTitle = (linkedClient && p.title === linkedClient.name) ? linkedClient.name : '';
+    if (T.clients && typeof T.clients.populateProjectClientSelect === 'function') {
+      T.clients.populateProjectClientSelect(p.clientId || '');
+    }
     dom.deliverablesInput.value = p.deliverables || '';
     dom.paymentInput.value = p.payment || '';
     const { start, end } = getProjectDates(p);
@@ -189,6 +246,10 @@
     state.editingId = null;
     dom.modalTitle.textContent = 'Duplicate Project';
     dom.titleInput.value = (p.title || '') + ' (Copy)';
+    lastAutoClientTitle = '';
+    if (T.clients && typeof T.clients.populateProjectClientSelect === 'function') {
+      T.clients.populateProjectClientSelect(p.clientId || '');
+    }
     dom.deliverablesInput.value = p.deliverables || '';
     dom.paymentInput.value = p.payment || '';
     const { start, end } = getProjectDates(p);
@@ -748,8 +809,10 @@
     dom.paymentsModalOverlay.classList.remove('open');
     dom.invoiceModalOverlay.classList.remove('open');
     dom.shortcutsModalOverlay.classList.remove('open');
+    if (dom.clientModalOverlay) dom.clientModalOverlay.classList.remove('open');
     document.body.classList.remove('modal-open');
     state.editingId = null;
+    state.editingClientId = null;
     dom.fabBtn.classList.remove('hidden-state');
   }
   window.closeAllModals = closeAllModalsInternal;
@@ -758,6 +821,7 @@
     triggerDropletSplash,
     openDropletModal,
     closeDropletModal,
+    handleProjectClientSelectChange,
     addExpenseItemRow,
     getModalExpenseItems,
     updateModalCalculations,

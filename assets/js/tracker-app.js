@@ -28,6 +28,7 @@
 
   const {
     closeDropletModal,
+    handleProjectClientSelectChange,
     addExpenseItemRow,
     getModalExpenseItems,
     updateModalCalculations,
@@ -71,6 +72,7 @@
     e.preventDefault();
     const title = dom.titleInput.value.trim();
     if (!title) { showToast('Project title / client is required', 'error'); return; }
+    const clientId = dom.projectClientSelect ? dom.projectClientSelect.value : '';
     const startDate = dom.modalStartDate.value || '';
     const endDate = dom.modalEndDate.value || startDate;
     const deliverables = dom.deliverablesInput.value.trim();
@@ -85,6 +87,7 @@
       if (p) {
         Object.assign(p, {
           title,
+          clientId,
           startDate,
           endDate,
           deliverables,
@@ -101,6 +104,7 @@
       const newProject = {
         id: uid(),
         title,
+        clientId,
         startDate,
         endDate,
         deliverables,
@@ -131,6 +135,7 @@
   $('#modalCancelBtn').addEventListener('click', closeDropletModal);
   $('#addExpenseItemBtn').addEventListener('click', () => addExpenseItemRow('', ''));
   dom.paymentInput.addEventListener('input', updateModalCalculations);
+  dom.projectClientSelect?.addEventListener('change', handleProjectClientSelectChange);
   $$('.status-opt').forEach(b => b.addEventListener('click', () => setModalStatus(b.dataset.status)));
 
   // Table Column Sort Click Handlers
@@ -251,6 +256,29 @@
       dom.searchInput.focus();
     });
   }
+
+  let clientSearchDebounceTimer = null;
+  dom.clientSearchInput?.addEventListener('input', e => {
+    state.clientSearchQuery = e.target.value;
+    if (dom.clientSearchClearBtn) {
+      dom.clientSearchClearBtn.style.display = dom.clientSearchInput.value ? 'inline-flex' : 'none';
+    }
+    clearTimeout(clientSearchDebounceTimer);
+    clientSearchDebounceTimer = setTimeout(() => {
+      if (T.clients && typeof T.clients.renderClients === 'function') {
+        T.clients.renderClients();
+      }
+    }, 150);
+  });
+  dom.clientSearchClearBtn?.addEventListener('click', () => {
+    clearTimeout(clientSearchDebounceTimer);
+    if (dom.clientSearchInput) dom.clientSearchInput.value = '';
+    state.clientSearchQuery = '';
+    if (T.clients && typeof T.clients.renderClients === 'function') {
+      T.clients.renderClients();
+    }
+    dom.clientSearchInput?.focus();
+  });
 
   function handleCustomDateInput() {
     $$('button[data-range-preset]').forEach(b => b.classList.remove('active'));
@@ -453,6 +481,37 @@
       T.clients.handleClientFormSubmit(e);
     }
   });
+  [dom.clientNameInput, dom.clientEmailInput].forEach(el => {
+    el?.addEventListener('input', () => {
+      el.classList.remove('has-error');
+      if (dom.clientFormError && dom.clientFormError.classList.contains('visible')) {
+        dom.clientFormError.textContent = '';
+        dom.clientFormError.classList.remove('visible');
+      }
+    });
+  });
+
+  dom.clientsView?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const clientId = btn.dataset.clientId;
+    switch (action) {
+      case 'new-project-for-client':
+        if (window.openNewProjectForClient) window.openNewProjectForClient(clientId);
+        break;
+      case 'edit-client':
+        if (T.clients && typeof T.clients.openClientModal === 'function') {
+          T.clients.openClientModal(clientId);
+        }
+        break;
+      case 'delete-client':
+        if (T.clients && typeof T.clients.confirmDeleteClient === 'function') {
+          T.clients.confirmDeleteClient(clientId);
+        }
+        break;
+    }
+  });
 
   dom.paymentsModalOverlay.addEventListener('click', e => {
     const btn = e.target.closest('[data-action]');
@@ -547,7 +606,7 @@
       if (state.currentView === 'table' || state.currentView === 'grid') state.lastListView = state.currentView;
       renderAll();
     }
-    if ((e.key === 'n' || e.key === 'N') && !document.activeElement.closest('input, textarea, select') && !dom.dropletOverlay.classList.contains('open') && !dom.paymentsModalOverlay.classList.contains('open') && !dom.paymentLedgerModalOverlay.classList.contains('open')) {
+    if ((e.key === 'n' || e.key === 'N') && !document.activeElement.closest('input, textarea, select') && !dom.dropletOverlay.classList.contains('open') && !dom.paymentsModalOverlay.classList.contains('open') && !dom.paymentLedgerModalOverlay.classList.contains('open') && !(dom.clientModalOverlay && dom.clientModalOverlay.classList.contains('open'))) {
       e.preventDefault();
       window.openNewProjectModal();
     }
@@ -582,6 +641,8 @@
         closeAllModalsInternal();
       } else if (action === 'execute-delete' && window.executeDelete) {
         window.executeDelete(btn.dataset.projectId);
+      } else if (action === 'execute-delete-client' && T.clients && typeof T.clients.executeDeleteClient === 'function') {
+        T.clients.executeDeleteClient(btn.dataset.clientId);
       } else if (action === 'execute-reset' && window.executeReset) {
         window.executeReset();
       }

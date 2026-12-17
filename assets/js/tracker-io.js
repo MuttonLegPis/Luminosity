@@ -22,7 +22,9 @@
     getProjectExpensesTotal,
     compareProjectsByIdOrder,
     buildProjectSeqMap,
+    clientUid,
     saveProjects,
+    saveClients,
     showToast
   } = T;
 
@@ -145,22 +147,35 @@
       } catch (e) {}
     }
 
+    let clientsList = Array.isArray(state.clients) ? state.clients : [];
+    if (window.StudioDB && typeof window.StudioDB.loadClients === 'function') {
+      try {
+        const cloudClients = await window.StudioDB.loadClients();
+        if (Array.isArray(cloudClients)) {
+          clientsList = cloudClients;
+          state.clients = cloudClients;
+        }
+      } catch (e) {}
+    }
+
     const invoiceData = await getInvoiceDatabaseBackup();
     const invoiceCount = getInvoiceCountFromBackup(invoiceData);
     const hasProjects = projectsList.length > 0;
+    const hasClients = clientsList.length > 0;
     const hasInvoices = Object.keys(invoiceData).length > 0;
 
-    if (!hasProjects && !hasInvoices) {
-      showToast('No project or invoice data to export', 'error');
+    if (!hasProjects && !hasClients && !hasInvoices) {
+      showToast('No project, client, or invoice data to export', 'error');
       return;
     }
 
     const exportPayload = {
       app: 'luminosity-studio-suite',
-      version: 6,
+      version: 7,
       exportedAt: new Date().toISOString(),
       projects: projectsList,
       shoots: projectsList,
+      clients: clientsList,
       invoicesData: invoiceData,
       data: invoiceData
     };
@@ -176,6 +191,7 @@
 
     const summaryParts = [];
     if (hasProjects) summaryParts.push(`${projectsList.length} project${projectsList.length === 1 ? '' : 's'}`);
+    if (hasClients) summaryParts.push(`${clientsList.length} client${clientsList.length === 1 ? '' : 's'}`);
     if (invoiceCount > 0) summaryParts.push(`${invoiceCount} invoice${invoiceCount === 1 ? '' : 's'}`);
     else if (hasInvoices) summaryParts.push('invoice database');
 
@@ -273,6 +289,34 @@
     });
   }
 
+  function normalizeImportedClients(list, existingIds, mode) {
+    const ids = existingIds instanceof Set ? existingIds : new Set();
+    const genId = typeof clientUid === 'function'
+      ? clientUid
+      : () => 'cli_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    const out = [];
+    list.forEach(c => {
+      const copy = Object.assign({}, c);
+      const rawId = typeof copy.id === 'string' ? copy.id.trim() : '';
+      if (mode === 'merge') {
+        if (rawId && ids.has(rawId)) return;
+        copy.id = rawId || genId();
+      } else {
+        copy.id = (!rawId || ids.has(rawId)) ? genId() : rawId;
+      }
+      ids.add(copy.id);
+      copy.name = String(copy.name || '').trim();
+      copy.company = String(copy.company || '').trim();
+      copy.email = String(copy.email || '').trim();
+      copy.phone = String(copy.phone || '').trim();
+      copy.notes = String(copy.notes || '').trim();
+      copy.createdAt = Number(copy.createdAt) || Date.now();
+      copy.updatedAt = Number(copy.updatedAt) || Date.now();
+      out.push(copy);
+    });
+    return out;
+  }
+
   function handleBackupFileChange(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -286,25 +330,31 @@
         const list = Array.isArray(rawList)
           ? rawList.filter(p => p && typeof p === 'object' && !Array.isArray(p))
           : [];
+        const rawClients = (data && typeof data === 'object' && Array.isArray(data.clients))
+          ? data.clients
+          : [];
+        const clientsList = rawClients.filter(c => c && typeof c === 'object' && !Array.isArray(c));
         const invoiceData = (data && typeof data === 'object')
-          ? (data.invoicesData || data.data || (!Array.isArray(data) && !data.projects && !data.shoots ? data : null))
+          ? (data.invoicesData || data.data || (!Array.isArray(data) && !data.projects && !data.shoots && !data.clients ? data : null))
           : null;
         const invoiceCount = getInvoiceCountFromBackup(invoiceData);
         const hasProjects = list.length > 0;
+        const hasClients = clientsList.length > 0;
         const hasInvoices = invoiceData && Object.keys(invoiceData).length > 0;
 
-        if (!hasProjects && !hasInvoices) {
-          throw new Error('File contains no projects or invoice data');
+        if (!hasProjects && !hasClients && !hasInvoices) {
+          throw new Error('File contains no projects, clients, or invoice data');
         }
         closeAllModalsInternal();
 
         const countParts = [];
         if (hasProjects) countParts.push(`<strong>${list.length} project${list.length === 1 ? '' : 's'}</strong>`);
+        if (hasClients) countParts.push(`<strong>${clientsList.length} client${clientsList.length === 1 ? '' : 's'}</strong>`);
         if (invoiceCount > 0) countParts.push(`<strong>${invoiceCount} invoice${invoiceCount === 1 ? '' : 's'}</strong>`);
         else if (hasInvoices) countParts.push('<strong>invoice database</strong>');
 
         dom.confirmTitle.textContent = 'Import Studio Backup';
-        dom.confirmMessage.innerHTML = `<p>Found ${countParts.join(' and ')} in the backup file.</p><p style="color:var(--text-secondary);font-size:12.5px;margin-top:6px;">Choose whether to merge records with existing data or replace everything.</p>`;
+        dom.confirmMessage.innerHTML = `<p>Found ${countParts.join(', ')} in the backup file.</p><p style="color:var(--text-secondary);font-size:12.5px;margin-top:6px;">Choose whether to merge records with existing data or replace everything.</p>`;
         dom.confirmButtons.innerHTML = `
           <button type="button" class="btn btn-ghost" data-action="close-all-modals">Cancel</button>
           <button type="button" class="btn btn-primary" id="mergeBtn">Merge with Existing</button>
@@ -315,6 +365,7 @@
 
         $('#mergeBtn').onclick = async () => {
           let prjOk = true;
+          let cliOk = true;
           let invRes = { cloudSynced: true };
           if (hasProjects) {
             const ids = new Set(state.projects.map(p => (p && typeof p.id === 'string' ? p.id.trim() : '')).filter(Boolean));
@@ -322,13 +373,28 @@
             state.projects = state.projects.concat(prepared);
             prjOk = await saveProjects();
           }
+          if (hasClients) {
+            const existingClients = Array.isArray(state.clients) ? state.clients : [];
+            const clientIds = new Set(existingClients.map(c => (c && typeof c.id === 'string' ? c.id.trim() : '')).filter(Boolean));
+            const preparedClients = normalizeImportedClients(clientsList, clientIds, 'merge');
+            state.clients = existingClients.concat(preparedClients);
+            if (typeof saveClients === 'function') {
+              cliOk = await saveClients();
+            } else if (window.StudioDB && typeof window.StudioDB.saveClients === 'function') {
+              cliOk = await window.StudioDB.saveClients(state.clients);
+            }
+          }
           if (hasInvoices) {
             invRes = await restoreInvoiceDatabase(invoiceData, false);
           }
           closeAllModalsInternal();
           renderAll();
-          if (prjOk && invRes.cloudSynced) {
-            showToast(`Merged backup (${hasProjects ? `${list.length} projects` : ''}${hasProjects && hasInvoices ? ', ' : ''}${hasInvoices ? (invoiceCount ? `${invoiceCount} invoices` : 'invoice db') : ''})`, 'success');
+          const mergedParts = [];
+          if (hasProjects) mergedParts.push(`${list.length} projects`);
+          if (hasClients) mergedParts.push(`${clientsList.length} clients`);
+          if (hasInvoices) mergedParts.push(invoiceCount ? `${invoiceCount} invoices` : 'invoice db');
+          if (prjOk && cliOk && invRes.cloudSynced) {
+            showToast(`Merged backup (${mergedParts.join(', ')})`, 'success');
           } else {
             showToast('Merged backup locally, but cloud sync failed', 'error');
           }
@@ -336,6 +402,7 @@
 
         $('#replaceBtn').onclick = async () => {
           let prjOk = true;
+          let cliOk = true;
           let invRes = { cloudSynced: true };
           if (hasProjects) {
             state.projects = normalizeImportedProjects(list, new Set());
@@ -345,13 +412,25 @@
               prjOk = await saveProjects();
             }
           }
+          if (hasClients) {
+            state.clients = normalizeImportedClients(clientsList, new Set(), 'replace');
+            if (window.StudioDB && window.StudioDB.replaceAllClients) {
+              cliOk = await window.StudioDB.replaceAllClients(state.clients);
+            } else if (typeof saveClients === 'function') {
+              cliOk = await saveClients();
+            }
+          }
           if (hasInvoices) {
             invRes = await restoreInvoiceDatabase(invoiceData, true);
           }
           closeAllModalsInternal();
           renderAll();
-          if (prjOk && invRes.cloudSynced) {
-            showToast(`Replaced database (${hasProjects ? `${list.length} projects` : ''}${hasProjects && hasInvoices ? ', ' : ''}${hasInvoices ? (invoiceCount ? `${invoiceCount} invoices` : 'invoice db') : ''})`, 'success');
+          const replacedParts = [];
+          if (hasProjects) replacedParts.push(`${list.length} projects`);
+          if (hasClients) replacedParts.push(`${clientsList.length} clients`);
+          if (hasInvoices) replacedParts.push(invoiceCount ? `${invoiceCount} invoices` : 'invoice db');
+          if (prjOk && cliOk && invRes.cloudSynced) {
+            showToast(`Replaced database (${replacedParts.join(', ')})`, 'success');
           } else {
             showToast('Replaced locally, but cloud sync failed', 'error');
           }
@@ -380,6 +459,7 @@
     restoreInvoiceDatabase,
     exportStudioBackup,
     exportProjectsCsv,
+    handleBackupFileChange,
     bindEvents
   };
 })(window);
