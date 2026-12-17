@@ -31,8 +31,8 @@ Declared values (multiples of 4 only, matching `assets/css/tracker.css` and `ass
 
 | Token | Value | Usage |
 |-------|-------|-------|
-| xs | 4px | Inline icon gaps (`gap: 4px`), progress mini-bar padding (`4px 6px`), compact badge gaps |
-| sm | 8px | Preset chip spacing (`6px`/`8px`), action button gaps, table cell gaps, legend row gaps |
+| xs | 4px | Inline icon gaps (`gap: 4px`), progress mini-bar padding (`4px 8px`), compact badge gaps |
+| sm | 8px | Preset chip spacing (`8px`), action button gaps, table cell gaps, legend row gaps |
 | md | 16px | Card inner gaps, filter bar spacing, modal section spacing, sidebar control groups |
 | lg | 24px | Modal container padding, analytics card padding, empty-state horizontal padding |
 | xl | 32px | Main workspace container padding, A4 sheet inner margins |
@@ -85,8 +85,13 @@ Accent reserved for:
 
 Phase 2 introduces zero new pages or visual redesigns. It hardens existing Tracker (`tracker.html`, `assets/js/tracker-*.js`) and Invoice Studio (`invoices.html`, `assets/js/invoices.js`) interaction contracts:
 
+- **Primary Visual Focal Points:**
+  - **Tracker (`tracker.html`):** Top-aligned KPI & filter summary strip anchoring the active project ledger (`#tableView` / `#gridView` / `#statsView`) and the floating `#fabBtn` (`New Project`) primary CTA at bottom center.
+  - **Invoice Studio (`invoices.html`):** Centered live A4 `#sheet` invoice preview (or `#stageDatabaseView` table when the Database tab is active), paired with the right-hand editor/export sidebar.
+
 ### 1. Delegated `data-*` Event Controls & Semantic Accessibility (`SEC-02`)
 - **Zero Inline `onclick` Attributes:** No HTML element in `tracker.html`, `invoices.html`, or templates rendered by `assets/js/tracker-render.js`, `assets/js/tracker-modals.js`, `assets/js/tracker-io.js`, or `assets/js/tracker-app.js` may use `onclick="..."`. All triggers bind via `escapeHTML()`-escaped `data-action` plus typed resource attributes (`data-project-id`, `data-payment-id`, `data-picker-id`, `data-status`, `data-preset`) handled by delegated `click` listeners on stable parent containers (`#tableView`, `#gridView`, `#paymentLedgerModal`, `#paymentsModal`, `#invoiceModal`, `#confirmModal`, `#dropletOverlay`, and document-level modal/strip handlers).
+- **Icon-Only Control `aria-label` Fallbacks:** Every standalone icon-only button—including `.modal-close` (`aria-label="Close dialog"`), `#searchClearBtn` (`aria-label="Clear search"`), status square triggers (`aria-label="Change project status"`), duplicate/delete row icon buttons (`aria-label="Duplicate project"`, `aria-label="Delete project"`, `aria-label="Delete payment record"`), and `.btn-icon-del`—must expose an explicit `aria-label` attribute (in addition to `title`) so screen readers announce control purpose without relying on glyph text (`×`) or SVG icons.
 - **Button Semantics for Previously Clickable Non-Buttons:**
   - `.pay-progress-mini` in table rows and grid cards (`tracker-render.js`) converts from `<div onclick="...">` to `<button type="button" class="pay-progress-mini" data-action="open-payment-recorder" data-project-id="...">` with reset button styles (`background: transparent; border: none; text-align: left; width: 100%; font: inherit;`) and `:focus-visible` `2px` `--accent` outline so Space/Enter opens the payment ledger cleanly.
   - `.expense-breakdown-title` in grid cards (`tracker-render.js`) converts from `<div onclick="...">` to `<button type="button" class="expense-breakdown-title" data-action="toggle-expense-accordion" aria-expanded="true">` with reset button styles (`background: transparent; border: none; width: 100%; padding: 0; font: inherit;`) toggling `aria-expanded` alongside `.collapsed` / `.hidden-exp`.
