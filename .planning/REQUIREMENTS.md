@@ -16,7 +16,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **FIX-05**: Route full JSON backup exports through `StudioDB` (`listAllKeys`, `storeGet`, `loadProjects`) so cloud-only records are included (`tracker.html`, `assets/js/invoices.js`)
 - [ ] **FIX-06**: Fix `ensureReady()` so callers in `'syncing'` or `'error'` states wait or retry properly instead of resolving a stale `initPromise` (`assets/js/db.js`)
 - [ ] **FIX-07**: Make monthly invoice sequence generation atomic and collision-safe across concurrent sessions (`assets/js/invoices.js`, `supabase-schema.sql`)
-- [ ] **FIX-08**: Fix encoding artifact (`?`) in the analytics pie chart readout (`tracker.html`)
+- [x] **FIX-08**: Fix encoding artifact (`?`) in the analytics pie chart readout (`tracker.html`)
 - [ ] **FIX-09**: Consolidate triple-redundant `localStorage` project keys (`projects-data`, `shoots-data`, `projects-data-backup`) into a single canonical cache with one-time migration (`assets/js/db.js`, `tracker.html`)
 - [ ] **FIX-10**: Make destructive cloud replacements (`clearAllProjects`, `replaceAllProjects`, `replaceInvoiceKV`) and dual-store invoice writes transactional via PostgreSQL RPCs, and replace the blind 2.5s `SELF_ECHO_WINDOW_MS` with per-tab client ID / revision checks (`assets/js/db.js`, `supabase-schema.sql`)
 - [ ] **FIX-11**: Fix performance bottlenecks: single-row `saveProject()`, incremental realtime payload updates, active-view-only rendering with debounced search, `URL.revokeObjectURL()` cleanup, and conditional Database tab re-renders (`tracker.html`, `assets/js/db.js`, `assets/js/invoices.js`)
@@ -76,7 +76,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FIX-05 | Phase 2 | Pending |
 | FIX-06 | Phase 2 | Pending |
 | FIX-07 | Phase 2 | Pending |
-| FIX-08 | Phase 2 | Pending |
+| FIX-08 | Phase 2 | Complete |
 | FIX-09 | Phase 2 | Pending |
 | FIX-10 | Phase 2 | Pending |
 | FIX-11 | Phase 2 | Pending |
