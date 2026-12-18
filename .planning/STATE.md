@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 4
 current_phase_name: Mobile Experience, Navigation Flow & Audio Feedback
 status: executing
-stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-12-17T22:50:22.050Z"
+stopped_at: Completed 04-02-PLAN.md
+last_updated: "2026-12-18T02:48:51.467Z"
 last_activity: 2026-12-17
 last_activity_desc: Phase 4 execution started
-state_head: 4b59ee68485cd54cfaa606ed1bb4049f436c01cc
+state_head: 7f366e4f30b77b05812cc150e5de1d26474f1231
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 11
-  completed_plans: 9
+  completed_plans: 10
   percent: 75
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-12-17)
 ## Current Position
 
 Phase: 4 (Mobile Experience, Navigation Flow & Audio Feedback) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-12-17 — Phase 4 execution started
 
@@ -67,6 +67,7 @@ Progress: [████████░░] 75%
 | Phase 03 P02 | 4 min | 2 tasks | 8 files |
 | Phase 03 P03 | 2 min | 2 tasks | 6 files |
 | Phase 04 P01 | 2 min | 2 tasks | 3 files |
+| Phase 04 P02 | 3 min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -99,6 +100,9 @@ Recent decisions affecting current work:
 - [Phase 04]: Persist UI sound state in browser-level localStorage ('luminosity:sound_enabled' with 'luminosity:audio_enabled' fallback) and optional StudioDB 'audio:prefs' sync so mute preferences survive logout
 - [Phase 04]: Enforce >= 50ms per-cue cooldowns, max 6 concurrent voices, and <= 0.06 gain (<= 0.03 for 'nav') in LuminosityAudio with silent no-op fallback when AudioContext is missing or throws
 - [Phase 04]: Contain fixed ambient backdrops inside overflow-hidden .ambient-backdrop while converting index.html and admin.html to scrollable min-height: 100dvh viewports with >= 44px touch targets
+- [Phase 04]: Allowlist window.location.hash and sessionStorage view names via HASH_TO_VIEW and VALID_TRACKER_VIEWS instead of passing arbitrary hash fragments to DOM selectors
+- [Phase 04]: Clear luminosity:tracker:view inside LuminosityAuth.clearSession() so logging out resets remembered tab state
+- [Phase 04]: Hide hover-only .right-edge-strip below 860px and expose #mobileInvoiceNavBtn (44px header pill) for touch-accessible Invoice Studio navigation
 
 ### Pending Todos
 
@@ -123,6 +127,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-17T22:50:21.856Z
-Stopped at: Completed 04-01-PLAN.md
+Last session: 2026-12-18T02:48:51.213Z
+Stopped at: Completed 04-02-PLAN.md
 Resume file: None
