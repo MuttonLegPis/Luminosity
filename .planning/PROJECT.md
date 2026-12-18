@@ -24,16 +24,13 @@ Each studio user can securely log in to manage their own projects, clients, paym
 - ✓ Pinned CDN SRI hashes, CSP/HSTS/Referrer-Policy headers (`vercel.json`), and env-only `/api/config` (`SEC-04`, `SEC-05`) — Phase 1
 - ✓ Sync reliability, transactional RPCs, atomic invoice sequences, active-view rendering, `SEC-01` logo sanitization, `SEC-02` delegated `data-action` event handling, and `SEC-03` CSV formula neutralization (`FIX-02`–`FIX-11`, `SEC-01`–`SEC-03`) — Quick Task `261216-lwt` & Phase 2
 - ✓ Personal Client Directory CRUD (`public.clients` + RLS/Realtime + Tracker `Clients` tab + Project/Invoice linking) and Shoot & Delivery Reminders Tray (`QOL-01`, `QOL-02`) — Phase 3
+- ✓ Mobile layout optimization across Portal, Admin, Tracker, and Invoice Studio including `<= 900px` Controls/Preview switcher & scaled A4 `#sheet` (`QOL-03`) — Phase 4
+- ✓ Safe reload-proof cross-page invoice handoff (`incoming_project` with `stagedAt`, preserved until save/clear) and persistent view hash navigation (`QOL-04`) — Phase 4
+- ✓ Configurable synthesized Web Audio API UI feedback (`assets/js/audio.js`) enabled by default with persistent mute toggle across Portal, Tracker, and Invoice Studio (`QOL-05`) — Phase 4
 
 ### Active
 
-- [ ] Optimize mobile layout across Portal, Tracker, and Invoice Studio (`QOL-03`)
-- [ ] Optimize UI navigation flow and safe cross-page invoice handoff (`QOL-04`)
-- [ ] Add configurable synthesized UI audio feedback (`QOL-05`)
-- [ ] Add Client Management (client directory CRUD linked to projects and invoices)
-- [ ] Add Shoot Reminders (upcoming/overdue shoot & delivery alerts/notifications)
-- [ ] Optimize mobile layout across Portal, Tracker, and Invoice Studio
-- [ ] Optimize UI navigation flow and add configurable UI audio feedback (UI sounds)
+*(All v1 active requirements validated across Phases 1–4.)*
 
 ### Out of Scope
 
@@ -82,4 +79,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-17 after Phase 3*
+*Last updated: 2026-12-18 after Phase 4*
