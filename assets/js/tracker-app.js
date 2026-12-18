@@ -134,10 +134,14 @@
       savedProject = newProject;
       showToast('New project created successfully', 'success');
     }
+    let saveOk = false;
     if (savedProject) {
-      await saveProject(savedProject);
+      saveOk = await saveProject(savedProject);
     } else {
-      await saveProjects();
+      saveOk = await saveProjects();
+    }
+    if (saveOk !== false && window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('save');
     }
     closeDropletModal();
     renderAll();
@@ -176,7 +180,9 @@
       state.lastListView = state.currentView;
     }
     if (typeof persistActiveView === 'function') persistActiveView(state.currentView);
-    playAudioCue('nav');
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('nav');
+    }
     renderAll();
   });
 
@@ -191,7 +197,9 @@
       state.currentView = 'stats';
     }
     if (typeof persistActiveView === 'function') persistActiveView(state.currentView);
-    playAudioCue('nav');
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('nav');
+    }
     renderAll();
   });
 
@@ -206,7 +214,9 @@
       state.currentView = 'clients';
     }
     if (typeof persistActiveView === 'function') persistActiveView(state.currentView);
-    playAudioCue('nav');
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('nav');
+    }
     renderAll();
   });
 
