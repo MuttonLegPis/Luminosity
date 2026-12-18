@@ -128,7 +128,13 @@
     if (dom.remindersBtn) {
       dom.remindersBtn.setAttribute('aria-expanded', String(next));
     }
+    if (typeof document !== 'undefined' && document.body && document.body.classList) {
+      document.body.classList.toggle('reminders-open', next);
+    }
     if (next) {
+      if (T.render && typeof T.render.closeStatusFilterDropdown === 'function') {
+        T.render.closeStatusFilterDropdown();
+      }
       renderReminders();
       if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
         window.LuminosityAudio.play('reminder');
@@ -140,6 +146,9 @@
     if (!state.isRemindersTrayOpen && (!dom.remindersTray || dom.remindersTray.hidden)) {
       state.isRemindersTrayOpen = false;
       if (dom.remindersBtn) dom.remindersBtn.setAttribute('aria-expanded', 'false');
+      if (typeof document !== 'undefined' && document.body && document.body.classList) {
+        document.body.classList.remove('reminders-open');
+      }
       return;
     }
     toggleRemindersTray(false);
