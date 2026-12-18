@@ -246,7 +246,7 @@
           const row = document.createElement('div');
           row.className = 'item-row';
           row.innerHTML = `
-        ${invoice.items.length > 1 ? '<button class="remove-item" data-idx="' + idx + '" title="Remove item">&times;</button>' : ''}
+        ${invoice.items.length > 1 ? '<button type="button" class="remove-item" data-idx="' + idx + '" title="Remove item" aria-label="Remove line item">&times;</button>' : ''}
         <div class="field-group">
           <label class="field-label">Description</label>
           <input type="text" class="item-desc" data-idx="${idx}" value="${escapeHtml(item.description)}" placeholder="e.g. DOP services - shoot day">
@@ -396,12 +396,17 @@
         }
 
         clearTimeout(draftSaveTimer);
+        draftSaveTimer = null;
         if (suppressDraftAutosave || (options && options.skipDraftSave)) {
           return;
         }
         draftSaveTimer = setTimeout(async () => {
+          draftSaveTimer = null;
           if (invoice.id && !suppressDraftAutosave) {
-            await storeSet('invoice:draft', JSON.stringify(invoice));
+            const committed = await storeSet('invoice:draft', JSON.stringify(invoice));
+            if (committed === true) {
+              clearIncomingProjectStaging();
+            }
           }
         }, 1000);
       }
@@ -907,7 +912,11 @@
         const histOk = await storeSet('invoice-history', JSON.stringify(index));
         const invOk = await storeSet('invoice:' + invoice.id, JSON.stringify(invoice));
         await updateSidebarSummary();
-        return Boolean(histOk && invOk);
+        const savedOk = Boolean(histOk && invOk);
+        if (savedOk) {
+          clearIncomingProjectStaging();
+        }
+        return savedOk;
       }
 
       async function updateSidebarSummary() {
@@ -1256,6 +1265,7 @@
         };
         invoice.id = await generateInvoiceId(invoice.date);
         await storeDelete('invoice:draft');
+        clearIncomingProjectStaging();
         applyInvoiceToForm();
         renderItemRows();
         renderPreview();
@@ -1263,6 +1273,7 @@
 
       function bindToolbar() {
         document.getElementById('leftTrackerStrip')?.addEventListener('click', window.slideTransitionToTracker);
+        document.getElementById('sidebarTrackerNavBtn')?.addEventListener('click', window.slideTransitionToTracker);
         document.getElementById('btnNewInvoiceTop')?.addEventListener('click', startNewInvoice);
         document.getElementById('btnNewInvoiceMain')?.addEventListener('click', startNewInvoice);
         document.getElementById('btnPrint')?.addEventListener('click', async () => {
@@ -1329,15 +1340,61 @@
         });
       }
 
-      window.slideTransitionToTracker = function(e) {
+      function clearIncomingProjectStaging(incomingLsKey) {
+        try {
+          const lsKey = incomingLsKey || getScopedStorageKey('invoiceApp:incoming_project');
+          if (lsKey && typeof localStorage !== 'undefined' && localStorage) {
+            localStorage.removeItem(lsKey);
+          }
+        } catch (e) {}
+        try {
+          if (typeof sessionStorage !== 'undefined' && sessionStorage) {
+            sessionStorage.removeItem('invoiceApp:incoming_project');
+          }
+        } catch (e) {}
+      }
+
+      async function flushPendingDraftSave() {
+        const hadPendingTimer = draftSaveTimer !== null;
+        if (hadPendingTimer) {
+          clearTimeout(draftSaveTimer);
+          draftSaveTimer = null;
+        }
+        if (!hadPendingTimer && (!isHydrated || !invoice.id || suppressDraftAutosave)) {
+          return false;
+        }
+        if (!invoice.id || suppressDraftAutosave) {
+          return false;
+        }
+        try {
+          const committed = await storeSet('invoice:draft', JSON.stringify(invoice));
+          if (committed === true) {
+            clearIncomingProjectStaging();
+          }
+          return committed;
+        } catch (e) {
+          return false;
+        }
+      }
+      window.flushPendingDraftSave = flushPendingDraftSave;
+
+      window.slideTransitionToTracker = async function(e) {
         if (e) e.preventDefault();
-        document.body.style.transform = 'translateX(100vw)';
-        document.body.style.opacity = '0.1';
-        document.body.style.filter = 'blur(6px)';
-        document.body.style.transition = 'transform 0.42s cubic-bezier(0.76, 0, 0.24, 1), opacity 0.42s';
-        setTimeout(() => {
-          window.location.href = 'tracker.html';
-        }, 380);
+        const flushPromise = flushPendingDraftSave();
+        if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+          window.LuminosityAudio.play('nav');
+        }
+        if (document.body && document.body.style) {
+          document.body.style.transform = 'translateX(100vw)';
+          document.body.style.opacity = '0.1';
+          document.body.style.filter = 'blur(6px)';
+          document.body.style.transition = 'transform 0.42s cubic-bezier(0.76, 0, 0.24, 1), opacity 0.42s';
+        }
+        await Promise.all([
+          flushPromise,
+          new Promise(r => setTimeout(r, 380))
+        ]);
+        window.location.href = 'tracker.html';
       };
 
       async function init() {
@@ -1439,20 +1496,35 @@
           }
           populateSettingsForm();
 
-          // Check for incoming project from Project Tracker
+          // Check for incoming project from Project Tracker (keep staged until invoice:draft commits)
           let incomingProject = null;
+          let incomingLsKey = null;
           try {
-            const incomingLsKey = getScopedStorageKey('invoiceApp:incoming_project');
-            const incomingRaw = sessionStorage.getItem('invoiceApp:incoming_project') ||
-              (incomingLsKey ? localStorage.getItem(incomingLsKey) : null);
-            if (incomingRaw) {
-              incomingProject = JSON.parse(incomingRaw);
-              if (incomingLsKey) localStorage.removeItem(incomingLsKey);
-              sessionStorage.removeItem('invoiceApp:incoming_project');
+            incomingLsKey = getScopedStorageKey('invoiceApp:incoming_project');
+            const lsRaw = (incomingLsKey && typeof localStorage !== 'undefined' && localStorage)
+              ? localStorage.getItem(incomingLsKey)
+              : null;
+            const ssRaw = (typeof sessionStorage !== 'undefined' && sessionStorage)
+              ? sessionStorage.getItem('invoiceApp:incoming_project')
+              : null;
+            let lsParsed = null;
+            let ssParsed = null;
+            if (lsRaw) {
+              try { lsParsed = JSON.parse(lsRaw); } catch (e) {}
+            }
+            if (ssRaw) {
+              try { ssParsed = JSON.parse(ssRaw); } catch (e) {}
+            }
+            if (lsParsed && ssParsed) {
+              const lsTs = Number(lsParsed.stagedAt) || 0;
+              const ssTs = Number(ssParsed.stagedAt) || 0;
+              incomingProject = ssTs > lsTs ? ssParsed : lsParsed;
+            } else {
+              incomingProject = lsParsed || ssParsed || null;
             }
           } catch(e) {}
 
-          if (incomingProject) {
+          if (incomingProject && typeof incomingProject === 'object') {
             invoice.date = incomingProject.date || todayISO();
             invoice.id = await generateInvoiceId(invoice.date);
             invoice.clientId = incomingProject.clientId || '';
@@ -1462,15 +1534,21 @@
             invoice.billEmail = incomingProject.email || '';
             invoice.project = incomingProject.projectScope || incomingProject.deliverables || incomingProject.title || '';
             const fee = Number(incomingProject.payment) || 0;
+            const titlePart = incomingProject.title ? String(incomingProject.title) : '';
+            const deliverablesPart = incomingProject.deliverables ? String(incomingProject.deliverables) : '';
+            const itemDesc = (titlePart && deliverablesPart)
+              ? `${titlePart} — ${deliverablesPart}`
+              : (titlePart || deliverablesPart || 'Studio & Production Services');
             invoice.items = [{
               key: Math.random().toString(36).slice(2, 9),
-              description: incomingProject.deliverables ? `${incomingProject.title} — ${incomingProject.deliverables}` : (incomingProject.title || 'Studio & Production Services'),
+              description: itemDesc,
               qty: 1,
               price: fee
             }];
             invoice.advance = Number(incomingProject.paid) || 0;
             invoice.discount = 0;
           } else {
+            incomingProject = null;
             const draft = await storeGet('invoice:draft');
             let loadedDraft = false;
             if (draft) {
@@ -1502,13 +1580,28 @@
               if (!incomingProject.email && matchedClient.email) invoice.billEmail = matchedClient.email;
             }
           }
+
+          let stagedDraftCommitted = false;
+          if (incomingProject) {
+            stagedDraftCommitted = (await storeSet('invoice:draft', JSON.stringify(invoice))) === true;
+            if (stagedDraftCommitted) {
+              clearIncomingProjectStaging(incomingLsKey);
+            } else {
+              const stagedNotice = 'Could not save staged invoice draft to cloud. Your draft remains saved on this device.';
+              if (persistNote) {
+                persistNote.innerHTML = '<span class="cloud-status-dot error" style="width:7px;height:7px;"></span>' + stagedNotice;
+              }
+              setSettingsStatus(stagedNotice);
+            }
+          }
+
           populateClientSelect(savedClients, invoice.clientId);
           applyInvoiceToForm();
           document.getElementById('invoiceDate').value = invoice.date;
           document.getElementById('invoiceIdInput').value = invoice.id;
 
           renderItemRows();
-          renderPreview();
+          renderPreview({ skipDraftSave: Boolean(incomingProject && stagedDraftCommitted) });
           updateSidebarSummary();
         } finally {
           if (!authFailed) {
