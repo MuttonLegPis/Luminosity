@@ -58,6 +58,9 @@
     position: sticky; top: 0; z-index: 40;
     padding: 14px 36px;
   }
+  body.reminders-open .header {
+    z-index: 95;
+  }
   .header-inner {
     max-width: 1440px; margin: 0 auto;
     display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
@@ -1233,6 +1236,12 @@
     .client-search-wrapper { max-width: 100%; width: 100%; min-width: 0; }
   }
   @media (max-width: 520px) {
+    body.reminders-open .header { z-index: 95; }
+    body.reminders-open .fab-dock {
+      opacity: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
     .header-inner { position: relative; }
     .reminders-wrapper { position: static; }
     #remindersTray,
