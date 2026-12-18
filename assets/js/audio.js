@@ -11,6 +11,7 @@
 
   const SOUND_STORAGE_KEY = 'luminosity:sound_enabled';
   const LEGACY_SOUND_STORAGE_KEY = 'luminosity:audio_enabled';
+  const SOUND_UPDATED_AT_KEY = 'luminosity:sound_updated_at';
   const AUDIO_PREFS_KEY = 'audio:prefs';
   const MAX_CONCURRENT_VOICES = 6;
   const DEFAULT_COOLDOWN_MS = 50;
@@ -76,6 +77,9 @@
   let unavailable = false;
   let activeVoices = 0;
   let gestureBound = false;
+  let localUpdatedAt = 0;
+  let dirtyLocal = false;
+  let localMutationEpoch = 0;
   const lastCueAt = Object.create(null);
   const boundButtons = [];
 
@@ -111,7 +115,24 @@
     return true;
   }
 
+  function hasStoredPreference() {
+    return parseBoolPref(safeLSGet(SOUND_STORAGE_KEY)) !== null ||
+      parseBoolPref(safeLSGet(LEGACY_SOUND_STORAGE_KEY)) !== null;
+  }
+
+  function readStoredUpdatedAt() {
+    const parsed = Number(safeLSGet(SOUND_UPDATED_AT_KEY));
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  }
+
+  function nextLocalTimestamp() {
+    const now = Date.now();
+    localUpdatedAt = now > localUpdatedAt ? now : (localUpdatedAt + 1);
+    return localUpdatedAt;
+  }
+
   enabled = readStoredEnabled();
+  localUpdatedAt = readStoredUpdatedAt();
 
   function getAudioCtor() {
     try {
@@ -227,11 +248,14 @@
     }
   }
 
-  function dispatchAudioChange() {
+  function dispatchAudioChange(updatedAt) {
     try {
       if (typeof window.dispatchEvent === 'function' && typeof window.CustomEvent === 'function') {
         window.dispatchEvent(new window.CustomEvent('studio:audio-change', {
-          detail: { enabled: enabled }
+          detail: {
+            enabled: enabled,
+            updatedAt: Number(updatedAt) || localUpdatedAt
+          }
         }));
       }
     } catch (_) {
@@ -251,11 +275,22 @@
     return false;
   }
 
-  function syncToCloud(nextEnabled) {
+  function syncToCloud(nextEnabled, timestamp) {
     try {
       if (!isAuthenticatedSession()) return Promise.resolve(false);
       if (window.StudioDB && typeof window.StudioDB.storeSet === 'function') {
-        return window.StudioDB.storeSet(AUDIO_PREFS_KEY, JSON.stringify({ enabled: Boolean(nextEnabled) }))
+        const ts = Number(timestamp) || localUpdatedAt || nextLocalTimestamp();
+        const epochAtSend = localMutationEpoch;
+        return window.StudioDB.storeSet(AUDIO_PREFS_KEY, JSON.stringify({
+          enabled: Boolean(nextEnabled),
+          updatedAt: ts
+        }))
+          .then(function (ok) {
+            if (ok && localMutationEpoch === epochAtSend) {
+              dirtyLocal = false;
+            }
+            return Boolean(ok);
+          })
           .catch(function () { return false; });
       }
     } catch (_) {}
@@ -266,14 +301,39 @@
     try {
       if (!isAuthenticatedSession()) return enabled;
       if (!window.StudioDB || typeof window.StudioDB.storeGet !== 'function') return enabled;
+      const startEpoch = localMutationEpoch;
       const raw = await window.StudioDB.storeGet(AUDIO_PREFS_KEY);
-      if (!raw) return enabled;
+      if (localMutationEpoch !== startEpoch || dirtyLocal) {
+        return enabled;
+      }
+      if (!raw) {
+        if (localUpdatedAt > 0 || hasStoredPreference()) {
+          syncToCloud(enabled, localUpdatedAt || nextLocalTimestamp());
+        }
+        return enabled;
+      }
       const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      if (parsed && typeof parsed.enabled === 'boolean' && parsed.enabled !== enabled) {
-        enabled = parsed.enabled;
-        safeLSSet(SOUND_STORAGE_KEY, enabled ? 'true' : 'false');
-        syncAllToggleButtons();
-        dispatchAudioChange();
+      if (!parsed || typeof parsed.enabled !== 'boolean') return enabled;
+
+      const cloudTs = Number(parsed.updatedAt);
+      const safeCloudTs = Number.isFinite(cloudTs) && cloudTs > 0 ? cloudTs : 0;
+      const hasLocalPref = hasStoredPreference() || localUpdatedAt > 0;
+
+      if (safeCloudTs > localUpdatedAt || (!hasLocalPref && localUpdatedAt === 0)) {
+        const effectiveTs = safeCloudTs > 0 ? safeCloudTs : localUpdatedAt;
+        localUpdatedAt = effectiveTs;
+        if (effectiveTs > 0) {
+          safeLSSet(SOUND_UPDATED_AT_KEY, String(effectiveTs));
+        }
+        dirtyLocal = false;
+        if (parsed.enabled !== enabled) {
+          enabled = parsed.enabled;
+          safeLSSet(SOUND_STORAGE_KEY, enabled ? 'true' : 'false');
+          syncAllToggleButtons();
+          dispatchAudioChange(effectiveTs);
+        }
+      } else if (localUpdatedAt > safeCloudTs) {
+        syncToCloud(enabled, localUpdatedAt);
       }
     } catch (_) {
       // Non-blocking fallback to local preference
@@ -287,13 +347,17 @@
 
   function setEnabled(next) {
     enabled = Boolean(next);
+    localMutationEpoch += 1;
+    dirtyLocal = true;
+    const ts = nextLocalTimestamp();
     safeLSSet(SOUND_STORAGE_KEY, enabled ? 'true' : 'false');
+    safeLSSet(SOUND_UPDATED_AT_KEY, String(ts));
     if (enabled) {
       unlock();
     }
     syncAllToggleButtons();
-    dispatchAudioChange();
-    syncToCloud(enabled);
+    dispatchAudioChange(ts);
+    syncToCloud(enabled, ts);
     return enabled;
   }
 
@@ -462,6 +526,9 @@
 
   if (typeof window.addEventListener === 'function') {
     window.addEventListener('studio:audio-change', function (e) {
+      if (e && e.detail && typeof e.detail.updatedAt === 'number' && e.detail.updatedAt > localUpdatedAt) {
+        localUpdatedAt = e.detail.updatedAt;
+      }
       if (e && e.detail && typeof e.detail.enabled === 'boolean' && e.detail.enabled !== enabled) {
         enabled = e.detail.enabled;
         safeLSSet(SOUND_STORAGE_KEY, enabled ? 'true' : 'false');
@@ -470,12 +537,17 @@
     });
 
     window.addEventListener('storage', function (e) {
-      if (e && (e.key === SOUND_STORAGE_KEY || e.key === LEGACY_SOUND_STORAGE_KEY)) {
+      if (e && (e.key === SOUND_STORAGE_KEY || e.key === LEGACY_SOUND_STORAGE_KEY || e.key === SOUND_UPDATED_AT_KEY)) {
+        const storedTs = readStoredUpdatedAt();
+        if (storedTs > localUpdatedAt) {
+          localUpdatedAt = storedTs;
+        }
         const next = readStoredEnabled();
         if (next !== enabled) {
           enabled = next;
+          localMutationEpoch += 1;
           syncAllToggleButtons();
-          dispatchAudioChange();
+          dispatchAudioChange(localUpdatedAt);
         }
       }
     });
