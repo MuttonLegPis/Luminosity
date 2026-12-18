@@ -251,9 +251,6 @@
     closeClientModal();
     populateProjectClientSelect(dom.projectClientSelect ? dom.projectClientSelect.value : '');
     renderAll();
-    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
-      window.LuminosityAudio.play('delete');
-    }
 
     if (ok) {
       if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
