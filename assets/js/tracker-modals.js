@@ -363,7 +363,7 @@
           <span class="pr-method">${escapeHTML(r.method || 'UPI')}</span>
           <span class="pr-note" title="${escapeHTML(r.note || '')}">${escapeHTML(r.note || '—')}</span>
           <span class="pr-amt">${fmtMoney(r.amount)}</span>
-          <button type="button" class="btn-icon-del" style="height:24px;width:24px;font-size:11px;" title="Delete Record" aria-label="Delete payment record" data-action="delete-payment-record" data-project-id="${safeId}" data-payment-id="${safePayId}">&times;</button>
+          <button type="button" class="btn-icon-del pay-record-del-btn" title="Delete Record" aria-label="Delete payment record" data-action="delete-payment-record" data-project-id="${safeId}" data-payment-id="${safePayId}">&times;</button>
         </div>
       `;
       }).join('');
@@ -598,7 +598,7 @@
                         <span class="pr-method">${escapeHTML(r.method || 'UPI')}</span>
                         <span class="pr-note" title="${escapeHTML(r.note || '')}">${escapeHTML(r.note || '—')}</span>
                         <span class="pr-amt">${fmtMoney(r.amount)}</span>
-                        <button type="button" class="btn-icon-del" style="height:22px;width:22px;font-size:11px;" title="Delete" aria-label="Delete payment record" data-action="win-delete-pay" data-project-id="${safeId}" data-payment-id="${safePayId}">&times;</button>
+                        <button type="button" class="btn-icon-del pay-record-del-btn" title="Delete" aria-label="Delete payment record" data-action="win-delete-pay" data-project-id="${safeId}" data-payment-id="${safePayId}">&times;</button>
                       </div>
                     `;
                     }).join('')}
