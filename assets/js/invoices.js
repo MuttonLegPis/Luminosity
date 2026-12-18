@@ -1387,8 +1387,15 @@
       }
       window.updateMobileSheetScale = updateMobileSheetScale;
 
-      function setMobileMode(mode, shouldPlayNav) {
+      function setMobileMode(mode, shouldPlayNav, options) {
         const nextMode = mode === 'preview' ? 'preview' : 'controls';
+        if (nextMode === 'preview' && (!options || !options.allowDatabaseStage)) {
+          const dbStage = document.getElementById('stageDatabaseView');
+          const invStage = document.getElementById('stageInvoiceView');
+          if ((dbStage && dbStage.style.display === 'block') || (invStage && invStage.style.display === 'none')) {
+            switchTab('invoice', false);
+          }
+        }
         if (document.body && typeof document.body.setAttribute === 'function') {
           document.body.setAttribute('data-mobile-mode', nextMode);
         }
@@ -1426,7 +1433,7 @@
         document.getElementById('mobileModePreviewBtn')?.addEventListener('click', () => setMobileMode('preview', true));
         document.getElementById('btnViewSavedInvoices')?.addEventListener('click', () => {
           switchTab('database');
-          setMobileMode('preview', true);
+          setMobileMode('preview', true, { allowDatabaseStage: true });
         });
         window.addEventListener('resize', updateMobileSheetScale);
         document.getElementById('btnNewInvoiceTop')?.addEventListener('click', startNewInvoice);
