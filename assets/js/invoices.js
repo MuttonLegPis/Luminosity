@@ -551,6 +551,9 @@
           }
           invoice.id = cleanId;
           const ok = await saveCurrentInvoiceToHistory();
+          if (ok && window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+            window.LuminosityAudio.play('save');
+          }
           flashButton('btnSaveInvoice', ok ? 'Saved' : 'Saved Locally');
         });
         bindClick('btnResetForm', startNewInvoice);
@@ -663,6 +666,9 @@
           clearTimeout(settingsSaveTimer);
           readSettingsFieldsIntoState();
           const ok = await persistSettingsNow();
+          if (ok && window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+            window.LuminosityAudio.play('save');
+          }
           renderPreview();
           populateSettingsForm();
           flashButton('btnSaveSettings', ok ? 'Saved' : 'Saved Locally');
@@ -674,6 +680,9 @@
           } else {
             const keys = await listAllKeys();
             for (const k of keys) await storeDelete(k);
+          }
+          if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+            window.LuminosityAudio.play('delete');
           }
           location.reload();
         });
@@ -758,6 +767,9 @@
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
+        if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+          window.LuminosityAudio.play('export');
+        }
       }
 
       async function importAllDataBackup(file) {
@@ -1028,6 +1040,9 @@
         index = index.filter(x => x.id !== id);
         await storeSet('invoice-history', JSON.stringify(index));
         await storeDelete('invoice:' + id);
+        if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+          window.LuminosityAudio.play('delete');
+        }
         renderDatabaseView();
         updateSidebarSummary();
       }
@@ -1131,6 +1146,9 @@
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
+        if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+          window.LuminosityAudio.play('export');
+        }
         flashButton('btnExportCsv', 'Exported');
       }
 
@@ -1218,8 +1236,14 @@
                 },
                 jsPDF: { unit: 'pt', format: 'a4', orientation: 'portrait' }
               }).from(el).save();
+              if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+                window.LuminosityAudio.play('export');
+              }
             } else {
               printInvoiceCleanly();
+              if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+                window.LuminosityAudio.play('export');
+              }
             }
           } catch (err) {
             console.warn('html2pdf generation error, falling back to clean print:', err);
@@ -1230,6 +1254,9 @@
               persistNoteEl.innerHTML = '<span class="cloud-status-dot error" style="width:7px;height:7px;"></span>' + fallbackMsg;
             }
             printInvoiceCleanly();
+            if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+              window.LuminosityAudio.play('export');
+            }
           }
         } finally {
           if (trackerStrip) trackerStrip.style.display = prevTrackerDisplay;
@@ -1308,7 +1335,7 @@
       }
       window.updateMobileSheetScale = updateMobileSheetScale;
 
-      function setMobileMode(mode) {
+      function setMobileMode(mode, shouldPlayNav) {
         const nextMode = mode === 'preview' ? 'preview' : 'controls';
         if (document.body && typeof document.body.setAttribute === 'function') {
           document.body.setAttribute('data-mobile-mode', nextMode);
@@ -1333,6 +1360,9 @@
             window.requestAnimationFrame(updateMobileSheetScale);
           }
         }
+        if (shouldPlayNav && window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+          window.LuminosityAudio.play('nav');
+        }
       }
       window.setMobileMode = setMobileMode;
 
@@ -1340,11 +1370,11 @@
         document.getElementById('leftTrackerStrip')?.addEventListener('click', window.slideTransitionToTracker);
         document.getElementById('sidebarTrackerNavBtn')?.addEventListener('click', window.slideTransitionToTracker);
         document.getElementById('mobileTrackerNavBtn')?.addEventListener('click', window.slideTransitionToTracker);
-        document.getElementById('mobileModeControlsBtn')?.addEventListener('click', () => setMobileMode('controls'));
-        document.getElementById('mobileModePreviewBtn')?.addEventListener('click', () => setMobileMode('preview'));
+        document.getElementById('mobileModeControlsBtn')?.addEventListener('click', () => setMobileMode('controls', true));
+        document.getElementById('mobileModePreviewBtn')?.addEventListener('click', () => setMobileMode('preview', true));
         document.getElementById('btnViewSavedInvoices')?.addEventListener('click', () => {
           switchTab('database');
-          setMobileMode('preview');
+          setMobileMode('preview', true);
         });
         window.addEventListener('resize', updateMobileSheetScale);
         document.getElementById('btnNewInvoiceTop')?.addEventListener('click', startNewInvoice);
@@ -1364,7 +1394,7 @@
       /* ---------------------------------------------------------------
          TABS
       --------------------------------------------------------------- */
-      function switchTab(name) {
+      function switchTab(name, shouldPlayNav) {
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
         document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
         const showDb = name === 'database';
@@ -1373,10 +1403,13 @@
         const dbView = document.getElementById('stageDatabaseView');
         if (dbView) dbView.style.display = showDb ? 'block' : 'none';
         if (showDb) renderDatabaseView();
+        if (shouldPlayNav && window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+          window.LuminosityAudio.play('nav');
+        }
       }
       function bindTabs() {
         document.querySelectorAll('.tab-btn').forEach(btn => {
-          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab, true));
         });
       }
 
@@ -1501,6 +1534,9 @@
         bindToolbar();
         bindTabs();
         bindDatabaseControls();
+        if (window.LuminosityAudio && typeof window.LuminosityAudio.bindToggleButton === 'function') {
+          window.LuminosityAudio.bindToggleButton('[data-sound-toggle], #soundToggleBtn');
+        }
         setFormHydrating(true);
 
         let authFailed = false;
@@ -1517,6 +1553,9 @@
             } else {
               auth.verifyServerSession().catch(() => {});
             }
+          }
+          if (window.LuminosityAudio && typeof window.LuminosityAudio.syncFromCloud === 'function') {
+            window.LuminosityAudio.syncFromCloud();
           }
 
           const persistNote = document.getElementById('persistNote');
