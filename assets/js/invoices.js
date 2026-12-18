@@ -397,6 +397,7 @@
 
         clearTimeout(draftSaveTimer);
         draftSaveTimer = null;
+        updateMobileSheetScale();
         if (suppressDraftAutosave || (options && options.skipDraftSave)) {
           return;
         }
@@ -956,7 +957,11 @@
         const tbody = document.getElementById('dbTableBody');
 
         if (!filtered.length) {
-          tbody.innerHTML = `<tr><td colspan="6" class="db-empty">${index.length ? 'No invoices match your search.' : 'No invoices saved yet. Print or export an invoice to add it here.'}</td></tr>`;
+          if (index.length) {
+            tbody.innerHTML = '<tr><td colspan="6" class="db-empty">No invoices match your search.</td></tr>';
+          } else {
+            tbody.innerHTML = '<tr><td colspan="6" class="db-empty"><div class="db-empty-title">No saved invoices yet</div><div class="db-empty-body">Use the Controls panel to create and save your first invoice for PDF export or CSV reporting.</div></td></tr>';
+          }
         } else {
           tbody.innerHTML = filtered.map(item => `
         <tr>
@@ -1018,7 +1023,7 @@
       }
 
       async function deleteInvoiceById(id) {
-        if (!confirm(`Delete invoice #${id}? This can't be undone.`)) return;
+        if (!confirm(`Delete invoice #${id}? It will be removed from your saved invoice register. This action cannot be undone.`)) return;
         let index = await getHistoryIndex();
         index = index.filter(x => x.id !== id);
         await storeSet('invoice-history', JSON.stringify(index));
@@ -1218,6 +1223,12 @@
             }
           } catch (err) {
             console.warn('html2pdf generation error, falling back to clean print:', err);
+            const fallbackMsg = 'PDF export failed in mobile browser. Opening print dialog instead.';
+            setSettingsStatus(fallbackMsg);
+            const persistNoteEl = document.getElementById('persistNote');
+            if (persistNoteEl) {
+              persistNoteEl.innerHTML = '<span class="cloud-status-dot error" style="width:7px;height:7px;"></span>' + fallbackMsg;
+            }
             printInvoiceCleanly();
           }
         } finally {
@@ -1271,9 +1282,71 @@
         renderPreview();
       }
 
+      function updateMobileSheetScale() {
+        const sheet = document.getElementById('sheet');
+        const sheetWrap = document.querySelector('.sheet-wrap');
+        if (!sheet || !sheetWrap) return;
+        const vw = typeof window !== 'undefined' && typeof window.innerWidth === 'number' ? window.innerWidth : 1024;
+        if (vw <= 900) {
+          const wrapWidth = sheetWrap.clientWidth || Math.max(240, vw - 32);
+          const scale = Math.max(0.25, Math.min(1, wrapWidth / 900));
+          if (sheet.style && typeof sheet.style.setProperty === 'function') {
+            sheet.style.setProperty('--sheet-scale', String(scale));
+          }
+          const sheetHeight = sheet.offsetHeight || 1273;
+          if (sheetWrap.style) {
+            sheetWrap.style.height = Math.ceil(sheetHeight * scale) + 'px';
+          }
+        } else {
+          if (sheet.style && typeof sheet.style.removeProperty === 'function') {
+            sheet.style.removeProperty('--sheet-scale');
+          }
+          if (sheetWrap.style) {
+            sheetWrap.style.height = '';
+          }
+        }
+      }
+      window.updateMobileSheetScale = updateMobileSheetScale;
+
+      function setMobileMode(mode) {
+        const nextMode = mode === 'preview' ? 'preview' : 'controls';
+        if (document.body && typeof document.body.setAttribute === 'function') {
+          document.body.setAttribute('data-mobile-mode', nextMode);
+        }
+        const controlsBtn = document.getElementById('mobileModeControlsBtn');
+        const previewBtn = document.getElementById('mobileModePreviewBtn');
+        if (controlsBtn) {
+          if (controlsBtn.classList) controlsBtn.classList.toggle('active', nextMode === 'controls');
+          if (typeof controlsBtn.setAttribute === 'function') {
+            controlsBtn.setAttribute('aria-selected', nextMode === 'controls' ? 'true' : 'false');
+          }
+        }
+        if (previewBtn) {
+          if (previewBtn.classList) previewBtn.classList.toggle('active', nextMode === 'preview');
+          if (typeof previewBtn.setAttribute === 'function') {
+            previewBtn.setAttribute('aria-selected', nextMode === 'preview' ? 'true' : 'false');
+          }
+        }
+        if (nextMode === 'preview') {
+          updateMobileSheetScale();
+          if (typeof window.requestAnimationFrame === 'function') {
+            window.requestAnimationFrame(updateMobileSheetScale);
+          }
+        }
+      }
+      window.setMobileMode = setMobileMode;
+
       function bindToolbar() {
         document.getElementById('leftTrackerStrip')?.addEventListener('click', window.slideTransitionToTracker);
         document.getElementById('sidebarTrackerNavBtn')?.addEventListener('click', window.slideTransitionToTracker);
+        document.getElementById('mobileTrackerNavBtn')?.addEventListener('click', window.slideTransitionToTracker);
+        document.getElementById('mobileModeControlsBtn')?.addEventListener('click', () => setMobileMode('controls'));
+        document.getElementById('mobileModePreviewBtn')?.addEventListener('click', () => setMobileMode('preview'));
+        document.getElementById('btnViewSavedInvoices')?.addEventListener('click', () => {
+          switchTab('database');
+          setMobileMode('preview');
+        });
+        window.addEventListener('resize', updateMobileSheetScale);
         document.getElementById('btnNewInvoiceTop')?.addEventListener('click', startNewInvoice);
         document.getElementById('btnNewInvoiceMain')?.addEventListener('click', startNewInvoice);
         document.getElementById('btnPrint')?.addEventListener('click', async () => {
@@ -1422,6 +1495,7 @@
 
         // Bind navigation, tabs, toolbar, and field listeners synchronously so
         // #leftTrackerStrip, tab switching, and logout work immediately before cloud hydration.
+        setMobileMode('controls');
         bindInvoiceFields();
         bindSettingsFields();
         bindToolbar();
