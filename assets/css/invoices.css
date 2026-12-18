@@ -557,12 +557,14 @@
       background: rgba(255, 255, 255, 0.06);
     }
 
-    .btn-accent {
+    .btn-accent,
+    .btn-primary {
       background: var(--accent);
       color: var(--ink);
     }
 
-    .btn-accent:hover {
+    .btn-accent:hover,
+    .btn-primary:hover {
       filter: brightness(1.06);
     }
 
