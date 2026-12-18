@@ -48,6 +48,9 @@
       e.preventDefault();
       e.stopPropagation();
     }
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('nav');
+    }
     const curtain = document.getElementById('slideCurtain');
     if (curtain) curtain.classList.add('active');
     setTimeout(() => {
@@ -75,7 +78,8 @@
       projectScope: p.deliverables ? `${p.title}\nScope: ${p.deliverables}` : p.title,
       date: start || new Date().toISOString().slice(0, 10),
       payment: Number(p.payment) || 0,
-      paid: paid
+      paid: paid,
+      stagedAt: Date.now()
     };
     try {
       const incomingLsKey = (window.LuminosityAuth && typeof window.LuminosityAuth.getUserStorageKey === 'function')
