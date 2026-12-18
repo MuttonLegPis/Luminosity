@@ -341,6 +341,7 @@
     safeSessionRemove(SESSION_STORAGE_KEY);
     safeSessionRemove(LEGACY_SESSION_KEY);
     safeSessionRemove('invoiceApp:incoming_project');
+    safeSessionRemove('luminosity:tracker:view');
   }
 
   /**

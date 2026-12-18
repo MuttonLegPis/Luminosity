@@ -18,7 +18,9 @@
     initDom,
     state,
     uid,
+    HASH_TO_VIEW,
     getDefaultViewForOrientation,
+    persistActiveView,
     loadProjects,
     saveProject,
     saveProjects,
@@ -47,6 +49,16 @@
   } = T.render;
 
   initDom();
+
+  function playAudioCue(cue) {
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play(cue);
+    }
+  }
+
+  if (window.LuminosityAudio && typeof window.LuminosityAudio.bindToggleButton === 'function') {
+    window.LuminosityAudio.bindToggleButton('#soundToggleBtn');
+  }
 
   // ---- DATE RANGE INPUT VALIDATION & CLEAR BUTTON ----
   dom.modalStartDate.addEventListener('change', () => {
@@ -163,6 +175,8 @@
       state.currentView = state.currentView === 'table' ? 'grid' : 'table';
       state.lastListView = state.currentView;
     }
+    if (typeof persistActiveView === 'function') persistActiveView(state.currentView);
+    playAudioCue('nav');
     renderAll();
   });
 
@@ -176,6 +190,8 @@
       }
       state.currentView = 'stats';
     }
+    if (typeof persistActiveView === 'function') persistActiveView(state.currentView);
+    playAudioCue('nav');
     renderAll();
   });
 
@@ -189,7 +205,28 @@
       }
       state.currentView = 'clients';
     }
+    if (typeof persistActiveView === 'function') persistActiveView(state.currentView);
+    playAudioCue('nav');
     renderAll();
+  });
+
+  window.addEventListener('hashchange', () => {
+    const rawHash = (window.location.hash || '').trim().toLowerCase();
+    const mapped = (HASH_TO_VIEW && Object.prototype.hasOwnProperty.call(HASH_TO_VIEW, rawHash))
+      ? HASH_TO_VIEW[rawHash]
+      : null;
+    if (mapped && mapped !== state.currentView) {
+      state.hasManualViewSelection = true;
+      state.currentView = mapped;
+      if (mapped === 'table' || mapped === 'grid') {
+        state.lastListView = mapped;
+      }
+      if (typeof persistActiveView === 'function') {
+        persistActiveView(mapped);
+      }
+      playAudioCue('nav');
+      renderAll();
+    }
   });
 
   const orientationMql = window.matchMedia ? window.matchMedia('(orientation: portrait)') : null;
@@ -472,6 +509,9 @@
   $('#rightInvoiceStrip')?.addEventListener('click', e => {
     if (window.slideTransitionToInvoice) window.slideTransitionToInvoice(e);
   });
+  $('#mobileInvoiceNavBtn')?.addEventListener('click', e => {
+    if (window.slideTransitionToInvoice) window.slideTransitionToInvoice(e);
+  });
 
   function handleProjectListClick(e) {
     const btn = e.target.closest('[data-action]');
@@ -668,6 +708,8 @@
       const views = ['table', 'grid', 'stats', 'clients'];
       state.currentView = views[parseInt(e.key, 10) - 1];
       if (state.currentView === 'table' || state.currentView === 'grid') state.lastListView = state.currentView;
+      if (typeof persistActiveView === 'function') persistActiveView(state.currentView);
+      playAudioCue('nav');
       renderAll();
     }
     if ((e.key === 'n' || e.key === 'N') && !activeEl?.closest?.('input, textarea, select') && !document.body.classList.contains('modal-open')) {
@@ -832,13 +874,19 @@
     await Promise.all([
       loadProjects(),
       loadClients(),
-      typeof loadReminderPrefs === 'function' ? loadReminderPrefs() : Promise.resolve()
+      typeof loadReminderPrefs === 'function' ? loadReminderPrefs() : Promise.resolve(),
+      (window.LuminosityAudio && typeof window.LuminosityAudio.syncFromCloud === 'function')
+        ? window.LuminosityAudio.syncFromCloud()
+        : Promise.resolve()
     ]);
     renderAll();
   }
 
   T.bootTracker = bootTracker;
 
+  if (state.hasManualViewSelection && typeof persistActiveView === 'function') {
+    persistActiveView(state.currentView);
+  }
   syncActiveViewUI();
   bootTracker();
 

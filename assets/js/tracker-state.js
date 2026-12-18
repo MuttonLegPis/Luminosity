@@ -14,6 +14,21 @@
   const CLIENTS_STORAGE_KEY = 'clients-data';
   const REMINDERS_PREFS_KEY = 'reminders:prefs';
   const REMINDERS_STORAGE_KEY = 'invoiceApp:reminders:prefs';
+  const TRACKER_VIEW_SESSION_KEY = 'luminosity:tracker:view';
+  const VALID_TRACKER_VIEWS = ['table', 'grid', 'stats', 'clients'];
+  const VIEW_TO_HASH = {
+    table: '#table',
+    grid: '#grid',
+    stats: '#analytics',
+    clients: '#clients'
+  };
+  const HASH_TO_VIEW = {
+    '#table': 'table',
+    '#grid': 'grid',
+    '#analytics': 'stats',
+    '#stats': 'stats',
+    '#clients': 'clients'
+  };
   const DEFAULT_REMINDER_LEAD_DAYS = 3;
   const VALID_REMINDER_LEAD_DAYS = [1, 3, 7, 14];
 
@@ -137,7 +152,9 @@
     remindersCloseBtn: '#remindersCloseBtn',
     remindersList: '#remindersList',
     reminderLeadTimeGroup: '#reminderLeadTimeGroup',
-    resetDismissedRemindersBtn: '#resetDismissedRemindersBtn'
+    resetDismissedRemindersBtn: '#resetDismissedRemindersBtn',
+    soundToggleBtn: '#soundToggleBtn',
+    mobileInvoiceNavBtn: '#mobileInvoiceNavBtn'
   };
 
   const domCache = {};
@@ -175,14 +192,57 @@
     return isPortrait ? 'grid' : 'table';
   }
 
-  const initialView = getDefaultViewForOrientation();
+  function getPersistedTrackerView() {
+    try {
+      if (typeof window !== 'undefined' && window.location && typeof window.location.hash === 'string') {
+        const rawHash = window.location.hash.trim().toLowerCase();
+        if (Object.prototype.hasOwnProperty.call(HASH_TO_VIEW, rawHash)) {
+          return HASH_TO_VIEW[rawHash];
+        }
+      }
+    } catch (_) {}
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage && typeof sessionStorage.getItem === 'function') {
+        const stored = String(sessionStorage.getItem(TRACKER_VIEW_SESSION_KEY) || '').trim().toLowerCase();
+        if (VALID_TRACKER_VIEWS.includes(stored)) {
+          return stored;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function persistActiveView(view) {
+    if (!VALID_TRACKER_VIEWS.includes(view)) return;
+    try {
+      if (typeof sessionStorage !== 'undefined' && sessionStorage && typeof sessionStorage.setItem === 'function') {
+        sessionStorage.setItem(TRACKER_VIEW_SESSION_KEY, view);
+      }
+    } catch (_) {}
+    try {
+      const targetHash = VIEW_TO_HASH[view];
+      if (
+        targetHash &&
+        typeof window !== 'undefined' &&
+        window.location &&
+        window.location.hash !== targetHash &&
+        window.history &&
+        typeof window.history.replaceState === 'function'
+      ) {
+        window.history.replaceState(null, '', targetHash);
+      }
+    } catch (_) {}
+  }
+
+  const persistedView = getPersistedTrackerView();
+  const initialView = persistedView || getDefaultViewForOrientation();
 
   const state = {
     projects: [],
     clients: [],
     currentView: initialView,
-    lastListView: initialView,
-    hasManualViewSelection: false,
+    lastListView: (initialView === 'table' || initialView === 'grid') ? initialView : getDefaultViewForOrientation(),
+    hasManualViewSelection: Boolean(persistedView),
     showCompletedProjects: false,
     currentFilter: 'all',
     searchQuery: '',
@@ -836,6 +896,10 @@
     CLIENTS_STORAGE_KEY,
     REMINDERS_PREFS_KEY,
     REMINDERS_STORAGE_KEY,
+    TRACKER_VIEW_SESSION_KEY,
+    VALID_TRACKER_VIEWS,
+    VIEW_TO_HASH,
+    HASH_TO_VIEW,
     DEFAULT_REMINDER_LEAD_DAYS,
     VALID_REMINDER_LEAD_DAYS,
     STATUS,
@@ -849,6 +913,8 @@
     initDom,
     state,
     getDefaultViewForOrientation,
+    getPersistedTrackerView,
+    persistActiveView,
     uid,
     payUid,
     clientUid,
