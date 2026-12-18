@@ -39,12 +39,9 @@ Each studio user can securely log in to manage their own projects, clients, paym
 
 ## Context
 
-- **Brownfield Codebase:** Mapped in `.planning/codebase/` (`STACK.md`, `ARCHITECTURE.md`, `STRUCTURE.md`, `CONVENTIONS.md`, `TESTING.md`, `INTEGRATIONS.md`, `CONCERNS.md`).
-- **Tech Stack:** Zero-build static HTML5/CSS3/ES6+ JavaScript MPA deployed on Vercel (`vercel.json`) with Node.js serverless function (`api/config.js`), `@supabase/supabase-js@2` via CDN, `html2pdf.bundle.min.js`, and Supabase PostgreSQL (`supabase-schema.sql`). No `package.json` or test runner currently exists.
-- **Current Security & Data Gaps (`.planning/codebase/CONCERNS.md`):**
-  - Hardcoded client passcode (`'1234'` in `assets/js/auth.js`) and permissive `anon` RLS policies (`using (true)`) expose all studio data.
-  - `DEFAULT_STUDIO_BACKUP` (`assets/js/db.js:24-180`) embeds real client/project data directly in client-side JS, alongside unused `StudioDB` methods (`configureCredentials`, `pullCloudToLocal`, `migrateLocalDataToCloud`, `syncStudioBackupToCloud`).
-  - Multiple sync, export, and XSS bugs require systematic one-by-one triage and verification.
+- **Shipped Architecture (v1.0):** Zero-build static HTML5/CSS3/ES6+ vanilla JS multi-page application (~17.6k LOC across HTML/CSS/JS/SQL) deployed on Vercel (`vercel.json`) with Node.js serverless endpoints (`api/config.js`, `api/auth/*.js`, `api/admin/users.js`), Supabase PostgreSQL + Auth + Realtime (`supabase-schema.sql`), vendored `html2pdf.bundle.min.js` + SRI fallback, and Web Audio UI synthesizer (`assets/js/audio.js`).
+- **Hardening & Multi-User State:** Replaced hardcoded passcode `'1234'`, `DEFAULT_STUDIO_BACKUP`, client fallback keys, and open RLS with server-verified Studio User ID login, `admin.html` provisioning (`ADMIN_SECRET_KEY`), per-user `auth.uid() = user_id` RLS + transactional RPCs, per-user `localStorage` namespacing, zero inline `on*=` handlers, and CSP/HSTS/SRI headers.
+- **Deferred Live Verification:** End-to-end live testing against Supabase (`supabase-schema.sql`), Vercel env vars (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_SECRET_KEY`), and browser mobile/audio/PDF UAT is queued for user env configuration.
 
 ## Constraints
 
@@ -56,10 +53,12 @@ Each studio user can securely log in to manage their own projects, clients, paym
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Per-user data isolation (multi-tenant) | Each user has separate projects and invoices rather than sharing one global studio dataset | ✓ Validated in Phase 1 (`user_id` + `auth.uid()` RLS, composite PKs) |
-| Admin-only account creation | Prevent unauthorized signups; admin provisions user IDs and passwords | ✓ Validated in Phase 1 (`/admin` + `/api/admin/users` gated by `ADMIN_SECRET_KEY`) |
-| Auth mechanism (Supabase Auth + Admin API vs custom DB + Vercel JWT) | Needs research against Vercel + Supabase stack and per-user RLS requirements | ✓ Selected Supabase Auth + Vercel Admin Serverless API (Phase 1) |
-| Systematic triage of `CONCERNS.md` bugs & tech debt | Fix known data-loss, sync, security, and maintainability issues alongside `DEFAULT_STUDIO_BACKUP` removal | ✓ Completed in Quick Tasks `261216-lkf`/`261216-lwt` & Phase 2 |
+| Per-user data isolation (multi-tenant) | Each user has separate projects, clients, and invoices rather than sharing one global studio dataset | ✓ Good — `user_id` + `auth.uid()` RLS, composite PKs (Phase 1 & 3) |
+| Admin-only account creation | Prevent unauthorized signups; admin provisions user IDs and passwords | ✓ Good — `/admin` + `/api/admin/users` gated by SHA-256 `ADMIN_SECRET_KEY` (Phase 1) |
+| Auth mechanism (Supabase Auth + Admin API) | Fits Vercel serverless + Supabase RLS with `<studioUserId>@users.luminosity.internal` handles | ✓ Good — JWT `sessionStorage` + `/api/auth/*` + `studio_profiles.is_active` (Phase 1) |
+| Modularized Tracker & systemic bug triage | Eliminate monolithic `tracker.html` & resolve offline deletes, RPCs, XSS, CSV injection, performance | ✓ Good — Quick Tasks `261216-lkf`/`261216-lwt` & Phase 2 (`SEC-01`–`03`, `FIX-01`–`11`) |
+| Relational `public.clients` + KV reminders prefs | Separate client directory from projects/invoices and sync lead-time/dismissal state per user | ✓ Good — `public.clients` PK/RLS + `reminders:prefs` `studio_kv` (Phase 3) |
+| Zero-dependency Web Audio synthesizer & reload-safe handoff | Provide toggleable UI feedback without audio assets and protect staged drafts across reloads | ✓ Good — `LuminosityAudio` + `stagedAt`/commit-gated cleanup & `--sheet-scale` preview (Phase 4) |
 
 ## Evolution
 
@@ -79,4 +78,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-18 after Phase 4*
+*Last updated: 2026-12-18 after v1.0 milestone*
