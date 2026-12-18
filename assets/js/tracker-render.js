@@ -86,11 +86,13 @@
       <td class="table-mono">${fmtMoney(expenses)}</td>
       <td class="table-mono ${profitClass}">${fmtMoney(profit)}</td>
       <td style="text-align:right;white-space:nowrap;">
-        <button type="button" class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" data-action="open-invoice-generator" data-project-id="${safeId}" title="Generate Official Invoice">${ICONS.invoice} Inv ${ICONS.arrowUpRight}</button>
-        <button type="button" class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" data-action="open-payment-recorder" data-project-id="${safeId}" title="Record Payment">${ICONS.card} Pay</button>
-        <button type="button" class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" data-action="duplicate-project" data-project-id="${safeId}" title="Duplicate Project" aria-label="Duplicate project">${ICONS.copy}</button>
-        <button type="button" class="btn btn-sm btn-ghost" style="padding:4px 7px;font-size:11px;" data-action="edit-project" data-project-id="${safeId}">Edit</button>
-        <button type="button" class="btn btn-sm btn-ghost btn-danger" style="padding:4px 6px;" data-action="delete-project" data-project-id="${safeId}" title="Delete Project" aria-label="Delete project">${ICONS.close}</button>
+        <div class="row-actions">
+          <button type="button" class="btn btn-sm btn-ghost action-btn" style="padding:4px 7px;font-size:11px;" data-action="open-invoice-generator" data-project-id="${safeId}" title="Generate Official Invoice" aria-label="Generate Official Invoice">${ICONS.invoice} Inv ${ICONS.arrowUpRight}</button>
+          <button type="button" class="btn btn-sm btn-ghost action-btn" style="padding:4px 7px;font-size:11px;" data-action="open-payment-recorder" data-project-id="${safeId}" title="Record Payment" aria-label="Record Payment">${ICONS.card} Pay</button>
+          <button type="button" class="btn btn-sm btn-ghost action-btn" style="padding:4px 7px;font-size:11px;" data-action="duplicate-project" data-project-id="${safeId}" title="Duplicate Project" aria-label="Duplicate project">${ICONS.copy}</button>
+          <button type="button" class="btn btn-sm btn-ghost action-btn" style="padding:4px 7px;font-size:11px;" data-action="edit-project" data-project-id="${safeId}" aria-label="Edit project">Edit</button>
+          <button type="button" class="btn btn-sm btn-ghost btn-danger action-btn" style="padding:4px 6px;" data-action="delete-project" data-project-id="${safeId}" title="Delete Project" aria-label="Delete project">${ICONS.close}</button>
+        </div>
       </td>
     </tr>`;
   }
@@ -159,11 +161,11 @@
 
       <div class="project-card-bottom">
         <div class="card-actions">
-          <button type="button" class="btn btn-sm btn-ghost" data-action="open-invoice-generator" data-project-id="${safeId}">${ICONS.invoice} Official Inv ${ICONS.arrowUpRight}</button>
-          <button type="button" class="btn btn-sm btn-ghost" data-action="open-payment-recorder" data-project-id="${safeId}">${ICONS.card} Pay</button>
-          <button type="button" class="btn btn-sm btn-ghost" data-action="duplicate-project" data-project-id="${safeId}" title="Duplicate Project">${ICONS.copy} Clone</button>
-          <button type="button" class="btn btn-sm btn-ghost" data-action="edit-project" data-project-id="${safeId}">Edit</button>
-          <button type="button" class="btn btn-sm btn-ghost btn-danger" data-action="delete-project" data-project-id="${safeId}">Del</button>
+          <button type="button" class="btn btn-sm btn-ghost action-btn" data-action="open-invoice-generator" data-project-id="${safeId}" aria-label="Generate Official Invoice">${ICONS.invoice} Official Inv ${ICONS.arrowUpRight}</button>
+          <button type="button" class="btn btn-sm btn-ghost action-btn" data-action="open-payment-recorder" data-project-id="${safeId}" aria-label="Record Payment">${ICONS.card} Pay</button>
+          <button type="button" class="btn btn-sm btn-ghost action-btn" data-action="duplicate-project" data-project-id="${safeId}" title="Duplicate Project" aria-label="Duplicate project">${ICONS.copy} Clone</button>
+          <button type="button" class="btn btn-sm btn-ghost action-btn" data-action="edit-project" data-project-id="${safeId}" aria-label="Edit project">Edit</button>
+          <button type="button" class="btn btn-sm btn-ghost btn-danger action-btn" data-action="delete-project" data-project-id="${safeId}" aria-label="Delete project">Del</button>
         </div>
       </div>
     </div>`;
@@ -207,10 +209,15 @@
 
     if (dom.tableBody) {
       if (!mainList.length) {
-        const emptyMsg = settledList.length
-          ? 'All matching projects are completed &amp; settled. Use the button below to view them.'
-          : 'No projects found matching your filters.';
-        dom.tableBody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:48px;color:var(--text-muted);">${emptyMsg}</td></tr>`;
+        let emptyHTML;
+        if (settledList.length) {
+          emptyHTML = 'All matching projects are completed &amp; settled. Use the button below to view them.';
+        } else if (!state.projects.length) {
+          emptyHTML = '<div class="empty-title">No projects logged yet</div><div class="empty-desc" style="margin-bottom:0;">Tap "+ New Project" below to log your first shoot or client project.</div>';
+        } else {
+          emptyHTML = 'No projects found matching your filters.';
+        }
+        dom.tableBody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:48px;color:var(--text-muted);">${emptyHTML}</td></tr>`;
       } else {
         dom.tableBody.innerHTML = mainList.map(p => renderProjectTableRow(p, seqMap)).join('');
       }
@@ -234,7 +241,7 @@
           : (state.projects.length ? 'No matching projects' : 'No projects logged yet');
         const emptyDesc = settledList.length
           ? 'Expand the Completed & Settled Projects section below to view archived jobs.'
-          : (state.projects.length ? 'Try adjusting your search query or filters.' : 'Click the "New Project" droplet button below to add your first project or edit job.');
+          : (state.projects.length ? 'Try adjusting your search query or filters.' : 'Tap "+ New Project" below to log your first shoot or client project.');
         dom.projectsGrid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">
           <div class="empty-icon">${settledList.length ? ICONS.checkLg : ICONS.folder}</div>
           <div class="empty-title">${emptyTitle}</div>
