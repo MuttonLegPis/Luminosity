@@ -446,6 +446,9 @@
     }
 
     await saveProject(p);
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('save');
+    }
     renderAll();
     if (dom.paymentsModalOverlay.classList.contains('open')) renderPaymentsModal();
     window.openPaymentRecorder(projectId);
@@ -457,6 +460,9 @@
     p.paymentRecords = p.paymentRecords.filter(r => r.id !== payId);
     p.updatedAt = Date.now();
     await saveProject(p);
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('delete');
+    }
     renderAll();
     if (dom.paymentsModalOverlay.classList.contains('open')) renderPaymentsModal();
     if (dom.paymentLedgerModalOverlay.classList.contains('open')) window.openPaymentRecorder(projectId);
@@ -660,6 +666,9 @@
     }
 
     await saveProject(p);
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('save');
+    }
     renderAll();
     renderPaymentsModal();
   };
@@ -675,6 +684,9 @@
     p.status = 'completed';
     p.updatedAt = Date.now();
     await saveProject(p);
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('save');
+    }
     renderAll();
     renderPaymentsModal();
     showToast(`Settled ${fmtMoney(remaining)} & Marked as Completed!`, 'success');
@@ -686,6 +698,9 @@
     p.paymentRecords = p.paymentRecords.filter(r => r.id !== payId);
     p.updatedAt = Date.now();
     await saveProject(p);
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('delete');
+    }
     renderAll();
     renderPaymentsModal();
     showToast('Payment removed');
@@ -779,6 +794,9 @@
     }
     closeAllModalsInternal();
     renderAll();
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('delete');
+    }
     if (ok) {
       showToast('Project deleted');
     } else {
@@ -793,6 +811,9 @@
       : await saveProjects();
     closeAllModalsInternal();
     renderAll();
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('delete');
+    }
     if (ok) {
       showToast('All projects cleared');
     } else {

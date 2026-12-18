@@ -196,6 +196,9 @@
     else if (hasInvoices) summaryParts.push('invoice database');
 
     showToast(`Exported backup with ${summaryParts.join(' & ')}`, 'success');
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('export');
+    }
     closeAllModalsInternal();
   }
 
@@ -270,6 +273,9 @@
     a.remove();
     URL.revokeObjectURL(url);
     showToast(`Exported CSV spreadsheet with ${state.projects.length} projects`, 'success');
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('export');
+    }
     closeAllModalsInternal();
   }
 
@@ -389,6 +395,9 @@
           }
           closeAllModalsInternal();
           renderAll();
+          if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+            window.LuminosityAudio.play('save');
+          }
           const mergedParts = [];
           if (hasProjects) mergedParts.push(`${list.length} projects`);
           if (hasClients) mergedParts.push(`${clientsList.length} clients`);
@@ -425,6 +434,9 @@
           }
           closeAllModalsInternal();
           renderAll();
+          if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+            window.LuminosityAudio.play('save');
+          }
           const replacedParts = [];
           if (hasProjects) replacedParts.push(`${list.length} projects`);
           if (hasClients) replacedParts.push(`${clientsList.length} clients`);

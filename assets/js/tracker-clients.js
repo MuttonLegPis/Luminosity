@@ -251,8 +251,14 @@
     closeClientModal();
     populateProjectClientSelect(dom.projectClientSelect ? dom.projectClientSelect.value : '');
     renderAll();
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('delete');
+    }
 
     if (ok) {
+      if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+        window.LuminosityAudio.play('save');
+      }
       showToast(isEditing ? 'Client profile updated' : 'Client added to directory', 'success');
     }
     return ok;
@@ -317,6 +323,9 @@
 
     populateProjectClientSelect(dom.projectClientSelect ? dom.projectClientSelect.value : '');
     renderAll();
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('delete');
+    }
 
     if (ok) {
       showToast('Client deleted');

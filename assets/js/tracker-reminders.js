@@ -130,6 +130,9 @@
     }
     if (next) {
       renderReminders();
+      if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+        window.LuminosityAudio.play('reminder');
+      }
     }
   }
 
@@ -154,6 +157,9 @@
     renderReminders();
 
     const ok = await saveReminderPrefs(state.reminderPrefs);
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('reminder');
+    }
     if (!ok) {
       showToast(CLOUD_PREFS_ERROR_MSG, 'error');
     }
@@ -175,6 +181,9 @@
     renderReminders();
 
     const ok = await saveReminderPrefs(state.reminderPrefs);
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('reminder');
+    }
     if (!ok) {
       showToast(CLOUD_PREFS_ERROR_MSG, 'error');
     }
@@ -187,6 +196,9 @@
     renderReminders();
 
     const ok = await saveReminderPrefs(state.reminderPrefs);
+    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+      window.LuminosityAudio.play('reminder');
+    }
     if (!ok) {
       showToast(CLOUD_PREFS_ERROR_MSG, 'error');
     }
