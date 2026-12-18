@@ -1376,6 +1376,8 @@
       .stage-toolbar,
       .db-toolbar,
       .persist-note,
+      .invoice-toast,
+      #invoiceStatusNotice,
       #mobileModeBar,
       #leftTrackerStrip,
       #slideCurtainLeft {
@@ -1447,4 +1449,40 @@
     }
     .cloud-status-dot.unconfigured {
       background: #7a7568;
+    }
+
+    /* Stage / Mobile Status Notice Toast */
+    .invoice-toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 120;
+      max-width: min(420px, calc(100vw - 32px));
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: rgba(28, 26, 23, 0.96);
+      border: 1px solid var(--field-border);
+      border-left: 3px solid var(--accent);
+      color: var(--sidebar-text);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.45;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+    .invoice-toast.is-error {
+      border-left-color: #f5222d;
+    }
+    .invoice-toast.is-warning {
+      border-left-color: var(--accent);
+    }
+    .invoice-toast[hidden] {
+      display: none;
+    }
+    @media (max-width: 900px) {
+      .invoice-toast {
+        left: 16px;
+        right: 16px;
+        bottom: 16px;
+        max-width: none;
+      }
     }

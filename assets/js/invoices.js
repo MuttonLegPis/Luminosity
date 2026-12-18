@@ -595,6 +595,53 @@
         if (el) el.textContent = text;
       }
 
+      function updatePersistNoteStatus(dotState, message) {
+        const persistNoteEl = document.getElementById('persistNote');
+        if (!persistNoteEl) return;
+        let dotEl = persistNoteEl.querySelector ? persistNoteEl.querySelector('.cloud-status-dot') : null;
+        if (!dotEl) {
+          dotEl = document.createElement('span');
+          dotEl.id = 'invoiceCloudDot';
+          dotEl.style.width = '7px';
+          dotEl.style.height = '7px';
+          if (typeof persistNoteEl.prepend === 'function') {
+            persistNoteEl.prepend(dotEl);
+          } else if (typeof persistNoteEl.appendChild === 'function') {
+            persistNoteEl.appendChild(dotEl);
+          }
+        }
+        dotEl.className = 'cloud-status-dot ' + (dotState || 'unconfigured');
+
+        let textEl = persistNoteEl.querySelector ? persistNoteEl.querySelector('.cloud-status-text') : null;
+        if (!textEl) {
+          textEl = document.createElement('span');
+          textEl.className = 'cloud-status-text';
+          if (typeof persistNoteEl.appendChild === 'function') {
+            persistNoteEl.appendChild(textEl);
+          }
+        }
+        textEl.textContent = message;
+      }
+
+      let invoiceNoticeTimer = null;
+      function showInvoiceNotice(message, variant) {
+        const noticeEl = document.getElementById('invoiceStatusNotice');
+        if (!noticeEl) return;
+        clearTimeout(invoiceNoticeTimer);
+        noticeEl.textContent = String(message || '');
+        if (noticeEl.classList) {
+          noticeEl.classList.remove('is-error', 'is-warning');
+          if (variant === 'error') noticeEl.classList.add('is-error');
+          else if (variant === 'warning') noticeEl.classList.add('is-warning');
+        }
+        noticeEl.hidden = !message;
+        if (message) {
+          invoiceNoticeTimer = setTimeout(() => {
+            noticeEl.hidden = true;
+          }, 5500);
+        }
+      }
+
       function readSettingsFieldsIntoState() {
         const getVal = id => {
           const el = document.getElementById(id);
@@ -1266,8 +1313,10 @@
                   ignoreElements: (element) => {
                     return element.id === 'leftTrackerStrip' ||
                            element.id === 'slideCurtainLeft' ||
+                           element.id === 'invoiceStatusNotice' ||
                            element.classList?.contains('left-edge-strip') ||
                            element.classList?.contains('stage-toolbar') ||
+                           element.classList?.contains('invoice-toast') ||
                            element.classList?.contains('sidebar');
                   }
                 },
@@ -1286,10 +1335,8 @@
             console.warn('html2pdf generation error, falling back to clean print:', err);
             const fallbackMsg = 'PDF export failed in mobile browser. Opening print dialog instead.';
             setSettingsStatus(fallbackMsg);
-            const persistNoteEl = document.getElementById('persistNote');
-            if (persistNoteEl) {
-              persistNoteEl.innerHTML = '<span class="cloud-status-dot error" style="width:7px;height:7px;"></span>' + fallbackMsg;
-            }
+            updatePersistNoteStatus('error', fallbackMsg);
+            showInvoiceNotice(fallbackMsg, 'error');
             printInvoiceCleanly();
             if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
               window.LuminosityAudio.play('export');
@@ -1635,11 +1682,11 @@
             if (window.StudioDB && window.StudioDB.state.status === 'connected') {
               window.StudioDB.updateDOMStatusIndicators();
             } else if (!diag.workingNow) {
-              persistNote.innerHTML = '<span class="cloud-status-dot error" style="width:7px;height:7px;"></span>Storage blocked by browser.';
+              updatePersistNoteStatus('error', 'Storage blocked by browser.');
             } else if (window.StudioDB) {
               window.StudioDB.updateDOMStatusIndicators();
             } else {
-              persistNote.innerHTML = '<span class="cloud-status-dot connected" style="width:7px;height:7px;"></span>Local Database Online';
+              updatePersistNoteStatus('connected', 'Local Database Online');
             }
           }
 
@@ -1775,10 +1822,9 @@
               const stagedNotice = stagedDraftWrittenLocally
                 ? 'Cloud sync offline — staged invoice draft saved on this device.'
                 : 'Could not save staged invoice draft to cloud. Your draft remains saved on this device.';
-              if (persistNote) {
-                persistNote.innerHTML = '<span class="cloud-status-dot error" style="width:7px;height:7px;"></span>' + stagedNotice;
-              }
+              updatePersistNoteStatus(stagedDraftWrittenLocally ? 'offline' : 'error', stagedNotice);
               setSettingsStatus(stagedNotice);
+              showInvoiceNotice(stagedNotice, stagedDraftWrittenLocally ? 'warning' : 'error');
             }
           }
 
