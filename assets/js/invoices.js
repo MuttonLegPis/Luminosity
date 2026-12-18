@@ -62,6 +62,22 @@
         }
         memoryStore[key] = valStr; return true;
       }
+      function ensureLocalStoreValue(key, valStr) {
+        if (!key || typeof valStr !== 'string') return false;
+        if (hasLocalStorage) {
+          const scopedKey = getScopedStorageKey(STORAGE_PREFIX + key);
+          if (!scopedKey) return false;
+          try {
+            if (localStorage.getItem(scopedKey) === valStr) return true;
+            localStorage.setItem(scopedKey, valStr);
+            return localStorage.getItem(scopedKey) === valStr;
+          } catch (e) {
+            return false;
+          }
+        }
+        memoryStore[key] = valStr;
+        return true;
+      }
       async function storeDelete(key) {
         if (window.StudioDB) {
           return await window.StudioDB.storeDelete(key);
@@ -404,10 +420,7 @@
         draftSaveTimer = setTimeout(async () => {
           draftSaveTimer = null;
           if (invoice.id && !suppressDraftAutosave) {
-            const committed = await storeSet('invoice:draft', JSON.stringify(invoice));
-            if (committed === true) {
-              clearIncomingProjectStaging();
-            }
+            await persistInvoiceDraft();
           }
         }, 1000);
       }
@@ -922,12 +935,18 @@
             await storeDelete('invoice:' + item.id);
           }
         }
-        const histOk = await storeSet('invoice-history', JSON.stringify(index));
-        const invOk = await storeSet('invoice:' + invoice.id, JSON.stringify(invoice));
+        const histStr = JSON.stringify(index);
+        const invStr = JSON.stringify(invoice);
+        const histOk = await storeSet('invoice-history', histStr);
+        const invOk = await storeSet('invoice:' + invoice.id, invStr);
         await updateSidebarSummary();
         const savedOk = Boolean(histOk && invOk);
-        if (savedOk) {
-          clearIncomingProjectStaging();
+        const savedLocally = savedOk || (
+          ensureLocalStoreValue('invoice-history', histStr) &&
+          ensureLocalStoreValue('invoice:' + invoice.id, invStr)
+        );
+        if (savedLocally) {
+          await persistInvoiceDraft();
         }
         return savedOk;
       }
@@ -1460,6 +1479,21 @@
         } catch (e) {}
       }
 
+      async function persistInvoiceDraft(incomingLsKey) {
+        const payload = JSON.stringify(invoice);
+        let committedToCloud = false;
+        try {
+          committedToCloud = (await storeSet('invoice:draft', payload)) === true;
+        } catch (e) {
+          committedToCloud = false;
+        }
+        const writtenLocally = committedToCloud || ensureLocalStoreValue('invoice:draft', payload);
+        if (writtenLocally) {
+          clearIncomingProjectStaging(incomingLsKey);
+        }
+        return { committedToCloud, writtenLocally };
+      }
+
       async function flushPendingDraftSave() {
         const hadPendingTimer = draftSaveTimer !== null;
         if (hadPendingTimer) {
@@ -1473,11 +1507,8 @@
           return false;
         }
         try {
-          const committed = await storeSet('invoice:draft', JSON.stringify(invoice));
-          if (committed === true) {
-            clearIncomingProjectStaging();
-          }
-          return committed;
+          const { committedToCloud, writtenLocally } = await persistInvoiceDraft();
+          return Boolean(committedToCloud || writtenLocally);
         } catch (e) {
           return false;
         }
@@ -1695,12 +1726,15 @@
           }
 
           let stagedDraftCommitted = false;
+          let stagedDraftWrittenLocally = false;
           if (incomingProject) {
-            stagedDraftCommitted = (await storeSet('invoice:draft', JSON.stringify(invoice))) === true;
-            if (stagedDraftCommitted) {
-              clearIncomingProjectStaging(incomingLsKey);
-            } else {
-              const stagedNotice = 'Could not save staged invoice draft to cloud. Your draft remains saved on this device.';
+            const draftResult = await persistInvoiceDraft(incomingLsKey);
+            stagedDraftCommitted = draftResult.committedToCloud;
+            stagedDraftWrittenLocally = draftResult.writtenLocally;
+            if (!stagedDraftCommitted) {
+              const stagedNotice = stagedDraftWrittenLocally
+                ? 'Cloud sync offline — staged invoice draft saved on this device.'
+                : 'Could not save staged invoice draft to cloud. Your draft remains saved on this device.';
               if (persistNote) {
                 persistNote.innerHTML = '<span class="cloud-status-dot error" style="width:7px;height:7px;"></span>' + stagedNotice;
               }
@@ -1714,7 +1748,7 @@
           document.getElementById('invoiceIdInput').value = invoice.id;
 
           renderItemRows();
-          renderPreview({ skipDraftSave: Boolean(incomingProject && stagedDraftCommitted) });
+          renderPreview({ skipDraftSave: Boolean(incomingProject && (stagedDraftCommitted || stagedDraftWrittenLocally)) });
           updateSidebarSummary();
         } finally {
           if (!authFailed) {
