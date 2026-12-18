@@ -1215,6 +1215,14 @@
         const slideCurtain = document.getElementById('slideCurtainLeft');
         const prevTrackerDisplay = trackerStrip ? trackerStrip.style.display : '';
         const prevCurtainDisplay = slideCurtain ? slideCurtain.style.display : '';
+        const el = document.getElementById('sheet');
+        const sheetWrap = document.querySelector('.sheet-wrap');
+        const prevScale = el && el.style && typeof el.style.getPropertyValue === 'function'
+          ? el.style.getPropertyValue('--sheet-scale')
+          : '';
+        const prevTransform = el && el.style ? el.style.transform : '';
+        const prevWrapHeight = sheetWrap && sheetWrap.style ? sheetWrap.style.height : '';
+        const prevWrapOverflow = sheetWrap && sheetWrap.style ? sheetWrap.style.overflow : '';
 
         try {
           if (!isSame) {
@@ -1225,7 +1233,17 @@
           }
           await new Promise(r => setTimeout(r, 80));
 
-          const el = document.getElementById('sheet');
+          // Temporarily neutralize mobile --sheet-scale / transform so html2canvas captures unscaled A4 dimensions
+          if (el && el.style) {
+            if (typeof el.style.setProperty === 'function') {
+              el.style.setProperty('--sheet-scale', '1');
+            }
+            el.style.transform = 'none';
+          }
+          if (sheetWrap && sheetWrap.style) {
+            sheetWrap.style.height = 'auto';
+            sheetWrap.style.overflow = 'visible';
+          }
 
           // Temporarily hide tracker strip & curtain during PDF export to ensure 100% clean PDF
           if (trackerStrip) trackerStrip.style.display = 'none';
@@ -1286,6 +1304,21 @@
             renderPreview({ skipDraftSave: true });
             suppressDraftAutosave = false;
           }
+          if (el && el.style) {
+            if (prevScale) {
+              if (typeof el.style.setProperty === 'function') {
+                el.style.setProperty('--sheet-scale', prevScale);
+              }
+            } else if (typeof el.style.removeProperty === 'function') {
+              el.style.removeProperty('--sheet-scale');
+            }
+            el.style.transform = prevTransform;
+          }
+          if (sheetWrap && sheetWrap.style) {
+            sheetWrap.style.height = prevWrapHeight;
+            sheetWrap.style.overflow = prevWrapOverflow;
+          }
+          updateMobileSheetScale();
           if (btnEl) {
             btnEl.textContent = previousText;
             btnEl.style.pointerEvents = '';
