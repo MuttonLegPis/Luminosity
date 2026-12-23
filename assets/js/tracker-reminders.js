@@ -169,12 +169,39 @@
     }
   }
 
+  async function handlePushRetryClick() {
+    if (pushBusy) return;
+    if (!window.LuminosityPush || typeof window.LuminosityPush.reconcile !== 'function') return;
+
+    const els = getPushEls();
+    lastInlinePushError = '';
+    pushBusy = true;
+    if (els.spinner) els.spinner.hidden = false;
+    if (els.retryBtn) els.retryBtn.disabled = true;
+    if (els.toggle) els.toggle.disabled = true;
+
+    try {
+      await window.LuminosityPush.reconcile({ reason: 'retry' });
+    } catch (err) {
+      lastInlinePushError = (err && err.message) ? String(err.message) : 'Retry failed. Check your connection.';
+    } finally {
+      pushBusy = false;
+      renderDeviceNotifications();
+    }
+  }
+
   function bindPushControls() {
     const els = getPushEls();
     if (els.toggle && !els.toggle.dataset.pushBound) {
       els.toggle.dataset.pushBound = '1';
       els.toggle.addEventListener('click', () => {
         handlePushToggleClick();
+      });
+    }
+    if (els.retryBtn && !els.retryBtn.dataset.pushBound) {
+      els.retryBtn.dataset.pushBound = '1';
+      els.retryBtn.addEventListener('click', () => {
+        handlePushRetryClick();
       });
     }
     if (typeof window.addEventListener === 'function') {

@@ -301,3 +301,88 @@ test('studio:push-state-change event re-renders tray controls from push state', 
   h.window.emitPushState({ status: 'enabled', supported: true, permission: 'granted', subscribed: true, serverSynced: true, error: '' });
   assert.equal(h.els.pushMasterToggle.getAttribute('aria-checked'), 'true');
 });
+
+test('all seven states have distinct non-empty message/actionHint and correct disabled flags', () => {
+  const inputs = {
+    unsupported: { supported: false },
+    'ios-install': { supported: true, iosNeedsInstall: true },
+    denied: { supported: true, permission: 'denied' },
+    error: { supported: true, status: 'reconnect-error', error: 'Server unreachable' },
+    enabled: { supported: true, permission: 'granted', subscribed: true, serverSynced: true },
+    'granted-not-enabled': { supported: true, permission: 'granted', subscribed: false, serverSynced: false },
+    default: { supported: true, permission: 'default', subscribed: false, serverSynced: false }
+  };
+
+  const messages = new Set();
+  const hints = new Set();
+  const results = {};
+
+  for (const [expectedId, input] of Object.entries(inputs)) {
+    const res = deriveTrayState(input);
+    assert.equal(res.id, expectedId);
+    assert.equal(typeof res.message, 'string');
+    assert.ok(res.message.trim().length > 0, `${expectedId} missing message`);
+    assert.equal(typeof res.actionHint, 'string');
+    assert.ok(res.actionHint.trim().length > 0, `${expectedId} missing actionHint`);
+    messages.add(res.message);
+    hints.add(res.actionHint);
+    results[expectedId] = res;
+  }
+
+  assert.equal(messages.size, 7, 'Each of the 7 states must have a distinct message');
+  assert.equal(hints.size, 7, 'Each of the 7 states must have a distinct actionHint');
+
+  assert.match(results.denied.actionHint, /site settings/i);
+  assert.match(results['ios-install'].actionHint, /Share\s*>\s*Add to Home Screen/i);
+  assert.match(results.error.actionHint, /Retry/i);
+  assert.match(results['granted-not-enabled'].actionHint, /Turn on/i);
+
+  assert.equal(results.unsupported.toggleDisabled, true);
+  assert.equal(results['ios-install'].toggleDisabled, true);
+  assert.equal(results.denied.toggleDisabled, true);
+  assert.equal(results.error.toggleDisabled, false);
+  assert.equal(results.enabled.toggleDisabled, false);
+  assert.equal(results['granted-not-enabled'].toggleDisabled, false);
+  assert.equal(results.default.toggleDisabled, false);
+
+  assert.equal(results['granted-not-enabled'].toggleOn, false);
+  assert.equal(results.enabled.toggleOn, true);
+});
+
+test('error state shows Retry button and clicking it calls reconcile({reason: "retry"})', async () => {
+  const h = createRemindersHarness({
+    initialPushState: {
+      status: 'reconnect-error',
+      supported: true,
+      permission: 'granted',
+      subscribed: true,
+      serverSynced: false,
+      error: 'Sync failed.'
+    },
+    onReconcile: async (args, setState) => {
+      const next = {
+        status: 'enabled',
+        supported: true,
+        permission: 'granted',
+        subscribed: true,
+        serverSynced: true,
+        error: ''
+      };
+      setState(next);
+      return next;
+    }
+  });
+
+  assert.equal(h.els.pushRetryBtn.hidden, false);
+  assert.equal(h.els.pushErrorText.textContent, 'Sync failed.');
+  assert.equal(h.els.pushMasterToggle.getAttribute('aria-checked'), 'false');
+
+  h.els.pushRetryBtn.dispatch('click');
+  await new Promise(r => setTimeout(r, 15));
+
+  assert.equal(h.calls.reconcile.length, 1);
+  assert.equal(h.calls.reconcile[0].reason, 'retry');
+  assert.equal(h.els.pushMasterToggle.getAttribute('aria-checked'), 'true');
+  assert.equal(h.els.pushRetryBtn.hidden, true);
+  assert.equal(h.els.pushErrorText.hidden, true);
+});
