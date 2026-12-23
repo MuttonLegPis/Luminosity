@@ -179,7 +179,7 @@ async function authenticateRequest(req, options) {
   const doFetch = opts.fetchImpl || fetch;
   const supabaseConfig = opts.supabaseConfig || getSupabaseConfig(opts.env);
 
-  if (!supabaseConfig.supabaseUrl || !supabaseConfig.supabaseAnonKey) {
+  if (!supabaseConfig.supabaseUrl || !supabaseConfig.supabaseAnonKey || !supabaseConfig.serviceRoleKey) {
     return {
       ok: false,
       status: 500,
