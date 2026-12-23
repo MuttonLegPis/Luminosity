@@ -281,8 +281,10 @@
           const vapidPublicKey = typeof cfg.vapidPublicKey === 'string' ? cfg.vapidPublicKey.trim() : '';
           const pushConfigured = Boolean(cfg.pushConfigured && vapidPublicKey);
           cachedConfig = {
+            ok: true,
             pushConfigured: pushConfigured,
-            vapidPublicKey: pushConfigured ? vapidPublicKey : ''
+            vapidPublicKey: pushConfigured ? vapidPublicKey : '',
+            error: ''
           };
           return Object.assign({}, cachedConfig);
         }
@@ -290,8 +292,10 @@
         console.warn('LuminosityPush config load error:', err);
       }
       return {
+        ok: false,
         pushConfigured: false,
-        vapidPublicKey: ''
+        vapidPublicKey: '',
+        error: 'Unable to reach studio configuration service.'
       };
     })();
 
@@ -311,7 +315,11 @@
     const storedOwner = safeLSGet(PUSH_OWNER_USER_KEY);
     const localSub = await getLocalSubscription(registration);
 
-    if (activeUserId && storedOwner && storedOwner !== activeUserId) {
+    if (
+      activeUserId &&
+      ((localSub && (!storedOwner || storedOwner !== activeUserId)) ||
+        (storedOwner && storedOwner !== activeUserId))
+    ) {
       if (localSub && typeof localSub.unsubscribe === 'function') {
         try {
           await localSub.unsubscribe();
@@ -546,6 +554,24 @@
       const isolation = await enforceSharedDeviceIsolation(activeUser.id, registration);
 
       const cfg = await loadPushConfig(Boolean(options && options.forceConfigRefresh));
+      if (!cfg.ok) {
+        const localSub = isolation.subscription;
+        const storedOwner = safeLSGet(PUSH_OWNER_USER_KEY);
+        const hasOwnedSub = Boolean(localSub && storedOwner === activeUser.id);
+        return updateState({
+          status: 'reconnect-error',
+          supported: true,
+          permission: permission,
+          pushConfigured: state.pushConfigured,
+          subscribed: hasOwnedSub,
+          serverSynced: false,
+          endpoint: hasOwnedSub ? localSub.endpoint : '',
+          error: cfg.error || 'Unable to verify push configuration.',
+          iosNeedsInstall: false,
+          lastReconciledAt: now
+        });
+      }
+
       if (!cfg.pushConfigured) {
         return updateState({
           status: 'unconfigured',
@@ -580,7 +606,7 @@
       const storedOwner = safeLSGet(PUSH_OWNER_USER_KEY);
       const storedEndpoint = safeLSGet(PUSH_REGISTERED_ENDPOINT_KEY);
 
-      if (localSub && (!storedOwner || storedOwner === activeUser.id)) {
+      if (localSub && storedOwner === activeUser.id) {
         const statusRes = await checkServerStatus(localSub.endpoint, session.access_token);
         if (statusRes.ok && statusRes.registered) {
           safeLSSet(PUSH_OWNER_USER_KEY, activeUser.id);
@@ -721,6 +747,21 @@
     }
 
     const cfg = await loadPushConfig();
+    if (!cfg.ok) {
+      const nextState = updateState({
+        status: 'reconnect-error',
+        supported: true,
+        permission: getPermission(),
+        pushConfigured: state.pushConfigured,
+        subscribed: state.subscribed,
+        serverSynced: false,
+        endpoint: state.endpoint,
+        error: cfg.error || 'Unable to reach studio configuration service.',
+        iosNeedsInstall: false
+      });
+      return { ok: false, error: nextState.error, state: nextState };
+    }
+
     if (!cfg.pushConfigured || !cfg.vapidPublicKey) {
       const nextState = updateState({
         status: 'unconfigured',
@@ -761,7 +802,23 @@
       return { ok: false, error: nextState.error || 'Notification permission was not granted.', state: nextState };
     }
 
-    const registration = await registerServiceWorker();
+    let registration = await registerServiceWorker();
+    if (
+      registration &&
+      !registration.active &&
+      window.navigator &&
+      window.navigator.serviceWorker &&
+      window.navigator.serviceWorker.ready
+    ) {
+      try {
+        const readyReg = await window.navigator.serviceWorker.ready;
+        if (readyReg) {
+          registration = readyReg;
+        }
+      } catch (_) {
+        // Fall through to validation check below
+      }
+    }
     if (!registration || !registration.pushManager || typeof registration.pushManager.subscribe !== 'function') {
       const nextState = updateState({
         status: 'reconnect-error',
@@ -960,13 +1017,14 @@
 
     const regRes = await registerWithServer(data.subscription, session.access_token);
     if (regRes.ok) {
+      const previousEndpoint = safeLSGet(PUSH_REGISTERED_ENDPOINT_KEY) || '';
       const nextEndpoint = regRes.endpoint || (data.subscription && data.subscription.endpoint) || '';
       safeLSSet(PUSH_OWNER_USER_KEY, activeUser.id);
       if (nextEndpoint) {
         safeLSSet(PUSH_REGISTERED_ENDPOINT_KEY, nextEndpoint);
       }
 
-      const oldEndpoint = typeof data.oldEndpoint === 'string' ? data.oldEndpoint.trim() : '';
+      const oldEndpoint = (typeof data.oldEndpoint === 'string' && data.oldEndpoint.trim()) || previousEndpoint;
       if (oldEndpoint && oldEndpoint !== nextEndpoint) {
         await deleteFromServer(oldEndpoint, session.access_token, LOGOUT_PUSH_DELETE_TIMEOUT_MS);
       }
