@@ -1634,7 +1634,7 @@
             logoutBtn.disabled = true;
             try {
               if (window.LuminosityAuth && typeof window.LuminosityAuth.logout === 'function') {
-                await window.LuminosityAuth.logout();
+                await window.LuminosityAuth.logout({ unsubscribePush: true });
               } else {
                 window.location.replace('index.html');
               }
@@ -1674,6 +1674,9 @@
           }
           if (window.LuminosityAudio && typeof window.LuminosityAudio.syncFromCloud === 'function') {
             window.LuminosityAudio.syncFromCloud();
+          }
+          if (window.LuminosityPush && typeof window.LuminosityPush.initOnBoot === 'function') {
+            window.LuminosityPush.initOnBoot().catch(() => {});
           }
 
           const persistNote = document.getElementById('persistNote');

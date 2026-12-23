@@ -139,6 +139,9 @@
       if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
         window.LuminosityAudio.play('reminder');
       }
+      if (window.LuminosityPush && typeof window.LuminosityPush.reconcile === 'function') {
+        window.LuminosityPush.reconcile({ reason: 'tray-open' }).catch(() => {});
+      }
     }
   }
 
