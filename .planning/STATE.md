@@ -5,16 +5,16 @@ milestone_name: alpha 0.1.1
 current_phase: 05
 current_phase_name: Web Push Foundation, Schema & VAPID Delivery Pipeline
 status: executing
-stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-12-23T10:20:28.802Z"
+stopped_at: Completed 05-02-PLAN.md
+last_updated: "2026-12-23T10:25:05.384Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 05 execution started
-state_head: 38f5f0a2924ac9b586415a4cfde2b8da5031afb0
+state_head: 0d055803ebcece7cdaff807555349b224e68cfd5
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 3
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-23)
 ## Current Position
 
 Phase: 05 (Web Push Foundation, Schema & VAPID Delivery Pipeline) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-12-23 — Phase 05 execution started
 
@@ -72,6 +72,7 @@ Last activity: 2026-12-23 — Phase 05 execution started
 | Phase 04 P02 | 3 min | 3 tasks | 10 files |
 | Phase 04 P03 | 3 min | 3 tasks | 3 files |
 | Phase 05 P01 | 4min | 3 tasks | 12 files |
+| Phase 05 P02 | 3min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -112,6 +113,8 @@ Recent decisions affecting current work:
 - [Phase 04]: Invoke LuminosityAudio.play(...) directly with defensive guards on save, delete, export, and user-initiated navigation while keeping boot initialization silent
 - [Phase 05]: Pinned web-push@^3.6.7 (CommonJS 3.x line) in root package.json without type:module so Vercel api/*.js functions remain CommonJS-compatible
 - [Phase 05]: Passed vapidDetails per web-push sendNotification call (TTL 86400s) in api/_lib/push.js to avoid global state mutation across concurrent serverless invocations
+- [Phase 05]: Generated dedicated dark-theme obsidian/gold 'L' monogram PNG icon set (192/512/opaque 180 apple-touch-icon + transparent monochrome 72 badge) and standalone manifest.webmanifest pointing start_url to /tracker
+- [Phase 05]: Implemented root push-only sw.js with zero fetch interception, zero IndexedDB/Cache usage, strict relative-URL/icon sanitization, and postMessage rotation/click channels (luminosity:push-subscription-changed, luminosity:notification-click)
 
 ### Pending Todos
 
@@ -134,8 +137,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-23T10:20:28.730Z
-Stopped at: Completed 05-01-PLAN.md
+Last session: 2026-12-23T10:25:05.305Z
+Stopped at: Completed 05-02-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
