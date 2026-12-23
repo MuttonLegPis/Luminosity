@@ -28,6 +28,163 @@
   } = T;
 
   const CLOUD_PREFS_ERROR_MSG = 'Could not save reminder preferences to cloud. Changes remain active on this device.';
+  const PUSH_STATE_EVENT = 'studio:push-state-change';
+
+  let pushBusy = false;
+  let lastInlinePushError = '';
+
+  function getPushEls() {
+    if (typeof document === 'undefined' || !document.getElementById) return {};
+    return {
+      section: document.getElementById('deviceNotificationsSection'),
+      toggle: document.getElementById('pushMasterToggle'),
+      spinner: document.getElementById('pushToggleSpinner'),
+      status: document.getElementById('pushStatusText'),
+      hint: document.getElementById('pushActionHint'),
+      errorRow: document.getElementById('pushErrorRow'),
+      errorText: document.getElementById('pushErrorText'),
+      retryBtn: document.getElementById('pushRetryBtn')
+    };
+  }
+
+  function getCurrentPushState() {
+    if (window.LuminosityPush && typeof window.LuminosityPush.getState === 'function') {
+      return window.LuminosityPush.getState();
+    }
+    return { supported: false, status: 'unsupported', permission: 'default', subscribed: false, serverSynced: false, error: '' };
+  }
+
+  function deriveCurrentTrayState(pushState) {
+    if (window.LuminosityPushTrayState && typeof window.LuminosityPushTrayState.deriveTrayState === 'function') {
+      return window.LuminosityPushTrayState.deriveTrayState(pushState);
+    }
+    return {
+      id: 'unsupported',
+      toggleOn: false,
+      toggleDisabled: true,
+      message: 'Notifications are not supported in this browser.',
+      actionHint: ''
+    };
+  }
+
+  function renderDeviceNotifications(overridePushState) {
+    const els = getPushEls();
+    if (!els.section || !els.toggle) return;
+
+    const pushState = overridePushState || getCurrentPushState();
+    const derived = deriveCurrentTrayState(pushState);
+
+    els.toggle.setAttribute('aria-checked', String(Boolean(derived.toggleOn)));
+    els.toggle.disabled = Boolean(derived.toggleDisabled) || pushBusy;
+
+    if (els.spinner) {
+      els.spinner.hidden = !pushBusy;
+    }
+
+    if (els.status) {
+      els.status.textContent = derived.message || '';
+      els.status.hidden = !derived.message;
+    }
+
+    if (els.hint) {
+      els.hint.textContent = derived.actionHint || '';
+      els.hint.hidden = !derived.actionHint;
+    }
+
+    const stateErr = pushState && typeof pushState.error === 'string' ? pushState.error.trim() : '';
+    const errText = lastInlinePushError || (derived.id === 'error' ? stateErr : '');
+    const showRetry = derived.id === 'error';
+
+    if (els.errorText) {
+      els.errorText.textContent = errText;
+      els.errorText.hidden = !errText;
+    }
+    if (els.retryBtn) {
+      els.retryBtn.hidden = !showRetry;
+      els.retryBtn.disabled = pushBusy;
+    }
+    if (els.errorRow) {
+      els.errorRow.hidden = !errText && !showRetry;
+    }
+  }
+
+  async function handlePushToggleClick() {
+    if (pushBusy) return;
+    if (!window.LuminosityPush) return;
+
+    const els = getPushEls();
+    const currentState = getCurrentPushState();
+    const derived = deriveCurrentTrayState(currentState);
+    if (derived.toggleDisabled) return;
+
+    lastInlinePushError = '';
+    pushBusy = true;
+
+    if (!derived.toggleOn) {
+      // Optimistic ON + spinner while permission/subscribe/register runs (D-04, D-05)
+      if (els.toggle) {
+        els.toggle.setAttribute('aria-checked', 'true');
+        els.toggle.disabled = true;
+      }
+      if (els.spinner) els.spinner.hidden = false;
+      if (els.errorText) {
+        els.errorText.textContent = '';
+        els.errorText.hidden = true;
+      }
+      if (els.errorRow && (!els.retryBtn || els.retryBtn.hidden)) {
+        els.errorRow.hidden = true;
+      }
+
+      try {
+        const res = typeof window.LuminosityPush.subscribe === 'function'
+          ? await window.LuminosityPush.subscribe()
+          : { ok: false, error: 'Push notifications unavailable.' };
+        if (!res || !res.ok) {
+          lastInlinePushError = (res && res.error) ? String(res.error) : 'Could not enable notifications on this device.';
+        }
+      } catch (err) {
+        lastInlinePushError = (err && err.message) ? String(err.message) : 'Could not enable notifications on this device.';
+      } finally {
+        pushBusy = false;
+        renderDeviceNotifications();
+      }
+      return;
+    }
+
+    // Turning OFF removes only this device (D-06)
+    if (els.toggle) els.toggle.disabled = true;
+    if (els.spinner) els.spinner.hidden = false;
+    try {
+      if (typeof window.LuminosityPush.unsubscribe === 'function') {
+        const res = await window.LuminosityPush.unsubscribe();
+        if (res && res.ok === false && res.error) {
+          lastInlinePushError = String(res.error);
+        }
+      }
+    } catch (err) {
+      lastInlinePushError = (err && err.message) ? String(err.message) : 'Could not turn off notifications on this device.';
+    } finally {
+      pushBusy = false;
+      renderDeviceNotifications();
+    }
+  }
+
+  function bindPushControls() {
+    const els = getPushEls();
+    if (els.toggle && !els.toggle.dataset.pushBound) {
+      els.toggle.dataset.pushBound = '1';
+      els.toggle.addEventListener('click', () => {
+        handlePushToggleClick();
+      });
+    }
+    if (typeof window.addEventListener === 'function') {
+      window.addEventListener(PUSH_STATE_EVENT, evt => {
+        if (!pushBusy) {
+          renderDeviceNotifications(evt && evt.detail ? evt.detail : undefined);
+        }
+      });
+    }
+  }
 
   function renderReminderCard(item) {
     const p = item.project || {};
@@ -136,6 +293,7 @@
         T.render.closeStatusFilterDropdown();
       }
       renderReminders();
+      renderDeviceNotifications();
       if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
         window.LuminosityAudio.play('reminder');
       }
@@ -224,8 +382,13 @@
     }
   }
 
+  bindPushControls();
+  renderDeviceNotifications();
+
   T.reminders = {
     renderReminders,
+    renderDeviceNotifications,
+    handlePushToggleClick,
     toggleRemindersTray,
     closeRemindersTray,
     setLeadDays,
