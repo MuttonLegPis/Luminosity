@@ -1,211 +1,324 @@
 ---
-last_mapped_commit: 6741d9e56f0dfa3a0446d3ff5d80b65df4c5198d
-last_mapped_at: 2026-12-16
+last_mapped_commit: 45e831adcc7ec352c375e6a95f8e3f5fdadc0564
+last_mapped_at: 2026-12-23
 ---
-<!-- refreshed: 2026-12-16 -->
+<!-- refreshed: 2026-12-23 -->
 # Architecture
 
-**Analysis Date:** 2026-12-16
+**Analysis Date:** 2026-12-23
 
 ## System Overview
 
 ```text
-┌─────────────────────────────────────────────────────────────────────────┐
-│                    Static Entry Pages & Vercel Routing                  │
-│                            `vercel.json`                                │
-├───────────────────────┬───────────────────────┬─────────────────────────┤
-│   Login Portal        │   Project Tracker     │   Invoice Studio        │
-│   `index.html`        │   `tracker.html`      │   `invoices.html`       │
-│                       │                       │   `assets/js/invoices.js`│
-└──────────┬────────────┴───────────┬───────────┴────────────┬────────────┘
-           │                        │                        │
-           ▼                        ▼                        ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│                 Client Auth & Cloud/Local Persistence                   │
-│   `assets/js/auth.js` (`window.LuminosityAuth`)                         │
-│   `assets/js/db.js` (`window.StudioDB`)                                 │
-└──────────┬────────────────────────┬────────────────────────┬────────────┘
-           │                        │                        │
-           ▼                        ▼                        ▼
-┌──────────────────────┐ ┌──────────────────────┐ ┌──────────────────────┐
-│  Vercel Config API   │ │  Browser Storage     │ │  Supabase Postgres   │
-│  `api/config.js`     │ │  `localStorage` /    │ │  & Realtime          │
-│  (`/api/config`)     │ │  `sessionStorage`    │ │  `supabase-schema.sql`│
-└──────────────────────┘ └──────────────────────┘ └──────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────┐
+│                        BROWSER (Multi-Page App)                          │
+│  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐ ┌─────────────────┐ │
+│  │ Studio Portal│ │ Project      │ │ Invoice      │ │ Studio Admin    │ │
+│  │ `index.html` │ │ Tracker      │ │ Studio       │ │ Console         │ │
+│  │              │ │ `tracker.html`│ │ `invoices.html`│ │ `admin.html`    │ │
+│  └──────┬───────┘ └──────┬───────┘ └──────┬───────┘ └────────┬────────┘ │
+│         │                │                │                   │          │
+│         ▼                ▼                ▼                   ▼          │
+│  ┌─────────────────────────────────────────────────────────────────────┐ │
+│  │ Shared Client Services (IIFE globals loaded via <script> tags)      │ │
+│  │  `assets/js/auth.js` → window.LuminosityAuth                        │ │
+│  │  `assets/js/audio.js` → window.LuminosityAudio                      │ │
+│  │  `assets/js/db.js`   → window.StudioDB                              │ │
+│  └────────────────────────────┬────────────────────────────────────────┘ │
+│                               │                                          │
+│  Page-local modules:          │  Page-local modules:                     │
+│  `assets/js/tracker-*.js`     │  `assets/js/invoices.js`                 │
+│  on `window.TrackerApp`       │  (no exported namespace; DOM-bound)      │
+└───────────────────────────────┼──────────────────────────────────────────┘
+                                │ HTTPS / Realtime WebSocket
+                                ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│                     VERCEL SERVERLESS FUNCTIONS (Node.js)                │
+│  `api/config.js`        GET /api/config        public Supabase creds    │
+│  `api/auth/login.js`    POST /api/auth/login   Supabase Auth sign-in    │
+│  `api/auth/session.js`  GET/POST /api/auth/session  verify / refresh    │
+│  `api/auth/logout.js`   POST /api/auth/logout  revoke session           │
+│  `api/admin/users.js`   GET/POST/PATCH/DELETE /api/admin/users          │
+│                         (x-admin-secret gated, Supabase service role)   │
+└───────────────────────────────┬──────────────────────────────────────────┘
+                                │ REST + Auth Admin API
+                                ▼
+┌──────────────────────────────────────────────────────────────────────────┐
+│                        SUPABASE (PostgreSQL + Auth)                      │
+│  Tables: studio_profiles, clients, projects, invoices, studio_kv        │
+│  Security: RLS `auth.uid() = user_id`, composite PKs `(user_id, id/key)`│
+│  RPCs: next_invoice_seq, clear_all_clients, replace_all_clients,        │
+│        clear_all_projects, replace_all_projects, replace_invoice_kv,    │
+│        upsert_invoice_kv, delete_invoice_kv                             │
+│  Realtime publication: clients, projects, invoices, studio_kv           │
+│  Defined in `supabase-schema.sql`                                       │
+└──────────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Component Responsibilities
 
 | Component | Responsibility | File |
 |-----------|----------------|------|
-| Studio Portal | Passcode authentication UI, particle canvas, shutter transition into tracker | `index.html` |
-| Session Guard | Centralized passcode verification and `sessionStorage` tab gating | `assets/js/auth.js` |
-| Project Tracker | Project CRUD, multi-installment payments, itemized expenses, KPI analytics, JSON/CSV import/export | `tracker.html` |
-| Invoice Studio Shell | Split-pane layout (live A4 invoice preview, database table, right sidebar controls) | `invoices.html` |
-| Invoice Engine | Invoice state, monthly sequence ID generation, live preview rendering, PDF export (`html2pdf.js`), backup I/O | `assets/js/invoices.js` |
-| Invoice Stylesheet | Print styles, A4 sheet typography, dark sidebar layout, slide-transition curtain | `assets/css/invoices.css` |
-| Cloud Sync & Storage Layer | Supabase client lifecycle, schema verification, offline `localStorage` cache, dirty-flag sync, Realtime listeners | `assets/js/db.js` |
-| Config Serverless Endpoint | Serves runtime `supabaseUrl` and `supabaseAnonKey` from Vercel env vars with hardcoded fallback | `api/config.js` |
-| Database Schema | Defines `projects`, `invoices`, `studio_kv` tables, permissive RLS policies, and Realtime publication | `supabase-schema.sql` |
-| Edge Routing & Headers | Clean URL rewrites (`/`, `/tracker`, `/invoices`, `/special/`), security headers | `vercel.json` |
+| Studio Portal | Multi-user login UI (Studio User ID + password), particle canvas, shutter transition, clears stale session on load | `index.html` |
+| Studio Admin Console | Admin-secret-gated user provisioning UI (create/list/enable-disable/reset-password/delete) calling `/api/admin/users` | `admin.html` |
+| Session & Auth Service | Login/logout/refresh/verify against `/api/auth/*`, JWT in `sessionStorage`, per-user `localStorage` prefixing and cache isolation | `assets/js/auth.js` |
+| Cloud Sync & Storage Layer | Supabase client lifecycle, schema verification, offline-first `localStorage` cache, dirty/pending-delete flags, Realtime echo suppression, transactional RPC calls | `assets/js/db.js` |
+| Web Audio UX Service | Web Audio API UI cue synthesizer, persisted mute preference, cloud-synced audio prefs, toggle button binding | `assets/js/audio.js` |
+| Project Tracker Shell | Header, controls bar, Table/Grid/Analytics/Clients views, modals, reminder tray markup | `tracker.html`, `assets/css/tracker.css` |
+| Tracker State & Helpers | `window.TrackerApp` namespace: constants, mutable `state`, `dom` refs, pure financial/date helpers, filters, StudioDB wrappers, reminder prefs, toast | `assets/js/tracker-state.js` |
+| Tracker Renderers | Table rows, grid cards, analytics KPI/pie chart rendering, status filter UI, view sync | `assets/js/tracker-render.js` |
+| Tracker Modals & Payments | Project create/edit/duplicate/delete, payment ledger, payment overview, invoice summary, droplet open animation, reset | `assets/js/tracker-modals.js` |
+| Client Directory | Client CRUD modal, client cards, project-client select population | `assets/js/tracker-clients.js` |
+| Reminders Tray | Shoot/delivery reminder classification, acknowledgement, lead-day prefs | `assets/js/tracker-reminders.js` |
+| Tracker Backup I/O | JSON studio backup import/export, project CSV export with formula neutralization, file input handling | `assets/js/tracker-io.js` |
+| Tracker Bootstrap & Event Wiring | DOM init, delegated event listeners, keyboard shortcuts, Realtime/focus sync listeners, `bootTracker()` | `assets/js/tracker-app.js` |
+| Invoice Studio Shell | Split-pane layout: A4 sheet preview, sidebar tabs (New invoice / Defaults / Database), mobile Controls/Preview switcher | `invoices.html`, `assets/css/invoices.css` |
+| Invoice Engine | Invoice draft state, sequence IDs, live preview, history index, PDF export (`html2pdf`), CSV/JSON backup, slide transitions, cloud sync wiring | `assets/js/invoices.js` |
+| Vendored PDF Library | Client-side A4 PDF generation (`html2canvas` + `jsPDF` bundled) with CDN fallback | `assets/js/vendor/html2pdf.bundle.min.js` |
+| Config Serverless Endpoint | Returns runtime `supabaseUrl` / `supabaseAnonKey` from Vercel env vars only (no hardcoded fallback) | `api/config.js` |
+| Auth Serverless Endpoints | Server-side sign-in using internal email alias `<studioUserId>@users.luminosity.internal`, session verification/refresh, logout revocation | `api/auth/login.js`, `api/auth/session.js`, `api/auth/logout.js` |
+| Admin Provisioning Endpoint | `x-admin-secret` (timing-safe SHA-256 compare) gated user CRUD via Supabase Auth Admin API + `studio_profiles` | `api/admin/users.js` |
+| Database Schema | Multi-tenant tables, composite PKs, migration/backfill block, RLS policies, grants, Realtime publication, RPC functions | `supabase-schema.sql` |
+| Edge Routing & Headers | Clean URL rewrites (`/tracker`, `/invoices`, `/admin`), `/special` external rewrite, CSP/HSTS/X-Frame-Options headers | `vercel.json` |
 
 ## Pattern Overview
 
-**Overall:** Multi-Page Static Application (MPA) with Client-Side Offline-First Cloud Sync
+**Overall:** Zero-build static multi-page application (MPA) with vanilla ES6 IIFE modules, global namespace objects, and offline-first dual persistence (browser `localStorage` + Supabase PostgreSQL/Auth/Realtime), deployed on Vercel static hosting + Node.js serverless functions.
 
 **Key Characteristics:**
-- **Zero-build static architecture:** Pages load vanilla ES6 IIFEs and CDN dependencies (`@supabase/supabase-js@2`, Google Fonts) directly without a bundler, transpiler, or `package.json`.
-- **Global namespace modules:** Shared client services attach explicit APIs onto `window` (`window.LuminosityAuth`, `window.StudioDB`) rather than using ES modules (`import`/`export`).
-- **Offline-first dual persistence:** Every write updates browser `localStorage` synchronously and mirrors asynchronously to Supabase PostgreSQL (`projects`, `studio_kv`, `invoices`), using a `luminosity_projects_dirty` flag to reconcile offline mutations.
-- **Cross-page state handoff:** Navigation between `tracker.html` and `invoices.html` uses full page redirects (`window.location.href`) paired with CSS curtain transitions and an `invoiceApp:incoming_project` payload staged in `localStorage`/`sessionStorage`.
+- **No bundler / no package manifest:** HTML pages load scripts via ordered `<script>` tags; third-party dependencies are CDN URLs with pinned versions and SRI hashes (`@supabase/supabase-js@2.120.1` in `tracker.html` and `invoices.html`) or a vendored bundle (`assets/js/vendor/html2pdf.bundle.min.js`).
+- **Global namespace modules:** Shared services expose explicit objects on `window`: `window.LuminosityAuth` (`assets/js/auth.js:669`), `window.LuminosityAudio` (`assets/js/audio.js:558`), `window.StudioDB` (`assets/js/db.js:2049`), `window.TrackerApp` (`assets/js/tracker-state.js:893`) with namespaces `T.render`, `T.modals`, `T.clients`, `T.reminders`, `T.io`.
+- **Offline-first sync:** Local writes are optimistic and user-scoped (`luminosity:u:<userId>:<key>`), then mirrored to Supabase; pending deletes, dirty flags, and per-tab echo suppression reconcile conflicts (`assets/js/db.js`).
+- **Multi-tenant isolation:** Every table row carries `user_id` defaulted to `auth.uid()`, composite primary keys include `user_id`, and RLS policies enforce `auth.uid() = user_id` (`supabase-schema.sql`).
+- **Event-driven decoupling:** `StudioDB`, `LuminosityAuth`, and `LuminosityAudio` broadcast state changes as `window` `CustomEvent`s (`studio:db-status`, `studio:remote-project-change`, `studio:remote-client-change`, `studio:remote-kv-change`, `luminosity:session-updated`, `studio:audio-change`) instead of direct UI callbacks.
+- **Full-page navigation with transition staging:** Tracker ↔ Invoice Studio navigation performs a CSS curtain animation then `window.location.href`/`window.location.replace`, handing off project data through `invoiceApp:incoming_project` (user-scoped `localStorage` + `sessionStorage`).
 
 ## Layers
 
-**Presentation & Routing Layer (`index.html`, `tracker.html`, `invoices.html`, `assets/css/invoices.css`, `vercel.json`):**
-- Purpose: Renders three standalone HTML entry points with clean URL routing via `vercel.json` (`/`, `/tracker`, `/invoices`) plus an external rewrite for `/special/`.
-- Location: Root HTML files (`index.html`, `tracker.html`, `invoices.html`) and `assets/css/invoices.css`.
-- Contains: Inline styles and markup (`index.html`, `tracker.html`), external stylesheet (`assets/css/invoices.css`), inline DOM event handlers (`window.*`), and PDF/print layouts.
-- Depends on: `window.LuminosityAuth`, `window.StudioDB`, `assets/js/invoices.js`, `assets/js/vendor/html2pdf.bundle.min.js`.
-- Used by: End users in desktop/mobile browsers.
+**Presentation Layer (HTML + CSS):**
+- Purpose: Render four standalone pages and their responsive/print styling.
+- Location: `index.html`, `tracker.html`, `invoices.html`, `admin.html`, `assets/css/tracker.css`, `assets/css/invoices.css`, `assets/images/logo-dark.png`.
+- Contains: Inline `<style>` blocks (portal and admin styling), external CSS for tracker/invoice, SVG icons, modals, print stylesheet rules, mobile breakpoints (`<= 900px` Controls/Preview switcher).
+- Depends on: Shared scripts (`auth.js`, `audio.js`, `db.js`), page scripts, CDN fonts/icons/Supabase.
+- Used by: End users on desktop and mobile.
 
-**Client Session Guard Layer (`assets/js/auth.js`):**
-- Purpose: Gates access to `tracker.html` and `invoices.html` using a tab-scoped `sessionStorage` flag (`luminosity:authenticated`).
-- Location: `assets/js/auth.js`.
-- Contains: `verifyPasscode`, `grantSession`, `clearSession`, `isAuthenticated`, `requireSession`.
-- Depends on: `window.sessionStorage` and `window.location.replace('index.html')`.
-- Used by: Inline `<head>` scripts in `index.html`, `tracker.html`, and `invoices.html`.
+**Page Controller Layer:**
+- Purpose: Bind DOM, hold per-page state, and orchestrate rendering and events.
+- Location: `assets/js/tracker-state.js`, `assets/js/tracker-render.js`, `assets/js/tracker-modals.js`, `assets/js/tracker-clients.js`, `assets/js/tracker-reminders.js`, `assets/js/tracker-io.js`, `assets/js/tracker-app.js`; `assets/js/invoices.js`; inline scripts in `index.html` and `admin.html`.
+- Contains: State objects, DOM selectors, renderers, modal/CRUD handlers, keyboard shortcuts, transition animations, CSV/JSON export/import.
+- Depends on: `window.LuminosityAuth`, `window.StudioDB`, `window.LuminosityAudio`, `html2pdf`, browser storage.
+- Used by: Browser user events and `studio:*` custom events.
 
-**Application Logic Layer (`tracker.html` inline script, `assets/js/invoices.js`):**
-- Purpose: Owns domain state for projects, payment installments, expenses, analytics KPIs, invoice drafts, settings, and history indexes.
-- Location: `tracker.html` (lines 1721–3722) and `assets/js/invoices.js`.
-- Contains: State arrays/objects, DOM template renderers, filter/sort/KPI calculators, CSV/JSON backup serializers, and PDF export orchestration.
-- Depends on: `window.StudioDB` (with direct `localStorage` fallback), `html2pdf`.
-- Used by: DOM events and custom `studio:*` events.
+**Shared Client Service Layer:**
+- Purpose: Reusable auth/session management, cloud persistence, and audio feedback across pages.
+- Location: `assets/js/auth.js`, `assets/js/db.js`, `assets/js/audio.js`.
+- Contains: `LuminosityAuth` (session lifecycle, token refresh timer, per-user cache namespacing), `StudioDB` (repository facade + Realtime), `LuminosityAudio` (synth cues + prefs).
+- Depends on: `window.supabase`, `fetch('/api/config')`, `fetch('/api/auth/*')`, `sessionStorage`, `localStorage`.
+- Used by: All page controllers and head guard snippets.
 
-**Data & Sync Repository Layer (`assets/js/db.js`):**
-- Purpose: Abstracts Supabase CRUD, `localStorage` caching, credential discovery, schema verification, and Supabase Realtime subscriptions.
-- Location: `assets/js/db.js`.
-- Contains: Projects repository (`loadProjects`, `saveProjects`, `replaceAllProjects`, `clearAllProjects`, `deleteProject`), KV/Invoice repository (`storeGet`, `storeSet`, `storeDelete`, `listAllKeys`, `replaceInvoiceKV`), and migration/backup helpers (`pullCloudToLocal`, `migrateLocalDataToCloud`, `syncStudioBackupToCloud`).
-- Depends on: `window.supabase` (CDN `@supabase/supabase-js@2`), `/api/config` (`api/config.js`), and `window.localStorage`.
-- Used by: `tracker.html` and `assets/js/invoices.js`.
+**Serverless API Layer:**
+- Purpose: Keep secrets server-side, broker Supabase Auth operations, expose runtime config, and provision users.
+- Location: `api/config.js`, `api/auth/login.js`, `api/auth/session.js`, `api/auth/logout.js`, `api/admin/users.js`.
+- Contains: CommonJS `module.exports = async function handler(req, res)` functions using native `fetch` against Supabase endpoints.
+- Depends on: Vercel Node.js runtime, env vars (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_SECRET_KEY`), Supabase Auth/PostgREST.
+- Used by: `window.LuminosityAuth`, `window.StudioDB`, `admin.html`.
 
-**Backend & Database Layer (`api/config.js`, `supabase-schema.sql`):**
-- Purpose: Exposes public Supabase project credentials at `/api/config` and defines PostgreSQL schema/RLS/Realtime replication.
-- Location: `api/config.js`, `supabase-schema.sql`.
-- Contains: CommonJS Vercel serverless handler (`module.exports = function handler(req, res)`) and idempotent SQL DDL.
-- Depends on: Vercel Node.js runtime environment variables (`SUPABASE_URL`, `SUPABASE_ANON_KEY`, or `NEXT_PUBLIC_*`) and Supabase PostgreSQL.
-- Used by: `assets/js/db.js` during `init()`.
+**Data & Platform Layer:**
+- Purpose: Persistent multi-tenant storage, realtime notifications, routing, security headers.
+- Location: `supabase-schema.sql`, `vercel.json`.
+- Contains: Tables, indexes, RLS policies, grants, RPC functions, Realtime publication membership; URL rewrites/redirects and CSP/HSTS/Referrer-Policy/X-Frame-Options headers.
+- Depends on: Supabase PostgreSQL, Vercel hosting.
+- Used by: Serverless API layer and browser `StudioDB`.
 
 ## Data Flow
 
-### Primary Request Path (Portal Login → Tracker Boot → Project Mutation)
+### Login Flow (Portal → Tracker)
 
-1. User opens `index.html`, which immediately clears any prior tab session via `window.LuminosityAuth.clearSession()` (`index.html:9`) and renders the passcode form.
-2. Submitting the form calls `triggerCinematicLogin()` (`index.html:600`), verifies the passcode via `window.LuminosityAuth.verifyPasscode()` (`assets/js/auth.js:19`), calls `grantSession()` (`assets/js/auth.js:26`), plays the shutter animation, and navigates to `tracker.html` (`index.html:668`).
-3. `tracker.html` runs `window.LuminosityAuth.requireSession()` synchronously in `<head>` (`tracker.html:9`), redirecting unauthenticated tabs back to `index.html` (including `pageshow` BFCache restores).
-4. `assets/js/db.js` auto-initializes on `DOMContentLoaded` (`assets/js/db.js:1201`), resolves Supabase URL/anon key (`localStorage` override → `GET /api/config` in `api/config.js:3` → hardcoded fallback in `assets/js/db.js:182-183`), creates the Supabase client, runs `verifyCloudSchema()` (`assets/js/db.js:250`), subscribes to `postgres_changes` (`assets/js/db.js:358`), and emits `studio:db-status`.
-5. `bootTracker()` (`tracker.html:3694`) renders cached `localStorage` (`projects-data` / `shoots-data`) immediately for optimistic UI, then awaits `loadProjects()` (`tracker.html:1893` → `StudioDB.loadProjects()` at `assets/js/db.js:561`) to flush any `luminosity_projects_dirty` local edits and pull ordered rows from `public.projects`.
-6. User edits (project save, status update, payment installment, delete) mutate the in-memory `projects` array and call `saveProjects()` (`tracker.html:1915`), which writes `localStorage` immediately and upserts mapped snake_case rows to Supabase `projects` (`assets/js/db.js:634`).
+1. `index.html` clears any stale tab session on load (`window.LuminosityAuth.clearSession()`, `index.html:10`) and on `pageshow` (`index.html` script).
+2. User submits Studio User ID + password; `window.triggerCinematicLogin()` (`index.html:721`) calls `window.LuminosityAuth.login()` (`assets/js/auth.js:391`).
+3. `login()` POSTs `{ userId, password }` to `/api/auth/login` (`api/auth/login.js:43`), which maps the handle to `<studioUserId>@users.luminosity.internal`, calls Supabase `POST /auth/v1/token?grant_type=password`, optionally enriches from `studio_profiles` using the service role (rejects `is_active === false` with 403), and returns tokens + user metadata.
+4. `saveSession()` stores the token record in `sessionStorage` under `luminosity:auth_session`, schedules refresh (`REFRESH_LEAD_SECONDS = 60`), emits `luminosity:session-updated`, and `ensureUserCacheIsolation()` selects the user's cache namespace (`luminosity:u:<userId>:`).
+5. Portal plays shutter animation and redirects to `tracker.html` (`index.html:721` handler).
 
-### Cross-Module Invoice Generation & Dual-Table Sync Flow
+### Protected Page Guard & Token Refresh
 
-1. User triggers "Official Invoice" on a project in `tracker.html`; `window.openInInvoiceGenerator(id)` (`tracker.html:2507`) serializes project metadata, quotation, and paid total into `localStorage` and `sessionStorage` under `invoiceApp:incoming_project` and slides to `invoices.html`.
-2. `invoices.html` enforces `window.LuminosityAuth.requireSession()` (`invoices.html:10`), loads `html2pdf.bundle.min.js` (with `cdnjs` fallback at `invoices.html:18-22`), `@supabase/supabase-js@2`, `assets/js/db.js`, and `assets/js/invoices.js`.
-3. `init()` in `assets/js/invoices.js:959` reads and clears `invoiceApp:incoming_project` (`assets/js/invoices.js:995-999`), generates a monthly sequential ID (`MON + SEQ(2) + RAND(2)` via `generateInvoiceId()` at `assets/js/invoices.js:113`), populates the form, and binds live preview updates.
-4. Saving an invoice calls `saveCurrentInvoiceToHistory()` (`assets/js/invoices.js:629`), writing `invoice-history` and `invoice:<ID>` through `StudioDB.storeSet()` (`assets/js/db.js:824`), which writes `localStorage` (`invoiceApp:<key>`), upserts into `public.studio_kv`, and mirrors `invoice:*` records (excluding `invoice:draft`) into the structured `public.invoices` table via `syncInvoiceToTable()` (`assets/js/db.js:783`).
+1. `tracker.html:10` and `invoices.html:11` call `window.LuminosityAuth.requireSession()` (`assets/js/auth.js:625`) before app scripts boot.
+2. If no valid session exists, redirect to `index.html` (or attempt server verification if a refresh token exists).
+3. On authenticated pages, `verifyServerSession()` hits `/api/auth/session` (`assets/js/auth.js:553`), which validates the Bearer JWT against Supabase `/auth/v1/user`, checks `studio_profiles.is_active`, and rotates refresh tokens when needed; `syncSession()` updates the Supabase client and Realtime auth (`assets/js/db.js`).
+4. `StudioDB.init()` (`assets/js/db.js:461`) fetches `/api/config` for Supabase URL/anon key, creates the client with `persistSession: false`, sets the session, calls `verifyCloudSchema()`, subscribes to Realtime, and refreshes cloud stats.
+
+### Tracker Boot & Project Sync
+
+1. `tracker-app.js` runs `initDom()` and binds events, then `bootTracker()` (`assets/js/tracker-app.js:820`).
+2. Optimistic render: reads user-scoped cached `projects-data` / `clients-data` from `localStorage` and reminder prefs, then `renderAll()`.
+3. Awaits session verification if near expiry; then `Promise.all([loadProjects(), loadClients(), loadReminderPrefs(), LuminosityAudio.syncFromCloud()])` and `renderAll()`.
+4. Project writes flow through `StudioDB.saveProject()`/`saveProjects()`/`deleteProject()` (`assets/js/db.js:1144`, `assets/js/db.js:1223`) or client equivalents (`assets/js/db.js:1521`, `assets/js/db.js:1660`): optimistic local cache write, then Supabase upsert/delete/RPC; on failure, dirty/pending-delete flags (`luminosity_projects_dirty`, `luminosity_deleted_projects`, etc.) retain intent for retry on next `loadProjects()`.
+5. Realtime `postgres_changes` on `projects`, `clients`, `invoices`, `studio_kv` (`assets/js/db.js:611`) dispatches `studio:remote-*-change` events; listeners in `tracker-app.js` and `invoices.js` reload state and re-render. Self-echoes from the same tab are suppressed via tracked write echoes.
+6. Tabs re-sync on `window.focus` with a 15-second cooldown (`FOCUS_SYNC_COOLDOWN_MS`, `assets/js/tracker-app.js`).
+
+### Tracker → Invoice Handoff
+
+1. A row/card action invokes `window.openInInvoiceGenerator(id)` (`assets/js/tracker-modals.js:61`), which builds a payload (project/client fields, payment, paid amount, `stagedAt`) and writes it to both user-scoped `localStorage` (`invoiceApp:incoming_project`) and `sessionStorage` (`invoiceApp:incoming_project`).
+2. `window.slideTransitionToInvoice()` (`assets/js/tracker-modals.js:46`) plays the curtain transition and navigates to `invoices.html` after 360 ms.
+3. `invoices.js` `init()` (`assets/js/invoices.js:1624`) selects the newest staged payload by `stagedAt`, generates an invoice ID via `StudioDB.nextInvoiceSeq(seqKey)` (RPC `public.next_invoice_seq`), populates the form/preview, and clears staging only after draft persistence (`persistInvoiceDraft()` / `flushPendingDraftSave()`).
+4. Reverse navigation uses `window.slideTransitionToTracker()` (`assets/js/invoices.js:1605`), flushing pending draft saves before navigating to `tracker.html`.
+
+### Invoice Persistence
+
+1. Invoice form/preview state lives in `assets/js/invoices.js` module variables; autosaves draft to `studio_kv` key `invoice:draft` via `StudioDB.storeSet()`.
+2. Saving to history writes `invoiceApp:invoice-history` (index) and `invoiceApp:invoice:<id>` records to `studio_kv`, and `StudioDB.storeSet()` also projects invoice JSON into the relational `public.invoices` table via `buildInvoiceRow()` / `syncInvoiceToTable()` (`assets/js/db.js:1707`, `assets/js/db.js:1741`).
+3. Branding defaults persist under `invoiceApp:settings`; sequence counters under `invoiceApp:seq:<YYYY-MM>` using `next_invoice_seq`.
+4. Backup import/export (`exportAllDataBackup()`, `importAllDataBackup()`, `replaceInvoiceKV()`, `replaceAllProjects()`, `replaceAllClients()`) routes through transactional RPCs.
+
+### Admin Provisioning Flow
+
+1. `admin.html` gate form stores the admin secret in `sessionStorage` (`luminosity:admin_secret`) and calls `/api/admin/users` with `x-admin-secret` header (`admin.html:801`).
+2. `api/admin/users.js` verifies the secret via SHA-256 digest + `crypto.timingSafeEqual`, then dispatches by HTTP method:
+   - `GET`: lists `studio_profiles` + auth users.
+   - `POST`: validates handle (`/^[a-z0-9][a-z0-9_-]{1,31}$/`) and password (min 8), creates Supabase Auth user via `/auth/v1/admin/users` with internal email, inserts `studio_profiles`, rolls back auth user on profile failure.
+   - `PATCH`: updates display name/active state/password (revokes sessions/updates auth user).
+   - `DELETE`: deletes auth user (cascade deletes profile/data rows).
 
 **State Management:**
-- **Projects state:** Held in module-scoped `let projects = []` inside `tracker.html:1752`, persisted as a JSON array in `localStorage` (`projects-data`, `shoots-data`, `projects-data-backup`) and as relational rows in `public.projects`.
-- **Invoices & settings state:** Held in module-scoped `settings` and `invoice` objects inside `assets/js/invoices.js:73-94`, persisted as prefixed keys (`invoiceApp:*`) in `localStorage`, mirrored in `public.studio_kv`, and projected into `public.invoices`.
-- **Realtime synchronization:** `setupRealtime()` (`assets/js/db.js:358`) listens to `postgres_changes` on `projects` and `studio_kv`, suppresses self-echoes within `SELF_ECHO_WINDOW_MS = 2500` ms (`assets/js/db.js:200`), and dispatches `studio:remote-project-change` and `studio:remote-kv-change` events on `window` (`tracker.html:3348`, `assets/js/invoices.js:977`).
+- Tracker: single mutable `state` object on `window.TrackerApp.state` (`assets/js/tracker-state.js`), rendered via `T.render.renderAll()`. Active view persisted in `sessionStorage` (`luminosity:tracker:view`) and URL hash (`#table`, `#grid`, `#analytics`, `#clients`).
+- Invoice Studio: module-local `settings`, `invoice`, index/cache objects inside IIFE in `assets/js/invoices.js`, autosaved to `studio_kv` with debounce; mobile mode and sheet scale via DOM classes/`--sheet-scale`.
+- Auth: session record in `sessionStorage` (`luminosity:auth_session`); per-user `localStorage` keys prefixed `luminosity:u:<userId>:`; cloud state in `StudioDB.state`.
+- Admin: local `state` object inside `admin.html` script; secret persisted per-tab in `sessionStorage`.
 
 ## Key Abstractions
 
-**`window.StudioDB` (`assets/js/db.js:1179`):**
-- Purpose: Single repository facade unifying Supabase PostgreSQL access, `localStorage` offline caching, schema validation, and backup restoration.
-- Examples: `assets/js/db.js`, consumed in `tracker.html:1896`, `tracker.html:3397`, `assets/js/invoices.js:24`, `assets/js/invoices.js:39`.
-- Pattern: Revealing Module / IIFE singleton exposing async methods and a shared `state` object.
+**`window.LuminosityAuth` (`assets/js/auth.js`):**
+- Purpose: Authentication + session lifecycle + per-user local cache namespace isolation.
+- Examples: `assets/js/auth.js:669` export object; consumed in `index.html:721`, `tracker.html:10`, `invoices.html:11`, `assets/js/db.js`.
+- Pattern: Revealing module IIFE over `window.sessionStorage`/`localStorage`; emits `luminosity:session-updated`; token refresh timer with expiry skew (`EXPIRY_SKEW_SECONDS = 30`).
 
-**`window.LuminosityAuth` (`assets/js/auth.js:76`):**
-- Purpose: Centralizes passcode verification and tab-level session authorization across all three HTML entry points.
-- Examples: `assets/js/auth.js`, invoked at `index.html:9`, `index.html:603`, `tracker.html:9`, `invoices.html:10`.
-- Pattern: IIFE singleton wrapping `window.sessionStorage`.
+**`window.StudioDB` (`assets/js/db.js`):**
+- Purpose: Single repository facade over Supabase PostgreSQL + local cache for projects, clients, invoices, and KV store.
+- Examples: `assets/js/db.js:2049`; consumed by `tracker-state.js`, `tracker-io.js`, `invoices.js`, `audio.js`.
+- Pattern: Async repository with `state` status machine (`unconfigured`, `connecting`, `connected`, `syncing`, `offline`, `error`), `ensureReady()` gating, mapper functions `mapDbToProject`/`mapProjectToDb`, `mapDbToClient`/`mapClientToDb`, `buildInvoiceRow`, and `CustomEvent` notifications.
 
-**Field Mapping (`mapDbToProject` / `mapProjectToDb` / `buildInvoiceRow` in `assets/js/db.js:503-537, 754-781`):**
-- Purpose: Translates camelCase JS domain objects (`startDate`, `expenseItems`, `paymentRecords`, `billName`) to snake_case PostgreSQL columns (`start_date`, `expense_items`, `payment_records`, `bill_name`) and computes invoice totals on write.
-- Examples: `assets/js/db.js:503-537`, `assets/js/db.js:754-781`.
-- Pattern: Pure mapper functions inside the repository layer.
+**`window.TrackerApp` namespace (`assets/js/tracker-state.js` + tracker modules):**
+- Purpose: Shared state/helpers for the modularized tracker page, split into script-load-order submodules.
+- Examples: `assets/js/tracker-state.js:893` core; `T.render` (`tracker-render.js:536`), `T.modals` (`tracker-modals.js:845`), `T.clients` (`tracker-clients.js:374`), `T.reminders` (`tracker-reminders.js:224`), `T.io` (`tracker-io.js:467`); `tracker-app.js` wires them.
+- Pattern: Namespace augmentation across ordered `<script>` tags; each submodule reads `const T = window.TrackerApp;` and attaches its slice.
 
-**Window Event Bus (`studio:*` CustomEvents):**
-- Purpose: Decouples `assets/js/db.js` connection/realtime state changes from page-specific UI controllers without direct callbacks.
-- Examples: `studio:db-status` (`assets/js/db.js:221`), `studio:remote-project-change` (`assets/js/db.js:367`), `studio:remote-kv-change` (`assets/js/db.js:371`).
-- Pattern: Browser `CustomEvent` pub-sub on `window`.
+**`window.LuminosityAudio` (`assets/js/audio.js`):**
+- Purpose: Synthesized Web Audio API UI cues and persisted/synced sound preference.
+- Examples: `assets/js/audio.js:558`; consumed by `index.html`, `tracker.html`, `invoices.html` scripts.
+- Pattern: Lazy `AudioContext` unlocked on first user gesture, voice cap (`MAX_CONCURRENT_VOICES = 6`), cloud preference sync via `StudioDB.storeSet('audio:prefs', ...)`.
+
+**Window event bus:**
+- Purpose: Decouple data/auth/audio layers from UI controllers.
+- Examples: `studio:db-status`, `studio:remote-project-change`, `studio:remote-client-change`, `studio:remote-kv-change` (`assets/js/db.js`), `luminosity:session-updated` (`assets/js/auth.js`), `studio:audio-change` (`assets/js/audio.js`).
+- Pattern: `window.dispatchEvent(new CustomEvent(...))` + listeners in page scripts.
+
+**Serverless handlers (`api/**/*.js`):**
+- Purpose: Secret-holding endpoints for Supabase config, auth broker, and admin provisioning.
+- Examples: `api/config.js:2`, `api/auth/login.js:43`, `api/auth/session.js:91`, `api/auth/logout.js:10`, `api/admin/users.js:457`.
+- Pattern: CommonJS default-export async function `(req, res)` using Web `fetch`, JSON body reader helper per file, `Cache-Control: no-store` on auth responses.
+
+**PostgreSQL RPC functions (`supabase-schema.sql`):**
+- Purpose: Atomic server-side batch replacements and sequence generation scoped by `auth.uid()`.
+- Examples: `next_invoice_seq` (`supabase-schema.sql:389`), `clear_all_clients`/`replace_all_clients` (`:416`, `:433`), `clear_all_projects`/`replace_all_projects` (`:495`, `:512`), `replace_invoice_kv` (`:591`), `upsert_invoice_kv` (`:685`), `delete_invoice_kv` (`:749`).
+- Pattern: `create or replace function public.*` with `security definer` style user-scoping (see SQL body) and `grant execute ... to authenticated, service_role`.
 
 ## Entry Points
 
-**Studio Login Portal (`index.html`):**
-- Location: `index.html` (served at `/` via `vercel.json:20-21`).
-- Triggers: Direct browser navigation, logout links (`tracker.html:1124`, `invoices.html:169`), or `LuminosityAuth.requireSession()` redirects.
-- Responsibilities: Clears existing tab session, validates passcode, grants `sessionStorage` token, runs shutter transition, redirects to `tracker.html`.
+**Studio Portal:**
+- Location: `index.html` (served at `/` via `vercel.json` rewrite).
+- Triggers: Direct navigation, logout redirects, `requireSession()` fallback redirects.
+- Responsibilities: Clear stale session, render canvas/HUD login, call `LuminosityAuth.login()`, shutter transition, redirect to `tracker.html`.
 
-**Project Tracker & Financial Ledger (`tracker.html`):**
-- Location: `tracker.html` (served at `/tracker` via `vercel.json:24-25`).
-- Triggers: Login success redirect, slide-back from `invoices.html`, or direct URL navigation (when authenticated).
-- Responsibilities: Optimistic boot from `localStorage`, Supabase project sync, Table/Grid/Analytics views, payment ledger, expense tracking, backup import/export.
+**Studio Admin Console:**
+- Location: `admin.html` (served at `/admin` via `vercel.json` rewrite).
+- Triggers: Direct navigation to `/admin` or `admin.html`.
+- Responsibilities: Gate with `ADMIN_SECRET_KEY`, create/list/disable/reset/delete studio users via `/api/admin/users`.
 
-**Invoice Generator Studio (`invoices.html`):**
-- Location: `invoices.html` (served at `/invoices` via `vercel.json:28-29`).
-- Triggers: Edge-strip slide or "Official Invoice" handoff from `tracker.html`, or direct URL navigation (when authenticated).
-- Responsibilities: Renders A4 invoice editor/preview, manages defaults and invoice database views, generates client-side PDFs via `html2pdf`, syncs `studio_kv` and `invoices`.
+**Project Tracker:**
+- Location: `tracker.html` (served at `/tracker`), scripts loaded at bottom: `auth.js`, `audio.js`, inline guard, Supabase CDN, `db.js`, then `tracker-state.js` → `tracker-render.js` → `tracker-modals.js` → `tracker-clients.js` → `tracker-reminders.js` → `tracker-io.js` → `tracker-app.js`.
+- Triggers: Login redirect, slide-back from Invoice Studio, direct URL when authenticated.
+- Responsibilities: Project/client CRUD, payment ledger, expenses, analytics, reminders, backups, cross-page invoice handoff.
 
-**Runtime Config Endpoint (`api/config.js`):**
-- Location: `api/config.js` (served at `/api/config` on Vercel).
-- Triggers: `fetch('/api/config')` from `assets/js/db.js:301`.
-- Responsibilities: Returns JSON `{ supabaseUrl, supabaseAnonKey, configured: true }` with `s-maxage=60, stale-while-revalidate`.
+**Invoice Studio:**
+- Location: `invoices.html` (served at `/invoices`), scripts: `auth.js`, `audio.js`, inline guard, vendored `html2pdf` (with CDN fallback), Supabase CDN, `db.js`, `invoices.js`.
+- Triggers: Edge strips/sidebar links from tracker, "Invoice" action from tracker, direct URL when authenticated.
+- Responsibilities: A4 invoice editing/preview, branding defaults, invoice history database, PDF/print export, JSON/CSV backup, handoff intake.
+
+**Serverless Endpoints:**
+- Locations: `api/config.js` (`/api/config`), `api/auth/login.js` (`/api/auth/login`), `api/auth/session.js` (`/api/auth/session`), `api/auth/logout.js` (`/api/auth/logout`), `api/admin/users.js` (`/api/admin/users`).
+- Triggers: `fetch()` from `db.js`, `auth.js`, and `admin.html`.
+- Responsibilities: Runtime config delivery, credential authentication, session verification/refresh/revocation, admin user management.
+
+**Database Bootstrap Script:**
+- Location: `supabase-schema.sql`.
+- Triggers: Manual execution in the Supabase SQL Editor.
+- Responsibilities: Idempotent provisioning/migration of tables, PKs, indexes, grants, RLS, Realtime publication, RPC functions; excludes `.vercelignore` from deployment.
 
 ## Architectural Constraints
 
-- **Threading:** Single-threaded browser main loop; all rendering, JSON/CSV serialization, and `html2pdf` canvas-to-PDF generation run on the UI thread.
-- **Global state:** Non-bundled IIFEs communicate exclusively through `window.LuminosityAuth`, `window.StudioDB`, inline `window.*` handlers in `tracker.html` and `assets/js/invoices.js`, and shared `localStorage` keys (`projects-data`, `shoots-data`, `invoiceApp:*`).
-- **Circular imports:** None; scripts load via ordered `<script>` tags (`auth.js` → CDN `@supabase/supabase-js@2` → `db.js` → page script).
-- **Client-side security boundary:** `assets/js/auth.js` gates UI routes in `sessionStorage` with a client-visible passcode (`'1234'`), and `supabase-schema.sql:84-91` grants permissive `for all to public` RLS access using the public `anon` key (`assets/js/db.js:182-183`, `api/config.js:7-8`); authentication is UI-only and does not restrict API/database access.
-- **Static hosting assumptions:** When launched via `file://` or static servers without Vercel functions, `fetch('/api/config')` fails silently (`assets/js/db.js:309-311`) and falls back to hardcoded Supabase credentials in `assets/js/db.js:182-183`.
+- **Threading:** Single-threaded browser main thread for all DOM rendering, sync filtering/sorting, JSON/CSV serialization, and `html2pdf` canvas-to-PDF generation. Vercel functions are stateless per-request Node handlers.
+- **Global state:** Client modules communicate via globals on `window` (`LuminosityAuth`, `StudioDB`, `LuminosityAudio`, `TrackerApp`, and tracker `window.*` action helpers in `tracker-modals.js`/`tracker-render.js`) and shared storage keys. Load order matters: `auth.js` → `audio.js` → `db.js` → page modules.
+- **Storage namespacing:** Every user-scoped local key must be resolved through `LuminosityAuth.getUserStorageKey()` / `getUserStoragePrefix()` or `StudioDB.userKey()` (`luminosity:u:<userId>:<baseKey>`). Legacy unprefixed keys are migrated/cleared by `auth.js` (`clearLegacyUnnamespacedCache`, `migrateLegacyCacheToUser`).
+- **No inline event handler attributes:** Event wiring is via `addEventListener` and delegated `data-action` attributes; `window.*` helpers remain exported for cross-module calls (CSP allows `'unsafe-inline'` scripts, but inline handlers are avoided).
+- **Client/server security boundary:** `SUPABASE_SERVICE_ROLE_KEY` and `ADMIN_SECRET_KEY` exist only in serverless env; the browser receives only the anon key from `/api/config` and authenticates with a user JWT. Database access is enforced by RLS (`auth.uid() = user_id`).
+- **No build step / no package.json:** Browser scripts must remain valid standalone ES6+ (no `import`/`export`); serverless files use CommonJS. New third-party libraries must be vendored or loaded via pinned SRI CDN URLs permitted by the CSP in `vercel.json`.
+- **Offline/online semantics:** Local cache writes are optimistic; cloud failures must set dirty/pending flags and return `false` rather than throwing. `verifyCloudSchema()` reports missing tables as an error state.
+- **Vercel deployment filtering:** `.vercelignore` excludes `.git`, `.planning`, `backups`, `builds`, `README.md`, `LICENSE`, `supabase-schema.sql` from deployment.
+- **Routing:** `vercel.json` configures `cleanUrls: true`, rewrites `/` → `/index.html`, `/tracker` → `/tracker.html`, `/invoices` → `/invoices.html`, `/admin` → `/admin.html`, and proxies `/special/*` externally.
 
 ## Anti-Patterns
 
-### Monolithic Single-File HTML/CSS/JS in `tracker.html`
+### Duplicated helper code across serverless handlers
 
-**What happens:** `tracker.html` embeds ~1,075 lines of CSS, ~630 lines of HTML modals/views, and ~2,000 lines of inline JavaScript with `onclick="window.*"` string handlers in a single 3,724-line file.
-**Why it's wrong:** Prevents independent caching, code reuse, or modular unit testing, and causes global `window` namespace pollution (`window.openEditProject`, `window.executeDelete`, etc.).
-**Do this instead:** Follow the separation pattern used by `invoices.html`, `assets/css/invoices.css`, and `assets/js/invoices.js`—extract CSS into `assets/css/` and JavaScript into `assets/js/` using `addEventListener` delegation instead of inline `onclick` attributes.
+**What happens:** `readJsonBody`, `getBearerToken`, and error JSON/response helpers are copy-pasted in `api/auth/login.js`, `api/auth/session.js`, `api/auth/logout.js`, and `api/admin/users.js`.
+**Why it's wrong:** Body-size limits, header parsing, and error handling can drift between endpoints; fixes must be applied in multiple files.
+**Do this instead:** Extract shared helpers into a module (e.g., `api/_lib/http.js`) required by each handler, and keep only endpoint-specific logic in `api/*.js`. Match the existing CommonJS style (`api/home` style `module.exports`).
 
-### Direct `localStorage` Reads Bypassing `StudioDB`
+### Duplicating storage/cloud logic outside `StudioDB`
 
-**What happens:** `tracker.html:3366-3381` (`getInvoiceDatabaseBackup`) and `tracker.html:3697` (`bootTracker`) read `localStorage` directly with hardcoded key prefixes (`'invoiceApp:'`, `'projects-data'`), duplicating key-filtering logic (`TRANSIENT_KV_KEYS`) already defined in `assets/js/db.js:21`.
-**Why it's wrong:** If `invoices` or `studio_kv` contain cloud records not yet cached in `localStorage` (e.g., on a fresh browser before visiting `invoices.html`), `getInvoiceDatabaseBackup()` exports an incomplete backup; key changes must also be updated in two places.
-**Do this instead:** Route all storage reads, exports, and key enumeration through `window.StudioDB` (`StudioDB.listAllKeys()`, `StudioDB.storeGet()`, `StudioDB.pullCloudToLocal()` in `assets/js/db.js:888, 799, 996`).
+**What happens:** `assets/js/invoices.js` (`storeGet`/`storeSet`/`storeDelete`/`listAllKeys`, lines ~10–110), `assets/js/tracker-io.js` (`getScopedStoragePrefix`, backup scanning), and `assets/js/tracker-state.js` (`loadProjects`, `saveProjects`, reminder pref storage) each contain their own `localStorage` + `StudioDB` fallback branches.
+**Why it's wrong:** User-scoping, dirty-flag handling, and error semantics must stay consistent; direct `localStorage` writes can bypass cache isolation and pending-delete tracking or diverge from cloud behavior.
+**Do this instead:** Route persistence through `window.StudioDB` (`loadProjects`, `saveProjects`, `storeGet`, `storeSet`, `storeDelete`, `listAllKeys`) and use `LuminosityAuth.getUserStorageKey()` only for UI-only or ephemeral keys (view preference, staged handoff).
 
-### Duplicate Hardcoded Supabase Credentials Across Layers
+### Large monolithic modules
 
-**What happens:** The fallback Supabase URL and anon key are duplicated verbatim in both `api/config.js:7-8` and `assets/js/db.js:182-183`.
-**Why it's wrong:** Rotating or changing the Supabase project requires updating two separate files and redeploying, and overriding via Vercel env vars only takes effect when `fetch('/api/config')` succeeds.
-**Do this instead:** Rely on `/api/config` (`api/config.js`) environment variables as the single source of truth in hosted deployments, and configure custom local overrides via `StudioDB.configureCredentials()` (`assets/js/db.js:415`).
+**What happens:** `assets/js/db.js` (~2094 lines) combines connection init, Realtime, projects, clients, invoice KV, invoice table projection, and RPC wrappers; `assets/js/invoices.js` (~1848 lines) combines storage helpers, rendering, PDF export, backup, mobile UI, and boot; `assets/js/tracker-state.js` (~954 lines) mixes constants, DOM refs, date/finance helpers, filters, and persistence wrappers.
+**Why it's wrong:** High coupling and difficult navigation/testing; a change in one concern can accidentally affect another.
+**Do this instead:** When extending these areas, split new concerns into focused files loaded via `<script>` tags and exposed on the existing namespaces (`window.StudioDB`/`window.TrackerApp`), following the `tracker-*.js` split pattern. Avoid creating new circular references between files.
+
+### Page-level `window.*` action exports
+
+**What happens:** `tracker-modals.js` and `tracker-render.js` attach many action functions directly to `window` (`window.openEditProject`, `window.toggleCompletedProjects`, etc.).
+**Why it's wrong:** Pollutes the global namespace and makes call sites non-discoverable; risks collisions across pages/scripts.
+**Do this instead:** Prefer attaching page actions under `window.TrackerApp` (e.g., `T.modals.openEditProject`) or a single namespaced `T.actions` object, and keep `window` exposure only for functions genuinely needed across scripts/pages (e.g., `slideTransitionToInvoice`, `openInInvoiceGenerator`).
 
 ## Error Handling
 
-**Strategy:** Graceful degradation with status events, toast/inline notifications, and automatic `localStorage` fallback.
+**Strategy:** Degrade gracefully and preserve user data locally; surface concise user-facing messages via toasts/inline alerts while logging technical details.
 
 **Patterns:**
-- **Cloud degradation:** If Supabase is unreachable, missing `window.supabase`, or missing tables (`err.code === '42P01'` at `assets/js/db.js:261`), `StudioDB` sets `state.status` (`'offline'` or `'error'`), updates `.cloud-status-dot`/`.cloud-status-text` elements, and falls back to `localStorage`.
-- **Write resilience:** Failed cloud writes (`saveProjects`, `replaceAllProjects`, `clearAllProjects`, `deleteProject`) set `luminosity_projects_dirty = '1'` (`assets/js/db.js:20`) and return `false` so callers (`tracker.html:1919`, `tracker.html:3630`) warn the user via `showToast(..., 'error')` while preserving local edits for retry on the next `loadProjects()`.
-- **Storage sandboxing:** `assets/js/auth.js:27-55`, `assets/js/db.js:202-210`, and `assets/js/invoices.js:13-21` wrap `localStorage` and `sessionStorage` access in `try/catch`, with `assets/js/invoices.js:11` falling back to an in-memory `memoryStore` object.
+- **API layer:** All serverless handlers wrap Supabase calls and return JSON errors with stable user-facing messages (`api/auth/login.js`, `api/auth/session.js`, `api/admin/users.js`). Admin endpoint validates env vars up front and uses timing-safe secret comparison. Auth login returns 401 for invalid credentials, 403 for disabled accounts, 502 for upstream failures.
+- **Client auth:** `fetch` calls are wrapped in `try/catch`; failed login returns `{ ok: false, error }`; `requireSession()` redirects to `index.html` when unauthenticated; `verifyServerSession()` returns a result object and clears invalid sessions.
+- **Storage access:** `safeLSGet`/`safeLSSet`/`safeLSRemove` (`assets/js/db.js`, `assets/js/audio.js`, `tracker-state.js`) and `safeSessionGet`/`safeSessionSet`/`safeSessionRemove` (`assets/js/auth.js`) wrap `localStorage`/`sessionStorage` in `try/catch`. `invoices.js` falls back to an in-memory `memoryStore` when storage is unavailable.
+- **Cloud sync failures:** `StudioDB` returns booleans and sets dirty/pending-delete markers; callers show `showToast(..., 'error')` (tracker) or invoice notices (`showInvoiceNotice`) while keeping local edits.
+- **Schema/connection errors:** `StudioDB.init()` sets status `error`/`offline` with message (including "Schema missing: run supabase-schema.sql") and updates `.cloud-status-dot`/`.cloud-status-text`; UI shows status pill/dot and remains usable locally to the extent cached data allows.
+- **Export fallback:** `exportInvoiceAsPDF()` catches `html2pdf` errors and falls back to `printInvoiceCleanly()` (`assets/js/invoices.js`).
+- **Validation/security:** CSV exports neutralize formula injection (`CSV_FORMULA_RE`, `csvSafeCell` in `tracker-io.js` and `invoices.js`); logo data URLs are validated (`isSafeLogoDataUrl`); inner HTML interpolation goes through `escapeHTML`/`escapeHtml`.
 
 ## Cross-Cutting Concerns
 
-**Logging:** `console.warn` and `console.error` in `assets/js/db.js` for network/Supabase diagnostics, paired with user-facing toast notifications (`showToast` in `tracker.html:1935`) and DOM status badges (`.cloud-status-dot` / `.cloud-status-text` updated by `StudioDB.updateDOMStatusIndicators()` in `assets/js/db.js:228`).
-**Validation:** HTML5 input constraints (`required`, `min="0"`, `type="number"`, `type="date"`) plus defensive coercion (`Number(...) || 0`, `escapeHTML` in `tracker.html:1823`, `escapeHtml` in `assets/js/invoices.js:146`, `parseISO` in `assets/js/invoices.js:127`) and JSON backup schema checks in `tracker.html:3512-3521` and `assets/js/invoices.js:569-585`.
-**Authentication:** Tab-scoped `sessionStorage` check (`window.LuminosityAuth.requireSession()` in `assets/js/auth.js:61`) executed synchronously in `<head>` of protected pages (`tracker.html:9`, `invoices.html:10`).
+**Logging:** `console.error`/`console.warn` for cloud/client init and sync failures (`assets/js/db.js`, `assets/js/invoices.js`); user-visible feedback via `showToast` (`tracker-state.js`), `showInvoiceNotice` (`invoices.js`), and toast/alerts in `admin.html`. No external logging service.
+
+**Validation:** Client-side HTML constraints + JS checks (Studio User ID pattern, password min length in `admin.html`/`admin.html` forms and `api/admin/users.js`; email regex in `tracker-clients.js`; logo data URL validation in `invoices.js`). Server-side validation focuses on admin provisioning and login input shape.
+
+**Authentication & Authorization:** Supabase Auth email/password under synthetic internal addresses (`<studioUserId>@users.luminosity.internal`), JWT stored in tab-scoped `sessionStorage` (`luminosity:auth_session`), server verification on protected page load and via `/api/auth/session`, per-request Bearer JWT on admin/data calls, `studio_profiles.is_active` gating, admin endpoint gated by `x-admin-secret`. Per-user data isolation enforced in PostgreSQL RLS + composite PKs.
+
+**Security headers:** `vercel.json` applies CSP (`script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com`, `connect-src 'self' https://*.supabase.co wss://*.supabase.co`, etc.), HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin` to all routes.
+
+**Audio/UI preference sync:** `LuminosityAudio` reads/writes `luminosity:sound_enabled` + `audio:prefs` in `studio_kv`, broadcasts `studio:audio-change`, and stays in sync across pages/tabs via `storage` events and cloud refresh (`assets/js/audio.js`).
+
+**Responsive/mobile behavior:** CSS media queries plus JS mode switcher in `invoices.html`/`invoices.js` (`setMobileMode`, `updateMobileSheetScale`, `--sheet-scale`); tracker orientation handling in `tracker-app.js` (`handleOrientationChange`).
 
 ---
 
-*Architecture analysis: 2026-12-16*
+*Architecture analysis: 2026-12-23*
