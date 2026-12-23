@@ -39,7 +39,7 @@ Archive: [v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md) · [v1.0-REQUIREMENTS.md]
   2. Authenticated users can register and delete browser push subscriptions via serverless endpoints backed by `public.push_subscriptions` with `auth.uid() = user_id` RLS, reading VAPID keys strictly from environment variables (never hardcoded in client or server source).
   3. Sending a notification to a user fans out across every active browser/device endpoint independently so one failed endpoint never blocks others, while `404`/`410` responses automatically prune stale rows and client boot/tray open reconciles local vs server registration.
   4. Logging out of Luminosity unsubscribes the current browser/device and removes its server subscription row before clearing local caches, and default payloads exclude client PII and raw financial balances while staying well under 4 KB.
-**Plans**: 5/6 plans executed (3 gap-closure plans added)
+**Plans**: 6/6 plans executed (3 gap-closure plans added)
 
 Plans:
 **Wave 1**
@@ -54,7 +54,7 @@ Plans:
 - [x] 05-05-PLAN.md — Service Worker & client gap closure: `sw.js` control-char URL sanitization & `focus()` fallback, unowned shared-device isolation, active-SW wait on `subscribe()`, non-blocking Tracker boot, offline config state, and rotation `oldEndpoint` fallback
 
 **Wave 4 (Gap Closure)** *(blocked on Wave 3 completion)*
-- [ ] 05-06-PLAN.md — Residual `CR-01` dot-segment open-redirect fix (`sw.js`, `api/_lib/push.js`), `WR-01`/`WR-02` JS/SQL endpoint validation parity (`supabase-schema.sql`, `api/_lib/push.js`), and `IN-01` missing `SUPABASE_SERVICE_ROLE_KEY` early-500 cleanup (`api/_lib/auth.js`, `api/push/subscriptions.js`)
+- [x] 05-06-PLAN.md — Residual `CR-01` dot-segment open-redirect fix (`sw.js`, `api/_lib/push.js`), `WR-01`/`WR-02` JS/SQL endpoint validation parity (`supabase-schema.sql`, `api/_lib/push.js`), and `IN-01` missing `SUPABASE_SERVICE_ROLE_KEY` early-500 cleanup (`api/_lib/auth.js`, `api/push/subscriptions.js`)
 
 **UI hint**: no
 
@@ -98,6 +98,6 @@ Phases execute in numeric order: 5 → 6 → 7
 | 2. Sync Reliability, Performance & Hardening | v1.0 | 2/2 | Complete | 2026-12-17 |
 | 3. Client Directory & Shoot Reminders | v1.0 | 3/3 | Complete | 2026-12-17 |
 | 4. Mobile Experience, Navigation Flow & Audio Feedback | v1.0 | 3/3 | Complete | 2026-12-18 |
-| 5. Web Push Foundation, Schema & VAPID Delivery Pipeline | v0.1.1 | 5/6 | In Progress | - |
+| 5. Web Push Foundation, Schema & VAPID Delivery Pipeline | v0.1.1 | 6/6 | In Progress | - |
 | 6. Reminders Tray Opt-In, Preferences & Test Notifications | v0.1.1 | 0/TBD | Not started | - |
 | 7. Daily Scheduled Dispatch & Notification Deep-Linking | v0.1.1 | 0/TBD | Not started | - |

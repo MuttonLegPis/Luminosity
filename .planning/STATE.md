@@ -4,17 +4,17 @@ milestone: v0.1.1
 milestone_name: alpha 0.1.1
 current_phase: 05
 current_phase_name: Web Push Foundation, Schema & VAPID Delivery Pipeline
-status: executing
-stopped_at: Completed 05-05-PLAN.md
-last_updated: "2026-12-23T17:21:52.123Z"
+status: verifying
+stopped_at: Completed 05-06-PLAN.md
+last_updated: "2026-12-23T17:27:26.688Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 05 execution started
-state_head: d90e8a9c27e1592cdc832e133fe9222b712e6945
+state_head: 48280ce2ca04781e423879c9e7a4e10cbae53725
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 6
-  completed_plans: 5
+  completed_plans: 6
   percent: 0
 ---
 
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-12-23)
 
 ## Current Position
 
-Phase: 05 (Web Push Foundation, Schema & VAPID Delivery Pipeline) — READY TO EXECUTE
-Plan: 5 of 5
-Status: Ready to execute
+Phase: 05 (Web Push Foundation, Schema & VAPID Delivery Pipeline) — EXECUTING
+Plan: 6 of 6
+Status: Phase complete — ready for verification
 Last activity: 2026-12-23 — Phase 05 execution started
 
 
@@ -76,6 +76,7 @@ Last activity: 2026-12-23 — Phase 05 execution started
 | Phase 05 P03 | 5min | 3 tasks | 9 files |
 | Phase 05 P04 | 4min | 3 tasks | 6 files |
 | Phase 05 P05 | 4min | 3 tasks | 5 files |
+| Phase 05 P06 | 2min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -126,6 +127,9 @@ Recent decisions affecting current work:
 - [Phase 05]: sw.js sanitizeRelativeUrl() rejects ASCII control chars/backslashes and validates WHATWG same-origin URL resolution against https://luminosity.local (CR-02)
 - [Phase 05]: enforceSharedDeviceIsolation() unsubscribes any unowned local PushSubscription without exact storedOwner === activeUserId match and reconcile() forbids unowned auto-registration (CR-04)
 - [Phase 05]: bootTracker() runs LuminosityPush.initOnBoot() fire-and-forget outside Promise.all and loadPushConfig() returns uncached { ok: false } -> reconnect-error on offline/5xx failures (WR-03, WR-05)
+- [Phase 05]: Reject parsed.pathname.startsWith('//') and re-verify normalized URL origin against sentinel in sw.js and api/_lib/push.js (CR-01)
+- [Phase 05]: Anchor chk_push_subscriptions_endpoint_https private-host exclusions to host boundaries and reject control/whitespace/empty DNS labels in parity with validateSubscriptionInput() (WR-01, WR-02)
+- [Phase 05]: Validate SUPABASE_SERVICE_ROLE_KEY up front in authenticateRequest() returning HTTP 500 and remove dead post-auth guard in api/push/subscriptions.js (IN-01)
 
 ### Pending Todos
 
@@ -148,8 +152,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-23T17:05:53.282Z
-Stopped at: Completed 05-05-PLAN.md
+Last session: 2026-12-23T17:27:26.532Z
+Stopped at: Completed 05-06-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
