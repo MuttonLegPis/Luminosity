@@ -42,8 +42,11 @@ Archive: [v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md) · [v1.0-REQUIREMENTS.md]
 **Plans**: 3 plans
 
 Plans:
+**Wave 1**
 - [ ] 05-01-PLAN.md — Serverless VAPID pipeline, `public.push_subscriptions` schema/RLS, `/api/push/subscriptions`, `/api/config` extension, and automated pipeline tests
 - [ ] 05-02-PLAN.md — Dark-theme "L" monogram PWA/notification icons, `manifest.webmanifest`, root push-only `sw.js`, and automated Service Worker tests
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 05-03-PLAN.md — Client `assets/js/push.js` manager, logout/403/401 and shared-device cleanup, boot/tray reconciliation, HTML PWA tags, and client tests
 
 **UI hint**: no
