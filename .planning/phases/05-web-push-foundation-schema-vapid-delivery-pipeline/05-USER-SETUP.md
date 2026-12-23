@@ -10,11 +10,11 @@ Complete these external service steps so live Web Push registration and delivery
 
 ## 1. Supabase — Provision `public.push_subscriptions` Table & Strict RLS
 
-**Why:** Create `public.push_subscriptions` with composite primary key `(user_id, endpoint)`, indexes (`idx_push_subscriptions_user_id`, `idx_push_subscriptions_endpoint`), anon/public privilege revocation, `authenticated` / `service_role` grants, and strict `auth.uid() = user_id` Row-Level Security.
+**Why:** Create `public.push_subscriptions` with composite primary key `(user_id, endpoint)`, indexes (`idx_push_subscriptions_user_id`, `idx_push_subscriptions_endpoint`), hardened `CHECK` constraints (`chk_push_subscriptions_endpoint_https`, `chk_push_subscriptions_p256dh_format`, `chk_push_subscriptions_auth_format`), anon/public privilege revocation, revoked direct `authenticated` `INSERT`/`UPDATE` grants (so all subscription writes must pass through `/api/push/subscriptions`), `service_role` full privileges, and strict `auth.uid() = user_id` Row-Level Security.
 
 ### Dashboard Steps
 1. Open **Supabase Dashboard → SQL Editor**.
-2. Paste and run the updated `supabase-schema.sql` from this repository (idempotent — safe to re-run against an existing database).
+2. Paste and run the updated `supabase-schema.sql` from this repository (idempotent — safe to re-run against an existing database to apply the hardened `CHECK` constraints and revoke direct `authenticated` `INSERT`/`UPDATE` grants).
 
 ### Verification
 Run in Supabase SQL Editor:
@@ -26,8 +26,14 @@ where table_schema = 'public' and table_name = 'push_subscriptions';
 select policyname, cmd, qual, with_check
 from pg_policies
 where schemaname = 'public' and tablename = 'push_subscriptions';
+
+select conname, pg_get_constraintdef(oid) as definition
+from pg_constraint
+where conrelid = 'public.push_subscriptions'::regclass
+  and conname like 'chk_push_subscriptions_%'
+order by conname;
 ```
-Expected: `public.push_subscriptions` exists with RLS enabled and policy `"Users manage own push_subscriptions"` checking `(auth.uid() = user_id)`.
+Expected: `public.push_subscriptions` exists with RLS enabled, policy `"Users manage own push_subscriptions"` checking `(auth.uid() = user_id)`, all three `chk_push_subscriptions_%` constraints present, and direct `authenticated` writes restricted to `SELECT`/`DELETE` only.
 
 ---
 
