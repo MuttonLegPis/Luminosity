@@ -174,12 +174,6 @@ module.exports = async function handler(req, res) {
     return res.status(auth.status).json({ error: auth.error });
   }
 
-  if (!auth.supabaseConfig.serviceRoleKey) {
-    return res.status(500).json({
-      error: 'Push subscription server environment variables are not configured.'
-    });
-  }
-
   try {
     if (method === 'GET') {
       return await handleGet(req, res, auth, fetchImpl);

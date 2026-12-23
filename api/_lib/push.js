@@ -52,8 +52,18 @@ function validateSubscriptionInput(body) {
     ? String(keys ? keys.auth : body.auth).trim()
     : '';
 
-  if (!endpoint || endpoint.length > MAX_ENDPOINT_LENGTH) {
+  if (
+    !endpoint ||
+    endpoint.length > MAX_ENDPOINT_LENGTH ||
+    /[\u0000-\u001f\u007f\s]/.test(endpoint) ||
+    !/^https:\/\//.test(endpoint)
+  ) {
     return { valid: false, error: 'Push subscription endpoint must be a valid HTTPS URL.' };
+  }
+
+  const rawAuthority = endpoint.slice('https://'.length).split(/[/?#]/)[0];
+  if (!rawAuthority || rawAuthority.includes('@')) {
+    return { valid: false, error: 'Push subscription endpoint must be a valid public HTTPS push service URL.' };
   }
 
   let parsedUrl = null;
@@ -79,13 +89,15 @@ function validateSubscriptionInput(body) {
   const strippedBrackets = rawHost.startsWith('[') && rawHost.endsWith(']')
     ? rawHost.slice(1, -1)
     : rawHost;
-  const host = strippedBrackets.replace(/\.+$/, '');
+  const host = strippedBrackets.endsWith('.') ? strippedBrackets.slice(0, -1) : strippedBrackets;
+  const hostLabels = host.split('.');
 
   if (
     !host ||
     net.isIP(strippedBrackets) !== 0 ||
     net.isIP(host) !== 0 ||
-    !host.includes('.') ||
+    hostLabels.length < 2 ||
+    hostLabels.some(function (label) { return !label; }) ||
     host === 'localhost' ||
     PRIVATE_HOST_SUFFIX_RE.test(host)
   ) {

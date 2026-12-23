@@ -126,8 +126,9 @@ alter table public.push_subscriptions
     add constraint chk_push_subscriptions_endpoint_https
         check (
             char_length(endpoint) <= 2048
-            and endpoint ~ '^https://[^/\s@:?#]+\.[^/\s@:?#]+(:443)?(/|\?|$)'
-            and endpoint !~* '^https://(localhost|[^/]*\.localhost|[^/]*\.local|[^/]*\.internal|[^/]*\.home\.arpa|\d{1,3}(\.\d{1,3}){3}|\[)'
+            and endpoint !~ '[[:cntrl:][:space:]]'
+            and endpoint ~ '^https://([^/\s@:?#.]+\.)+[^/\s@:?#.]+\.?(:443)?(/|\?|#|$)'
+            and endpoint !~* '^https://((localhost|[^/?#:\s]*\.(localhost|local|internal|home\.arpa)|\d{1,3}(\.\d{1,3}){3})\.?(:443)?(/|\?|#|$)|\[)'
         );
 
 alter table public.push_subscriptions
