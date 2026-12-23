@@ -10,10 +10,10 @@ Requirements for the Web Push device notifications milestone. Each maps to roadm
 
 ### Core Web Push Infrastructure
 
-- [ ] **PUSH-01**: Service worker (`sw.js`) registered at root scope handles `push`, `notificationclick`, and `pushsubscriptionchange`, calling `registration.showNotification()` inside `event.waitUntil()` with short TTL so closed-app/background delivery works on supported platforms (including Web App Manifest support for iOS Home Screen install)
+- [x] **PUSH-01**: Service worker (`sw.js`) registered at root scope handles `push`, `notificationclick`, and `pushsubscriptionchange`, calling `registration.showNotification()` inside `event.waitUntil()` with short TTL so closed-app/background delivery works on supported platforms (including Web App Manifest support for iOS Home Screen install)
 - [x] **PUSH-02**: VAPID-authenticated serverless subscription and send pipeline reads VAPID keys from environment variables (never hardcoded) and stores one `public.push_subscriptions` row per browser/device endpoint scoped by `user_id` with strict `auth.uid() = user_id` PostgreSQL RLS
-- [ ] **PUSH-03**: Multi-device fan-out sends notifications to all active subscriptions for a user, isolates per-device failures, reconciles local vs server subscriptions on load/tray open, and automatically prunes expired endpoints returning `404`/`410`
-- [ ] **PUSH-04**: Logout unsubscribes the current browser/device and deletes its server subscription row before clearing local caches; notification payloads remain privacy-safe (project title + generic due/overdue wording, no client contact details or raw financial amounts by default, under 4 KB)
+- [x] **PUSH-03**: Multi-device fan-out sends notifications to all active subscriptions for a user, isolates per-device failures, reconciles local vs server subscriptions on load/tray open, and automatically prunes expired endpoints returning `404`/`410`
+- [x] **PUSH-04**: Logout unsubscribes the current browser/device and deletes its server subscription row before clearing local caches; notification payloads remain privacy-safe (project title + generic due/overdue wording, no client contact details or raw financial amounts by default, under 4 KB)
 
 ### Reminders Tray Controls & Preferences
 
@@ -71,10 +71,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PUSH-01 | Phase 5 | Pending |
+| PUSH-01 | Phase 5 | Complete |
 | PUSH-02 | Phase 5 | Complete |
-| PUSH-03 | Phase 5 | Pending |
-| PUSH-04 | Phase 5 | Pending |
+| PUSH-03 | Phase 5 | Complete |
+| PUSH-04 | Phase 5 | Complete |
 | PREF-01 | Phase 6 | Pending |
 | PREF-02 | Phase 6 | Pending |
 | PREF-03 | Phase 6 | Pending |

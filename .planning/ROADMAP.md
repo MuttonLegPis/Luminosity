@@ -39,7 +39,7 @@ Archive: [v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md) · [v1.0-REQUIREMENTS.md]
   2. Authenticated users can register and delete browser push subscriptions via serverless endpoints backed by `public.push_subscriptions` with `auth.uid() = user_id` RLS, reading VAPID keys strictly from environment variables (never hardcoded in client or server source).
   3. Sending a notification to a user fans out across every active browser/device endpoint independently so one failed endpoint never blocks others, while `404`/`410` responses automatically prune stale rows and client boot/tray open reconciles local vs server registration.
   4. Logging out of Luminosity unsubscribes the current browser/device and removes its server subscription row before clearing local caches, and default payloads exclude client PII and raw financial balances while staying well under 4 KB.
-**Plans**: 2/3 plans executed
+**Plans**: 3/3 plans executed
 
 Plans:
 **Wave 1**
@@ -47,7 +47,7 @@ Plans:
 - [x] 05-02-PLAN.md — Dark-theme "L" monogram PWA/notification icons, `manifest.webmanifest`, root push-only `sw.js`, and automated Service Worker tests
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 05-03-PLAN.md — Client `assets/js/push.js` manager, logout/403/401 and shared-device cleanup, boot/tray reconciliation, HTML PWA tags, and client tests
+- [x] 05-03-PLAN.md — Client `assets/js/push.js` manager, logout/403/401 and shared-device cleanup, boot/tray reconciliation, HTML PWA tags, and client tests
 
 **UI hint**: no
 
@@ -91,6 +91,6 @@ Phases execute in numeric order: 5 → 6 → 7
 | 2. Sync Reliability, Performance & Hardening | v1.0 | 2/2 | Complete | 2026-12-17 |
 | 3. Client Directory & Shoot Reminders | v1.0 | 3/3 | Complete | 2026-12-17 |
 | 4. Mobile Experience, Navigation Flow & Audio Feedback | v1.0 | 3/3 | Complete | 2026-12-18 |
-| 5. Web Push Foundation, Schema & VAPID Delivery Pipeline | v0.1.1 | 2/3 | In Progress | - |
+| 5. Web Push Foundation, Schema & VAPID Delivery Pipeline | v0.1.1 | 3/3 | In Progress | - |
 | 6. Reminders Tray Opt-In, Preferences & Test Notifications | v0.1.1 | 0/TBD | Not started | - |
 | 7. Daily Scheduled Dispatch & Notification Deep-Linking | v0.1.1 | 0/TBD | Not started | - |

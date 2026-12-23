@@ -4,17 +4,17 @@ milestone: v0.1.1
 milestone_name: alpha 0.1.1
 current_phase: 05
 current_phase_name: Web Push Foundation, Schema & VAPID Delivery Pipeline
-status: executing
-stopped_at: Completed 05-02-PLAN.md
-last_updated: "2026-12-23T10:25:05.384Z"
+status: verifying
+stopped_at: Completed 05-03-PLAN.md
+last_updated: "2026-12-23T10:32:07.278Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 05 execution started
-state_head: 0d055803ebcece7cdaff807555349b224e68cfd5
+state_head: ffcbf6ab5f1de07d0d6f2dd6e1b6142dcfead45d
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 3
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -31,7 +31,7 @@ See: .planning/PROJECT.md (updated 2026-12-23)
 
 Phase: 05 (Web Push Foundation, Schema & VAPID Delivery Pipeline) — EXECUTING
 Plan: 3 of 3
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-23 — Phase 05 execution started
 
 
@@ -73,6 +73,7 @@ Last activity: 2026-12-23 — Phase 05 execution started
 | Phase 04 P03 | 3 min | 3 tasks | 3 files |
 | Phase 05 P01 | 4min | 3 tasks | 12 files |
 | Phase 05 P02 | 3min | 2 tasks | 7 files |
+| Phase 05 P03 | 5min | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -115,6 +116,8 @@ Recent decisions affecting current work:
 - [Phase 05]: Passed vapidDetails per web-push sendNotification call (TTL 86400s) in api/_lib/push.js to avoid global state mutation across concurrent serverless invocations
 - [Phase 05]: Generated dedicated dark-theme obsidian/gold 'L' monogram PNG icon set (192/512/opaque 180 apple-touch-icon + transparent monochrome 72 badge) and standalone manifest.webmanifest pointing start_url to /tracker
 - [Phase 05]: Implemented root push-only sw.js with zero fetch interception, zero IndexedDB/Cache usage, strict relative-URL/icon sanitization, and postMessage rotation/click channels (luminosity:push-subscription-changed, luminosity:notification-click)
+- [Phase 05]: Combined AbortController with Promise.race timeout in deleteFromServer() so logout push cleanup completes within 3000ms and always unsubscribes locally
+- [Phase 05]: Loaded assets/js/push.js before requireSession() on tracker.html and invoices.html and enforced shared-device isolation before VAPID/permission checks in reconcile()
 
 ### Pending Todos
 
@@ -137,8 +140,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-23T10:25:05.305Z
-Stopped at: Completed 05-02-PLAN.md
+Last session: 2026-12-23T10:32:07.220Z
+Stopped at: Completed 05-03-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
