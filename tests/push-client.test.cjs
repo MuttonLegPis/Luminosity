@@ -86,6 +86,9 @@ function createBrowserEnv(options) {
 
   const registration = {
     scope: '/',
+    active: Object.prototype.hasOwnProperty.call(opts, 'registrationActive')
+      ? opts.registrationActive
+      : { state: 'activated' },
     pushManager: {
       async getSubscription() {
         return currentSub;
@@ -105,6 +108,9 @@ function createBrowserEnv(options) {
   };
 
   const serviceWorker = {
+    ready: Object.prototype.hasOwnProperty.call(opts, 'serviceWorkerReady')
+      ? opts.serviceWorkerReady
+      : Promise.resolve(registration),
     async register(url, regOpts) {
       swRegistrations.push({ url: url, opts: regOpts });
       return registration;
@@ -825,5 +831,248 @@ test('explicit subscribe() requests permission, registers with server, rolls bac
   assert.equal(createdSub.wasUnsubscribed, true);
   assert.equal(env.localStorage.getItem('luminosity:push_owner_user_id'), null);
   assert.equal(env.localStorage.getItem('luminosity:push_registered_endpoint'), null);
+});
+
+test('unowned browser PushSubscription without owner marker is immediately unsubscribed and never auto-registered (CR-04)', async () => {
+  const priorEndpoint = 'https://push.example.com/sub/unowned-device';
+  const priorSub = createSubscriptionMock(priorEndpoint);
+
+  const env = createBrowserEnv({
+    permission: 'granted',
+    subscription: priorSub,
+    sessionStorage: {
+      'luminosity:auth_session': makeSessionJson({ userId: 'user-B', studioUserId: 'studio_b', access_token: 'tok-B' })
+    },
+    localStorage: {},
+    fetchHandler: async (call) => {
+      if (call.url === '/api/config') {
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return { pushConfigured: true, vapidPublicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' };
+          }
+        };
+      }
+      return { ok: true, status: 200, async json() { return {}; } };
+    }
+  });
+
+  const state = await env.window.LuminosityPush.initOnBoot();
+
+  assert.equal(priorSub.wasUnsubscribed, true);
+  assert.equal(state.status, 'granted-not-enabled');
+  assert.equal(state.subscribed, false);
+  assert.equal(env.fetchCalls.some((c) => c.method === 'POST' && c.url === '/api/push/subscriptions'), false);
+  assert.equal(env.permissionRequestCount, 0);
+});
+
+test('first-visit subscribe() awaits navigator.serviceWorker.ready when registration.active is null (WR-02)', async () => {
+  const events = [];
+  const createdEndpoint = 'https://push.example.com/sub/first-visit-active';
+  let resolveReady;
+  const readyPromise = new Promise((resolve) => {
+    resolveReady = resolve;
+  });
+
+  const readyReg = {
+    scope: '/',
+    active: { state: 'activated' },
+    pushManager: {
+      async getSubscription() {
+        return null;
+      },
+      async subscribe(subOpts) {
+        events.push('readyReg.pushManager.subscribe');
+        assert.equal(subOpts.userVisibleOnly, true);
+        return createSubscriptionMock(createdEndpoint);
+      }
+    }
+  };
+
+  const env = createBrowserEnv({
+    permission: 'granted',
+    registrationActive: null,
+    serviceWorkerReady: readyPromise,
+    onSubscribe: async () => {
+      events.push('inactiveReg.pushManager.subscribe');
+      throw new Error('must not subscribe on inactive registration');
+    },
+    sessionStorage: {
+      'luminosity:auth_session': makeSessionJson({ userId: 'user-A', access_token: 'tok-A' })
+    },
+    fetchHandler: async (call) => {
+      if (call.url === '/api/config') {
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return { pushConfigured: true, vapidPublicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' };
+          }
+        };
+      }
+      if (call.method === 'POST' && call.url === '/api/push/subscriptions') {
+        events.push('POST /api/push/subscriptions');
+        return { ok: true, status: 200, async json() { return { registered: true, endpoint: createdEndpoint }; } };
+      }
+      return { ok: true, status: 200, async json() { return {}; } };
+    }
+  });
+
+  const subPromise = env.window.LuminosityPush.subscribe();
+  await new Promise((r) => setTimeout(r, 20));
+
+  assert.equal(env.subscribedCalls.length, 0, 'must not call subscribe on inactive registration');
+  assert.deepEqual(events, [], 'pushManager.subscribe must wait until serviceWorker.ready resolves');
+
+  events.push('resolveReady');
+  resolveReady(readyReg);
+
+  const res = await subPromise;
+  assert.equal(res.ok, true);
+  assert.equal(res.state.status, 'enabled');
+  assert.equal(res.endpoint, createdEndpoint);
+  assert.deepEqual(events, ['resolveReady', 'readyReg.pushManager.subscribe', 'POST /api/push/subscriptions']);
+});
+
+test('bootTracker() invokes LuminosityPush.initOnBoot() fire-and-forget outside Promise.all before renderAll() (WR-03)', () => {
+  const trackerAppSource = fs.readFileSync(path.join(ROOT, 'assets/js/tracker-app.js'), 'utf8');
+  const startIdx = trackerAppSource.indexOf('async function bootTracker()');
+  const endIdx = trackerAppSource.indexOf('T.bootTracker = bootTracker;', startIdx);
+  assert.ok(startIdx !== -1 && endIdx > startIdx, 'bootTracker() function not found in assets/js/tracker-app.js');
+
+  const bootBody = trackerAppSource.slice(startIdx, endIdx);
+  const promiseAllMatch = bootBody.match(/await\s+Promise\.all\(\[[\s\S]*?\]\);/);
+  assert.ok(promiseAllMatch, 'await Promise.all([...]) not found in bootTracker()');
+  assert.equal(
+    promiseAllMatch[0].includes('LuminosityPush.initOnBoot'),
+    false,
+    'Promise.all before renderAll() must not await LuminosityPush.initOnBoot'
+  );
+  assert.match(
+    bootBody,
+    /window\.LuminosityPush\.initOnBoot\(\)\.catch\(/,
+    'bootTracker() must still invoke window.LuminosityPush.initOnBoot().catch(...)'
+  );
+});
+
+test('offline and 5xx /api/config errors report reconnect-error without caching failure and recover cleanly (WR-05)', async () => {
+  const endpoint = 'https://push.example.com/sub/owned-offline';
+  const sub = createSubscriptionMock(endpoint);
+  let configMode = 'network-error';
+
+  const env = createBrowserEnv({
+    permission: 'granted',
+    subscription: sub,
+    sessionStorage: {
+      'luminosity:auth_session': makeSessionJson({ userId: 'user-A', access_token: 'tok-A' })
+    },
+    localStorage: {
+      'luminosity:push_owner_user_id': 'user-A',
+      'luminosity:push_registered_endpoint': endpoint
+    },
+    fetchHandler: async (call) => {
+      if (call.url === '/api/config') {
+        if (configMode === 'network-error') {
+          throw new Error('Offline network failure');
+        }
+        if (configMode === '503') {
+          return { ok: false, status: 503, async json() { return { error: 'Service unavailable' }; } };
+        }
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return { pushConfigured: true, vapidPublicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' };
+          }
+        };
+      }
+      if (call.method === 'GET' && call.url.startsWith('/api/push/subscriptions')) {
+        return { ok: true, status: 200, async json() { return { configured: true, count: 1, registered: true }; } };
+      }
+      return { ok: true, status: 200, async json() { return {}; } };
+    }
+  });
+
+  // 1. Network error -> reconnect-error (not unconfigured), preserving subscribed: true
+  const offlineState = await env.window.LuminosityPush.reconcile({ reason: 'boot' });
+  assert.equal(offlineState.status, 'reconnect-error');
+  assert.equal(offlineState.subscribed, true);
+  assert.equal(offlineState.serverSynced, false);
+  assert.equal(offlineState.endpoint, endpoint);
+
+  // 2. Transient 503 -> still reconnect-error (error was not cached)
+  configMode = '503';
+  const status503State = await env.window.LuminosityPush.reconcile({ reason: 'tray-open' });
+  assert.equal(status503State.status, 'reconnect-error');
+  assert.equal(status503State.subscribed, true);
+  assert.equal(status503State.serverSynced, false);
+
+  // 3. Recovery on 200 OK -> transitions cleanly to enabled without requiring forceConfigRefresh
+  configMode = 'ok';
+  const recoveredState = await env.window.LuminosityPush.reconcile({ reason: 'tray-open' });
+  assert.equal(recoveredState.status, 'enabled');
+  assert.equal(recoveredState.subscribed, true);
+  assert.equal(recoveredState.serverSynced, true);
+  assert.equal(recoveredState.endpoint, endpoint);
+});
+
+test('pushsubscriptionchange with empty oldEndpoint deletes fallback previousEndpoint captured before overwrite (WR-08)', async () => {
+  const oldEndpoint = 'https://push.example.com/sub/prev-firefox';
+  const newEndpoint = 'https://push.example.com/sub/rot-firefox';
+  const existingSub = createSubscriptionMock(oldEndpoint);
+
+  const env = createBrowserEnv({
+    permission: 'granted',
+    subscription: existingSub,
+    sessionStorage: {
+      'luminosity:auth_session': makeSessionJson({ userId: 'user-A', access_token: 'tok-A' })
+    },
+    localStorage: {
+      'luminosity:push_owner_user_id': 'user-A',
+      'luminosity:push_registered_endpoint': oldEndpoint
+    },
+    fetchHandler: async (call) => {
+      if (call.url === '/api/config') {
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return { pushConfigured: true, vapidPublicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' };
+          }
+        };
+      }
+      if (call.method === 'GET' && call.url.startsWith('/api/push/subscriptions')) {
+        return { ok: true, status: 200, async json() { return { configured: true, count: 1, registered: true }; } };
+      }
+      return { ok: true, status: 200, async json() { return { registered: true, deleted: true }; } };
+    }
+  });
+
+  await env.window.LuminosityPush.initOnBoot();
+
+  // Emit rotation event with empty oldEndpoint (simulating Firefox/Safari nullable oldSubscription)
+  env.serviceWorker.emitMessage({
+    type: 'luminosity:push-subscription-changed',
+    oldEndpoint: '',
+    subscription: {
+      endpoint: newEndpoint,
+      keys: {
+        p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM',
+        auth: 'tBHItJI5svbpez7KI4CCXg'
+      }
+    }
+  });
+
+  await new Promise((r) => setTimeout(r, 30));
+
+  const postCall = env.fetchCalls.find((c) => c.method === 'POST' && c.url === '/api/push/subscriptions');
+  const deleteCall = env.fetchCalls.find((c) => c.method === 'DELETE' && c.url === '/api/push/subscriptions');
+
+  assert.ok(postCall, 'Expected POST /api/push/subscriptions for rotated endpoint');
+  assert.equal(JSON.parse(postCall.body).endpoint, newEndpoint);
+  assert.ok(deleteCall, 'Expected DELETE /api/push/subscriptions using fallback previousEndpoint');
+  assert.equal(JSON.parse(deleteCall.body).endpoint, oldEndpoint);
+  assert.equal(env.localStorage.getItem('luminosity:push_registered_endpoint'), newEndpoint);
 });
 
