@@ -121,6 +121,25 @@ create table if not exists public.push_subscriptions (
 create index if not exists idx_push_subscriptions_user_id on public.push_subscriptions(user_id);
 create index if not exists idx_push_subscriptions_endpoint on public.push_subscriptions(endpoint);
 
+alter table public.push_subscriptions
+    drop constraint if exists chk_push_subscriptions_endpoint_https,
+    add constraint chk_push_subscriptions_endpoint_https
+        check (
+            char_length(endpoint) <= 2048
+            and endpoint ~ '^https://[^/\s@:?#]+\.[^/\s@:?#]+(:443)?(/|\?|$)'
+            and endpoint !~* '^https://(localhost|[^/]*\.localhost|[^/]*\.local|[^/]*\.internal|[^/]*\.home\.arpa|\d{1,3}(\.\d{1,3}){3}|\[)'
+        );
+
+alter table public.push_subscriptions
+    drop constraint if exists chk_push_subscriptions_p256dh_format,
+    add constraint chk_push_subscriptions_p256dh_format
+        check (char_length(p256dh) between 16 and 256 and p256dh ~ '^[A-Za-z0-9_-]+={0,2}$');
+
+alter table public.push_subscriptions
+    drop constraint if exists chk_push_subscriptions_auth_format,
+    add constraint chk_push_subscriptions_auth_format
+        check (char_length(auth) between 8 and 128 and auth ~ '^[A-Za-z0-9_-]+={0,2}$');
+
 -- =========================================================================
 -- 5. BOOTSTRAP BACKFILL, NOT NULL ENFORCEMENT & COMPOSITE PK MIGRATION
 -- =========================================================================
@@ -308,7 +327,8 @@ grant select, insert, update, delete on table public.projects to authenticated;
 grant select, insert, update, delete on table public.invoices to authenticated;
 grant select, insert, update, delete on table public.studio_kv to authenticated;
 grant select on table public.studio_profiles to authenticated;
-grant select, insert, update, delete on table public.push_subscriptions to authenticated;
+revoke insert, update on table public.push_subscriptions from authenticated;
+grant select, delete on table public.push_subscriptions to authenticated;
 
 grant all privileges on table public.clients to service_role;
 grant all privileges on table public.projects to service_role;
