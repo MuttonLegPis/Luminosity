@@ -899,7 +899,7 @@ test('CR-01: POST /api/push/subscriptions enforces 20-device per-user cap while 
   });
 });
 
-test('CR-02: sanitizeRelativeUrl and buildNotificationPayload block backslash, control-char, and external open redirects', function () {
+test('CR-02: sanitizeRelativeUrl and buildNotificationPayload block backslash, control-char, dot-segment, and external open redirects', function () {
   const maliciousUrls = [
     '/\\evil.example',
     '/\t/evil.example',
@@ -907,11 +907,22 @@ test('CR-02: sanitizeRelativeUrl and buildNotificationPayload block backslash, c
     '/\r/evil.example',
     '//evil.example',
     'https://evil.example',
-    '/tracker\u0000/x'
+    '/tracker\u0000/x',
+    '/.//evil.example',
+    '/..//evil.example',
+    '/a/..//evil.example',
+    '/a/b/../../..//evil.example',
+    '/.//evil.example?x=1#y'
   ];
 
   for (const raw of maliciousUrls) {
-    assert.equal(pushLib.sanitizeRelativeUrl(raw), '/tracker', `sanitizeRelativeUrl failed for: ${JSON.stringify(raw)}`);
+    const sanitized = pushLib.sanitizeRelativeUrl(raw);
+    assert.equal(sanitized, '/tracker', `sanitizeRelativeUrl failed for: ${JSON.stringify(raw)}`);
+    assert.equal(
+      new URL(sanitized, 'https://studio.luminosity.app').origin,
+      'https://studio.luminosity.app',
+      `sanitizeRelativeUrl must resolve same-origin for: ${JSON.stringify(raw)}`
+    );
     assert.equal(
       pushLib.buildNotificationPayload({ url: raw }).payload.data.url,
       '/tracker',

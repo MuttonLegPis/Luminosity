@@ -42,10 +42,14 @@
     try {
       const sentinel = 'https://luminosity.local';
       const parsed = new URL(trimmed, sentinel);
-      if (parsed.origin !== sentinel || !parsed.pathname.startsWith('/')) {
+      if (parsed.origin !== sentinel || !parsed.pathname.startsWith('/') || parsed.pathname.startsWith('//')) {
         return DEFAULT_URL;
       }
-      return (parsed.pathname + parsed.search + parsed.hash).slice(0, 512);
+      const normalized = (parsed.pathname + parsed.search + parsed.hash).slice(0, 512);
+      if (normalized.startsWith('//') || new URL(normalized, sentinel).origin !== sentinel) {
+        return DEFAULT_URL;
+      }
+      return normalized;
     } catch (_) {
       return DEFAULT_URL;
     }

@@ -222,7 +222,7 @@ test('push falls back safely on empty/malformed payload and blocks external/prot
   assert.equal(calls.showNotification[1].title, 'Luminosity');
   assert.equal(calls.showNotification[1].options.body, 'Plain update message');
 
-  // 3. External, protocol-relative, backslash, and control-character URLs and external icon rejected
+  // 3. External, protocol-relative, backslash, control-character, and dot-segment URLs and external icon rejected
   const unsafeUrls = [
     'https://evil.example/phish',
     'http://evil.example/phish',
@@ -234,6 +234,11 @@ test('push falls back safely on empty/malformed payload and blocks external/prot
     '/\r/evil.example',
     '/\u0000/evil.example',
     '/tracker\n//evil.example',
+    '/.//evil.example',
+    '/..//evil.example',
+    '/a/..//evil.example',
+    '/a/b/../../..//evil.example',
+    '/.//evil.example?x=1#y',
     'javascript:alert(1)'
   ];
 
@@ -355,7 +360,12 @@ test('notificationclick opens a new window when no Tracker tab is open and sanit
     '/\r/evil.example',
     '/\u0000/evil.example',
     '/tracker\n//evil.example',
-    '/\\evil.example'
+    '/\\evil.example',
+    '/.//evil.example',
+    '/..//evil.example',
+    '/a/..//evil.example',
+    '/a/b/../../..//evil.example',
+    '/.//evil.example?x=1#y'
   ];
 
   for (const unsafeUrl of unsafeClickUrls) {
