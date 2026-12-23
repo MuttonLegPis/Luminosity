@@ -43,7 +43,8 @@
       hint: document.getElementById('pushActionHint'),
       errorRow: document.getElementById('pushErrorRow'),
       errorText: document.getElementById('pushErrorText'),
-      retryBtn: document.getElementById('pushRetryBtn')
+      retryBtn: document.getElementById('pushRetryBtn'),
+      bellDot: document.getElementById('remindersPushDot')
     };
   }
 
@@ -105,6 +106,10 @@
     }
     if (els.errorRow) {
       els.errorRow.hidden = !errText && !showRetry;
+    }
+
+    if (els.bellDot) {
+      els.bellDot.hidden = derived.id === 'enabled' || derived.id === 'unsupported';
     }
   }
 

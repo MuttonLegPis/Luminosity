@@ -145,6 +145,20 @@
   .push-retry-btn[hidden] {
     display: none;
   }
+  .reminders-push-dot {
+    position: absolute;
+    bottom: 6px;
+    right: 6px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--bg-surface, #141210);
+    pointer-events: none;
+  }
+  .reminders-push-dot[hidden] {
+    display: none;
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js" integrity="sha384-V+KTTH5qFQ2FKXkwDJbJkd5KhuoOBeWMCGwL6IS/ahG129RyLqS6OGJVfo2DPCyJ" crossorigin="anonymous"></script>
 <script src="assets/js/db.js"></script>
@@ -190,6 +204,7 @@
           <button type="button" class="btn-icon-bell" id="remindersBtn" aria-label="Shoot and delivery reminders" aria-expanded="false" aria-controls="remindersTray" aria-haspopup="dialog" title="Shoot &amp; Delivery Reminders">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
             <span class="reminders-badge" id="remindersBadge" hidden>0</span>
+            <span class="reminders-push-dot" id="remindersPushDot" aria-hidden="true" hidden></span>
           </button>
           <div class="reminders-tray" id="remindersTray" role="dialog" aria-label="Shoot and Delivery Reminders" hidden>
             <div class="reminders-tray-head">
