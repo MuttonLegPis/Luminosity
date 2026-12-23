@@ -5,3 +5,4 @@ builds
 README.md
 LICENSE
 supabase-schema.sql
+tests

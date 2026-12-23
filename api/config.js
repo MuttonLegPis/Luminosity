@@ -1,4 +1,8 @@
-// Vercel Serverless Function to serve environment-configured public Supabase credentials
+// Vercel Serverless Function to serve environment-configured public Supabase & Web Push credentials
+'use strict';
+
+const { getVapidConfig } = require('./_lib/push');
+
 module.exports = function handler(req, res) {
   res.setHeader('Content-Type', 'application/json');
 
@@ -21,10 +25,14 @@ module.exports = function handler(req, res) {
     });
   }
 
+  const vapid = getVapidConfig();
+
   res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate');
   return res.status(200).json({
     supabaseUrl: supabaseUrl,
     supabaseAnonKey: supabaseAnonKey,
-    configured: true
+    configured: true,
+    vapidPublicKey: vapid.configured ? vapid.publicKey : '',
+    pushConfigured: vapid.configured
   });
 };
