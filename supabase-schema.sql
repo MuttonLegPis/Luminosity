@@ -106,6 +106,21 @@ alter table public.studio_kv add column if not exists user_id uuid references au
 
 create index if not exists idx_studio_kv_user_id on public.studio_kv(user_id);
 
+-- 4b. WEB PUSH SUBSCRIPTIONS TABLE
+-- Stores per-user multi-device Web Push endpoints and encryption keys
+create table if not exists public.push_subscriptions (
+    user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+    endpoint text not null,
+    p256dh text not null,
+    auth text not null,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    primary key (user_id, endpoint)
+);
+
+create index if not exists idx_push_subscriptions_user_id on public.push_subscriptions(user_id);
+create index if not exists idx_push_subscriptions_endpoint on public.push_subscriptions(endpoint);
+
 -- =========================================================================
 -- 5. BOOTSTRAP BACKFILL, NOT NULL ENFORCEMENT & COMPOSITE PK MIGRATION
 -- =========================================================================
@@ -278,6 +293,7 @@ revoke all on table public.projects from anon, public;
 revoke all on table public.invoices from anon, public;
 revoke all on table public.studio_kv from anon, public;
 revoke all on table public.studio_profiles from anon, public;
+revoke all on table public.push_subscriptions from anon, public;
 
 revoke all on all tables in schema public from anon, public;
 revoke all on all sequences in schema public from anon, public;
@@ -292,12 +308,14 @@ grant select, insert, update, delete on table public.projects to authenticated;
 grant select, insert, update, delete on table public.invoices to authenticated;
 grant select, insert, update, delete on table public.studio_kv to authenticated;
 grant select on table public.studio_profiles to authenticated;
+grant select, insert, update, delete on table public.push_subscriptions to authenticated;
 
 grant all privileges on table public.clients to service_role;
 grant all privileges on table public.projects to service_role;
 grant all privileges on table public.invoices to service_role;
 grant all privileges on table public.studio_kv to service_role;
 grant all privileges on table public.studio_profiles to service_role;
+grant all privileges on table public.push_subscriptions to service_role;
 
 -- =========================================================================
 -- 7. STRICT PER-USER ROW LEVEL SECURITY (RLS) POLICIES
@@ -307,6 +325,7 @@ alter table public.projects enable row level security;
 alter table public.invoices enable row level security;
 alter table public.studio_kv enable row level security;
 alter table public.studio_profiles enable row level security;
+alter table public.push_subscriptions enable row level security;
 
 -- Drop any legacy permissive policies and prior named policies
 drop policy if exists "Allow all operations for anon" on public.clients;
@@ -322,6 +341,7 @@ drop policy if exists "Users manage own projects" on public.projects;
 drop policy if exists "Users manage own invoices" on public.invoices;
 drop policy if exists "Users manage own studio_kv" on public.studio_kv;
 drop policy if exists "Users read own profile" on public.studio_profiles;
+drop policy if exists "Users manage own push_subscriptions" on public.push_subscriptions;
 
 create policy "Users manage own clients" on public.clients
     for all to authenticated
@@ -346,6 +366,11 @@ create policy "Users manage own studio_kv" on public.studio_kv
 create policy "Users read own profile" on public.studio_profiles
     for select to authenticated
     using (auth.uid() = user_id);
+
+create policy "Users manage own push_subscriptions" on public.push_subscriptions
+    for all to authenticated
+    using (auth.uid() = user_id)
+    with check (auth.uid() = user_id);
 
 -- =========================================================================
 -- 8. REALTIME REPLICATION (Instant multi-device live sync)

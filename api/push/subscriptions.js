@@ -1,0 +1,183 @@
+// Vercel Serverless Function: Authenticated Web Push Subscription CRUD
+'use strict';
+
+const {
+  readJsonBody,
+  serviceHeaders,
+  authenticateRequest
+} = require('../_lib/auth');
+const {
+  getVapidConfig,
+  validateSubscriptionInput,
+  listUserSubscriptions
+} = require('../_lib/push');
+
+function extractQueryEndpoint(req) {
+  if (req && req.query && typeof req.query.endpoint === 'string') {
+    return req.query.endpoint.trim();
+  }
+  if (req && typeof req.url === 'string' && req.url.includes('?')) {
+    try {
+      const parsed = new URL(req.url, 'http://localhost');
+      return String(parsed.searchParams.get('endpoint') || '').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+  return '';
+}
+
+async function handleGet(req, res, auth, fetchImpl) {
+  const rows = await listUserSubscriptions(auth.user.id, {
+    supabaseConfig: auth.supabaseConfig,
+    fetchImpl: fetchImpl
+  });
+  const endpoints = rows.map(function (row) { return row.endpoint; });
+  const queryEndpoint = extractQueryEndpoint(req);
+
+  return res.status(200).json({
+    configured: true,
+    count: rows.length,
+    endpoints: endpoints,
+    registered: queryEndpoint ? endpoints.includes(queryEndpoint) : rows.length > 0
+  });
+}
+
+async function handlePost(req, res, auth, fetchImpl) {
+  const body = await readJsonBody(req);
+  if (!body || typeof body !== 'object') {
+    return res.status(400).json({ error: 'Invalid JSON request body.' });
+  }
+
+  const validation = validateSubscriptionInput(body);
+  if (!validation.valid) {
+    return res.status(400).json({ error: validation.error });
+  }
+
+  const sub = validation.subscription;
+  const doFetch = fetchImpl || fetch;
+  const supabaseUrl = auth.supabaseConfig.supabaseUrl;
+  const serviceRoleKey = auth.supabaseConfig.serviceRoleKey;
+
+  // Remove any stale cross-user row sharing the exact same browser endpoint (D-09, T-05-05)
+  const cleanupRes = await doFetch(
+    `${supabaseUrl}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(sub.endpoint)}&user_id=neq.${encodeURIComponent(auth.user.id)}`,
+    {
+      method: 'DELETE',
+      headers: serviceHeaders(serviceRoleKey)
+    }
+  );
+
+  if (!cleanupRes || !cleanupRes.ok) {
+    return res.status(502).json({ error: 'Failed to clean up stale device subscription.' });
+  }
+
+  // Upsert idempotently on composite primary key (user_id, endpoint)
+  const upsertRes = await doFetch(
+    `${supabaseUrl}/rest/v1/push_subscriptions?on_conflict=user_id,endpoint`,
+    {
+      method: 'POST',
+      headers: serviceHeaders(serviceRoleKey, {
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=representation'
+      }),
+      body: JSON.stringify({
+        user_id: auth.user.id,
+        endpoint: sub.endpoint,
+        p256dh: sub.p256dh,
+        auth: sub.auth,
+        updated_at: new Date().toISOString()
+      })
+    }
+  );
+
+  if (!upsertRes || !upsertRes.ok) {
+    return res.status(502).json({ error: 'Failed to save push subscription.' });
+  }
+
+  return res.status(200).json({
+    registered: true,
+    endpoint: sub.endpoint
+  });
+}
+
+async function handleDelete(req, res, auth, fetchImpl) {
+  let endpoint = extractQueryEndpoint(req);
+
+  if (!endpoint) {
+    const body = await readJsonBody(req);
+    if (!body || typeof body !== 'object') {
+      return res.status(400).json({ error: 'Invalid JSON request body.' });
+    }
+    endpoint = typeof body.endpoint === 'string' ? body.endpoint.trim() : '';
+  }
+
+  if (!endpoint) {
+    return res.status(400).json({ error: 'Missing subscription endpoint.' });
+  }
+
+  const doFetch = fetchImpl || fetch;
+  const supabaseUrl = auth.supabaseConfig.supabaseUrl;
+  const serviceRoleKey = auth.supabaseConfig.serviceRoleKey;
+
+  const deleteRes = await doFetch(
+    `${supabaseUrl}/rest/v1/push_subscriptions?user_id=eq.${encodeURIComponent(auth.user.id)}&endpoint=eq.${encodeURIComponent(endpoint)}`,
+    {
+      method: 'DELETE',
+      headers: serviceHeaders(serviceRoleKey)
+    }
+  );
+
+  if (!deleteRes || !deleteRes.ok) {
+    return res.status(502).json({ error: 'Failed to remove push subscription.' });
+  }
+
+  return res.status(200).json({
+    deleted: true,
+    endpoint: endpoint
+  });
+}
+
+module.exports = async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Type', 'application/json');
+
+  const vapid = getVapidConfig();
+  if (!vapid.configured) {
+    return res.status(503).json({
+      configured: false,
+      error: 'Web Push is not configured on this server.'
+    });
+  }
+
+  const fetchImpl = (req && typeof req._fetchImpl === 'function') ? req._fetchImpl : fetch;
+  const auth = await authenticateRequest(req, { fetchImpl: fetchImpl });
+  if (!auth.ok) {
+    return res.status(auth.status).json({ error: auth.error });
+  }
+
+  if (!auth.supabaseConfig.serviceRoleKey) {
+    return res.status(500).json({
+      error: 'Push subscription server environment variables are not configured.'
+    });
+  }
+
+  const method = String((req && req.method) || '').toUpperCase();
+
+  try {
+    if (method === 'GET') {
+      return await handleGet(req, res, auth, fetchImpl);
+    }
+    if (method === 'POST') {
+      return await handlePost(req, res, auth, fetchImpl);
+    }
+    if (method === 'DELETE') {
+      return await handleDelete(req, res, auth, fetchImpl);
+    }
+    return res.status(405).json({ error: 'Method not allowed.' });
+  } catch (_) {
+    return res.status(502).json({
+      error: 'Unable to reach studio push service. Refresh the page or try again.'
+    });
+  }
+};
