@@ -440,10 +440,26 @@
 
   /**
    * Revoke the active session server-side, wipe user-scoped caches, and return to portal.
-   * @param {{noRedirect?: boolean}} [options]
+   * When options.unsubscribePush is true (explicit Log Out or 403 disabled account),
+   * deletes the browser push subscription before revoking the JWT.
+   * @param {{noRedirect?: boolean, unsubscribePush?: boolean}} [options]
    */
   async function logout(options) {
     const session = getSession();
+    const shouldUnsubscribePush = Boolean(options && options.unsubscribePush === true);
+
+    if (
+      shouldUnsubscribePush &&
+      window.LuminosityPush &&
+      typeof window.LuminosityPush.cleanupOnLogout === 'function'
+    ) {
+      try {
+        await window.LuminosityPush.cleanupOnLogout(session);
+      } catch (_) {
+        // Best-effort push cleanup; logout always proceeds
+      }
+    }
+
     if (session && session.access_token) {
       try {
         await fetch('/api/auth/logout', {
@@ -493,7 +509,7 @@
         });
 
         if (refreshRes.status === 401 || refreshRes.status === 403) {
-          await logout();
+          await logout({ unsubscribePush: refreshRes.status === 403 });
           return { valid: false, user: null };
         }
 
@@ -581,12 +597,12 @@
           if (session.refresh_token) {
             return await refreshSession();
           }
-          await logout();
+          await logout({ unsubscribePush: false });
           return { valid: false, user: null };
         }
 
         if (res.status === 403) {
-          await logout();
+          await logout({ unsubscribePush: true });
           return { valid: false, user: null };
         }
 
