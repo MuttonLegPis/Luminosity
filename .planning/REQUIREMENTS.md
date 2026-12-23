@@ -71,25 +71,25 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PUSH-01 | Pending | Pending |
-| PUSH-02 | Pending | Pending |
-| PUSH-03 | Pending | Pending |
-| PUSH-04 | Pending | Pending |
-| PREF-01 | Pending | Pending |
-| PREF-02 | Pending | Pending |
-| PREF-03 | Pending | Pending |
-| PREF-04 | Pending | Pending |
-| DISP-01 | Pending | Pending |
-| DISP-02 | Pending | Pending |
-| DISP-03 | Pending | Pending |
-| NAV-01 | Pending | Pending |
-| NAV-02 | Pending | Pending |
+| PUSH-01 | Phase 5 | Pending |
+| PUSH-02 | Phase 5 | Pending |
+| PUSH-03 | Phase 5 | Pending |
+| PUSH-04 | Phase 5 | Pending |
+| PREF-01 | Phase 6 | Pending |
+| PREF-02 | Phase 6 | Pending |
+| PREF-03 | Phase 6 | Pending |
+| PREF-04 | Phase 6 | Pending |
+| DISP-01 | Phase 7 | Pending |
+| DISP-02 | Phase 7 | Pending |
+| DISP-03 | Phase 7 | Pending |
+| NAV-01 | Phase 7 | Pending |
+| NAV-02 | Phase 7 | Pending |
 
 **Coverage:**
 - v0.1.1 requirements: 13 total
-- Mapped to phases: 0
-- Unmapped: 13
+- Mapped to phases: 13
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-12-23*
-*Last updated: 2026-12-23 after initial v0.1.1 definition*
+*Last updated: 2026-12-23 after v0.1.1 roadmap creation*
