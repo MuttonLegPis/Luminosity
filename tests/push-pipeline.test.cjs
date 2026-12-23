@@ -1194,3 +1194,195 @@ test('WR-09: readJsonBody parses raw Buffer bodies, rejects oversize Buffers, an
   assert.deepEqual(streamParsed, { label: 'Studio — Live' });
   assert.equal(streamParsed.label.includes('\uFFFD'), false);
 });
+
+// =========================================================================
+// 6. Phase 05-06 Gap-Closure Validation Parity & Config Guard Regressions
+// =========================================================================
+
+test('WR-02: validateSubscriptionInput and POST /api/push/subscriptions reject control chars, uppercase scheme, empty @ authority, and empty DNS labels while accepting public substring hosts', async function () {
+  const malformedEndpoints = [
+    'https://fcm.googleapis.com/\r\nX-Injected: 1',
+    'https://fcm.googleapis.com/\t/push',
+    'https://fcm.googleapis.com/a b',
+    'https://@fcm.googleapis.com/push',
+    'https://.com/push',
+    'https://foo..bar/push',
+    'https://fcm.googleapis.com../push',
+    'HTTPS://fcm.googleapis.com/push'
+  ];
+
+  const validPublicEndpoints = [
+    'https://push.local.example.com/sub',
+    'https://push.localized.example.com/sub',
+    'https://push.internal-cdn.example.com/sub',
+    'https://localhosted.example.com/sub',
+    'https://push.example.com?region=us.local',
+    'https://push.example.com#section.internal',
+    'https://web.push.apple.com/QABCD1234',
+    'https://updates.push.services.mozilla.com/wpush/v2/abc'
+  ];
+
+  for (const endpoint of malformedEndpoints) {
+    const check = pushLib.validateSubscriptionInput({
+      endpoint: endpoint,
+      keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+    });
+    assert.equal(check.valid, false, `Expected malformed endpoint to be rejected: ${JSON.stringify(endpoint)}`);
+  }
+
+  for (const endpoint of validPublicEndpoints) {
+    const check = pushLib.validateSubscriptionInput({
+      endpoint: endpoint,
+      keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+    });
+    assert.equal(check.valid, true, `Expected valid public endpoint to be accepted: ${JSON.stringify(endpoint)}`);
+  }
+
+  await withEnv(FULL_VAPID_ENV, async function () {
+    const authFetch = async function (url) {
+      if (url.includes('/auth/v1/user')) {
+        return makeJsonResponse(200, { id: TEST_USER_ID, user_metadata: { studio_user_id: 'maya' } });
+      }
+      if (url.includes('/rest/v1/studio_profiles')) {
+        return makeJsonResponse(200, [{ studio_user_id: 'maya', is_active: true }]);
+      }
+      throw new Error(`Should not hit PostgREST for malformed endpoint: ${url}`);
+    };
+
+    for (const endpoint of malformedEndpoints) {
+      const res = createMockRes();
+      await subscriptionsHandler({
+        method: 'POST',
+        headers: { authorization: 'Bearer valid-jwt' },
+        body: {
+          endpoint: endpoint,
+          keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+        },
+        _fetchImpl: authFetch
+      }, res);
+      assert.equal(res._status, 400, `POST should return 400 for malformed endpoint: ${JSON.stringify(endpoint)}`);
+    }
+  });
+});
+
+test('WR-01: supabase-schema.sql chk_push_subscriptions_endpoint_https maintains 100% parity with validateSubscriptionInput()', function () {
+  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase-schema.sql'), 'utf8');
+  const blockMatch = sql.match(/add constraint chk_push_subscriptions_endpoint_https\s+check\s*\(([\s\S]*?)\);/);
+  assert.ok(blockMatch, 'chk_push_subscriptions_endpoint_https constraint block not found in supabase-schema.sql');
+  const constraintBody = blockMatch[1];
+
+  assert.ok(
+    constraintBody.includes("endpoint !~ '[[:cntrl:][:space:]]'"),
+    'chk_push_subscriptions_endpoint_https must reject [[:cntrl:][:space:]]'
+  );
+
+  const positiveMatch = constraintBody.match(/and endpoint ~ '([^']+)'/);
+  const negativeMatch = constraintBody.match(/and endpoint !~\* '([^']+)'/);
+  assert.ok(positiveMatch, 'positive endpoint regex not found in chk_push_subscriptions_endpoint_https');
+  assert.ok(negativeMatch, 'negative endpoint regex not found in chk_push_subscriptions_endpoint_https');
+
+  const positiveRe = new RegExp(positiveMatch[1]);
+  const negativeRe = new RegExp(negativeMatch[1], 'i');
+  const cntrlSpaceRe = /[\u0000-\u001f\u007f\s]/;
+
+  function passesSqlConstraint(endpoint) {
+    return (
+      endpoint.length <= 2048 &&
+      !cntrlSpaceRe.test(endpoint) &&
+      positiveRe.test(endpoint) &&
+      !negativeRe.test(endpoint)
+    );
+  }
+
+  const validCorpus = [
+    'https://fcm.googleapis.com/fcm/send/token',
+    'https://fcm.googleapis.com:443/fcm/send/token',
+    'https://push.local.example.com/sub',
+    'https://push.localized.example.com/sub',
+    'https://push.internal-cdn.example.com/sub',
+    'https://localhosted.example.com/sub',
+    'https://push.example.com?region=us.local',
+    'https://push.example.com#section.internal',
+    'https://web.push.apple.com/QABCD1234',
+    'https://updates.push.services.mozilla.com/wpush/v2/abc'
+  ];
+
+  const blockedCorpus = [
+    'https://127.0.0.1/push',
+    'https://[::1]/push',
+    'https://localhost/push',
+    'https://foo.localhost/push',
+    'https://169.254.169.254/latest/meta-data/',
+    'https://10.0.0.1/push',
+    'https://192.168.1.1/push',
+    'https://svc.internal/push',
+    'https://printer.local/push',
+    'https://printer.local./push',
+    'https://box.home.arpa/push',
+    'https://intranet/push',
+    'https://user:pass@fcm.googleapis.com/push',
+    'https://@fcm.googleapis.com/push',
+    'https://fcm.googleapis.com:8443/push',
+    'https://.com/push',
+    'https://foo..bar/push',
+    'https://fcm.googleapis.com../push',
+    'https://fcm.googleapis.com/\r\nX-Injected: 1',
+    'https://fcm.googleapis.com/a b',
+    'HTTPS://fcm.googleapis.com/push'
+  ];
+
+  for (const endpoint of validCorpus) {
+    const jsValid = pushLib.validateSubscriptionInput({
+      endpoint: endpoint,
+      keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+    }).valid;
+    const sqlValid = passesSqlConstraint(endpoint);
+    assert.equal(jsValid, true, `JS should accept valid endpoint: ${endpoint}`);
+    assert.equal(sqlValid, true, `SQL should accept valid endpoint: ${endpoint}`);
+    assert.equal(sqlValid, jsValid, `JS/SQL parity mismatch for valid endpoint: ${endpoint}`);
+  }
+
+  for (const endpoint of blockedCorpus) {
+    const jsValid = pushLib.validateSubscriptionInput({
+      endpoint: endpoint,
+      keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+    }).valid;
+    const sqlValid = passesSqlConstraint(endpoint);
+    assert.equal(jsValid, false, `JS should reject blocked endpoint: ${JSON.stringify(endpoint)}`);
+    assert.equal(sqlValid, false, `SQL should reject blocked endpoint: ${JSON.stringify(endpoint)}`);
+    assert.equal(sqlValid, jsValid, `JS/SQL parity mismatch for blocked endpoint: ${JSON.stringify(endpoint)}`);
+  }
+});
+
+test('IN-01: missing SUPABASE_SERVICE_ROLE_KEY returns 500 immediately without calling /auth/v1/user and subscriptions.js has no dead serviceRoleKey branch', async function () {
+  await withEnv(
+    Object.assign({}, FULL_VAPID_ENV, {
+      SUPABASE_SERVICE_ROLE_KEY: undefined
+    }),
+    async function () {
+      let fetchCalls = 0;
+      const res = createMockRes();
+      await subscriptionsHandler({
+        method: 'GET',
+        headers: { authorization: 'Bearer valid-jwt' },
+        _fetchImpl: async function (url) {
+          fetchCalls += 1;
+          throw new Error(`Should not make outbound fetch when service role key is missing: ${url}`);
+        }
+      }, res);
+
+      assert.equal(res._status, 500);
+      assert.equal(fetchCalls, 0);
+    }
+  );
+
+  const subscriptionsSource = fs.readFileSync(
+    path.join(__dirname, '..', 'api', 'push', 'subscriptions.js'),
+    'utf8'
+  );
+  assert.equal(
+    subscriptionsSource.includes('!auth.supabaseConfig.serviceRoleKey'),
+    false,
+    'api/push/subscriptions.js must not retain unreachable !auth.supabaseConfig.serviceRoleKey branch'
+  );
+});
