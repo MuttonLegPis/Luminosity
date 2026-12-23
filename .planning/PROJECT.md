@@ -2,11 +2,21 @@
 
 ## What This Is
 
-Luminosity is a static multi-page web application for creative/production studio management, combining a studio login portal (`index.html`), a project & financial ledger tracker (`tracker.html`), and an A4 PDF invoice generator (`invoices.html`) backed by browser `localStorage` and Supabase PostgreSQL (`assets/js/db.js`, `api/config.js`, `supabase-schema.sql`). This milestone hardens and debugs the existing brownfield codebase, replaces the single hardcoded passcode with an admin-provisioned multi-user authentication system with per-user data isolation, and adds key quality-of-life features for daily studio operations.
+Luminosity is a static multi-page web application for creative/production studio management, combining a studio login portal (`index.html`), a project & financial ledger tracker (`tracker.html`), an A4 PDF invoice generator (`invoices.html`), and an admin provisioning console (`admin.html`) backed by browser `localStorage` and Supabase PostgreSQL (`assets/js/db.js`, `api/*`, `supabase-schema.sql`). Accounts are admin-provisioned with per-user data isolation via Supabase Auth and PostgreSQL Row-Level Security. This milestone adds real device Web Push notifications for shoot/delivery reminders and overdue project balances.
 
 ## Core Value
 
 Each studio user can securely log in to manage their own projects, clients, payments, expenses, and invoices reliably across desktop and mobile without data loss, leaks, or sync corruption.
+
+## Current Milestone: v0.1.1 alpha 0.1.1
+
+**Goal:** Add real device Web Push notifications for shoot/delivery reminders and overdue project balances, delivered even when Luminosity is closed.
+
+**Target features:**
+- Web Push device notifications via service worker and VAPID, delivered to all subscribed browsers/devices for each user
+- Reminders bell/tray controls with per-type toggles (Shoot & Delivery Reminders, Payment / Invoice Due) and a Send Test Notification button
+- Daily scheduled server dispatch for active shoot/delivery reminders (respecting lead-time and acknowledged state) and projects past their end date with a remaining balance
+- Clicking a notification focuses/opens Tracker on the relevant project
 
 ## Requirements
 
@@ -30,7 +40,11 @@ Each studio user can securely log in to manage their own projects, clients, paym
 
 ### Active
 
-*(All v1 active requirements validated across Phases 1–4.)*
+- [ ] User can enable/disable device notifications from the Reminders bell/tray and send a test notification
+- [ ] User receives daily device notifications for active shoot/delivery reminders and for projects past their end date with an outstanding balance, even when Luminosity is closed
+- [ ] User receives notifications on every browser/device where they opted in
+- [ ] User can independently toggle Shoot & Delivery Reminder and Payment / Invoice Due alerts
+- [ ] Tapping a notification opens Tracker focused on the relevant project
 
 ### Out of Scope
 
@@ -78,4 +92,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-18 after v1.0 milestone*
+*Last updated: 2026-12-23 after starting v0.1.1 milestone*
