@@ -4,17 +4,17 @@ milestone: v0.1.1
 milestone_name: alpha 0.1.1
 current_phase: 05
 current_phase_name: Web Push Foundation, Schema & VAPID Delivery Pipeline
-status: ready
-stopped_at: Phase 5 context gathered
-last_updated: "2026-12-23T10:09:02.701Z"
+status: executing
+stopped_at: Completed 05-01-PLAN.md
+last_updated: "2026-12-23T10:20:28.802Z"
 last_activity: 2026-12-23
-last_activity_desc: Milestone v0.1.1 roadmap created (Phases 5–7)
-state_head: 7adfcb672c8830bbeb7b8d357b16dc1ddd2331b7
+last_activity_desc: Phase 05 execution started
+state_head: 38f5f0a2924ac9b586415a4cfde2b8da5031afb0
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 3
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-23)
 
 **Core value:** Each studio user can securely log in to manage their own projects, clients, payments, expenses, and invoices reliably across desktop and mobile without data loss, leaks, or sync corruption.
-**Current focus:** Phase 5 — Web Push Foundation, Schema & VAPID Delivery Pipeline
+**Current focus:** Phase 05 — Web Push Foundation, Schema & VAPID Delivery Pipeline
 
 ## Current Position
 
-Phase: 05 (Web Push Foundation, Schema & VAPID Delivery Pipeline) — READY TO EXECUTE
-Plan: 0 of TBD in current phase
-Status: Ready to discuss/plan Phase 5
-Last activity: 2026-12-23 — Milestone v0.1.1 roadmap created (Phases 5–7)
+Phase: 05 (Web Push Foundation, Schema & VAPID Delivery Pipeline) — EXECUTING
+Plan: 2 of 3
+Status: Ready to execute
+Last activity: 2026-12-23 — Phase 05 execution started
 
 
 ## Performance Metrics
@@ -71,6 +71,7 @@ Last activity: 2026-12-23 — Milestone v0.1.1 roadmap created (Phases 5–7)
 | Phase 04 P01 | 2 min | 2 tasks | 3 files |
 | Phase 04 P02 | 3 min | 3 tasks | 10 files |
 | Phase 04 P03 | 3 min | 3 tasks | 3 files |
+| Phase 05 P01 | 4min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -109,6 +110,8 @@ Recent decisions affecting current work:
 - [Phase 04]: Compare stagedAt timestamps when both localStorage and sessionStorage hold invoiceApp:incoming_project, and retain staged payload until storeSet('invoice:draft', ...) returns true
 - [Phase 04]: Compute --sheet-scale = Math.max(0.25, Math.min(1, wrapWidth / 900)) and explicit .sheet-wrap height on <= 900px while preserving 900px paper layout and resetting transform: none !important in @media print
 - [Phase 04]: Invoke LuminosityAudio.play(...) directly with defensive guards on save, delete, export, and user-initiated navigation while keeping boot initialization silent
+- [Phase 05]: Pinned web-push@^3.6.7 (CommonJS 3.x line) in root package.json without type:module so Vercel api/*.js functions remain CommonJS-compatible
+- [Phase 05]: Passed vapidDetails per web-push sendNotification call (TTL 86400s) in api/_lib/push.js to avoid global state mutation across concurrent serverless invocations
 
 ### Pending Todos
 
@@ -131,9 +134,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-23T09:55:50.681Z
-Stopped at: Phase 5 context gathered
-Resume file: .planning/phases/05-web-push-foundation-schema-vapid-delivery-pipeline/05-CONTEXT.md
+Last session: 2026-12-23T10:20:28.730Z
+Stopped at: Completed 05-01-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 
