@@ -1,0 +1,464 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const zlib = require('node:zlib');
+
+const REPO_ROOT = path.resolve(__dirname, '..');
+const SW_PATH = path.join(REPO_ROOT, 'sw.js');
+const MANIFEST_PATH = path.join(REPO_ROOT, 'manifest.webmanifest');
+const SW_SOURCE = fs.readFileSync(SW_PATH, 'utf8');
+
+function clonePlain(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function createSwHarness(options) {
+  const opts = options || {};
+  const listeners = new Map();
+  const calls = {
+    skipWaiting: 0,
+    claim: 0,
+    showNotification: [],
+    matchAll: [],
+    openWindow: [],
+    subscribe: [],
+    consoleLog: [],
+    consoleWarn: []
+  };
+
+  const windowClients = opts.windowClients || [];
+
+  const mockSelf = {
+    location: { origin: opts.origin || 'https://studio.luminosity.app' },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) {
+        listeners.set(type, []);
+      }
+      listeners.get(type).push(fn);
+    },
+    skipWaiting() {
+      calls.skipWaiting += 1;
+      return Promise.resolve();
+    },
+    registration: {
+      showNotification(title, notifOptions) {
+        calls.showNotification.push({ title, options: notifOptions });
+        return Promise.resolve();
+      },
+      pushManager: {
+        subscribe(subOpts) {
+          calls.subscribe.push(subOpts);
+          if (typeof opts.onSubscribe === 'function') {
+            return Promise.resolve(opts.onSubscribe(subOpts));
+          }
+          return Promise.resolve({
+            endpoint: 'https://push.example.test/sub/rotated-1',
+            toJSON() {
+              return {
+                endpoint: 'https://push.example.test/sub/rotated-1',
+                keys: { p256dh: 'rot-p256dh', auth: 'rot-auth' }
+              };
+            }
+          });
+        }
+      }
+    },
+    clients: {
+      claim() {
+        calls.claim += 1;
+        return Promise.resolve('claimed');
+      },
+      matchAll(query) {
+        calls.matchAll.push(query);
+        return Promise.resolve(windowClients);
+      },
+      openWindow(url) {
+        calls.openWindow.push(url);
+        return Promise.resolve({ url });
+      }
+    }
+  };
+
+  Object.defineProperty(mockSelf, 'indexedDB', {
+    get() {
+      throw new Error('sw.js must never access indexedDB');
+    }
+  });
+
+  Object.defineProperty(mockSelf, 'caches', {
+    get() {
+      throw new Error('sw.js must never access Cache API');
+    }
+  });
+
+  const sandbox = {
+    self: mockSelf,
+    URL,
+    Promise,
+    console: {
+      log(...args) {
+        calls.consoleLog.push(args);
+      },
+      warn(...args) {
+        calls.consoleWarn.push(args);
+      },
+      error(...args) {
+        calls.consoleWarn.push(args);
+      }
+    }
+  };
+
+  vm.createContext(sandbox);
+  vm.runInContext(SW_SOURCE, sandbox, { filename: 'sw.js' });
+
+  async function dispatch(eventName, eventPayload) {
+    const handlers = listeners.get(eventName) || [];
+    const waitPromises = [];
+    const event = Object.assign({}, eventPayload || {}, {
+      waitUntil(promise) {
+        waitPromises.push(Promise.resolve(promise));
+      }
+    });
+    for (const handler of handlers) {
+      handler(event);
+    }
+    await Promise.all(waitPromises);
+    return { event, waitCount: waitPromises.length };
+  }
+
+  return { listeners, calls, dispatch, mockSelf };
+}
+
+test('sw.js registers strictly push-focused listeners with zero fetch or Cache/IndexedDB usage', () => {
+  const { listeners, calls } = createSwHarness();
+
+  assert.equal((listeners.get('install') || []).length, 1);
+  assert.equal((listeners.get('activate') || []).length, 1);
+  assert.equal((listeners.get('push') || []).length, 1);
+  assert.equal((listeners.get('notificationclick') || []).length, 1);
+  assert.equal((listeners.get('pushsubscriptionchange') || []).length, 1);
+  assert.equal((listeners.get('fetch') || []).length, 0, 'sw.js must register zero fetch listeners');
+
+  assert.doesNotMatch(SW_SOURCE, /\bindexedDB\b/);
+  assert.doesNotMatch(SW_SOURCE, /\bcaches\s*\./);
+  assert.doesNotMatch(SW_SOURCE, /\bconsole\.log\b/);
+  assert.equal(calls.consoleLog.length, 0);
+});
+
+test('install invokes skipWaiting() and activate passes clients.claim() to event.waitUntil()', async () => {
+  const { calls, dispatch } = createSwHarness();
+
+  await dispatch('install');
+  assert.equal(calls.skipWaiting, 1);
+
+  const activateRes = await dispatch('activate');
+  assert.equal(calls.claim, 1);
+  assert.equal(activateRes.waitCount, 1);
+});
+
+test('push displays notification inside event.waitUntil with icon, badge, tag, and sanitized data', async () => {
+  const { calls, dispatch } = createSwHarness();
+
+  const res = await dispatch('push', {
+    data: {
+      json() {
+        return {
+          title: 'Shoot Reminder',
+          body: 'Summer Lookbook — due in 2 days',
+          tag: 'luminosity:shoot:prj_101',
+          renotify: true,
+          data: {
+            url: '/tracker?project=prj_101',
+            projectId: 'prj_101',
+            alertType: 'shoot'
+          }
+        };
+      }
+    }
+  });
+
+  assert.equal(res.waitCount, 1, 'showNotification must be wrapped in event.waitUntil');
+  assert.equal(calls.showNotification.length, 1);
+  const shown = calls.showNotification[0];
+  assert.equal(shown.title, 'Shoot Reminder');
+  assert.equal(shown.options.body, 'Summer Lookbook — due in 2 days');
+  assert.equal(shown.options.icon, '/assets/images/icons/icon-192.png');
+  assert.equal(shown.options.badge, '/assets/images/icons/badge-72.png');
+  assert.equal(shown.options.tag, 'luminosity:shoot:prj_101');
+  assert.equal(shown.options.renotify, true);
+  assert.deepEqual(clonePlain(shown.options.data), {
+    url: '/tracker?project=prj_101',
+    projectId: 'prj_101',
+    alertType: 'shoot'
+  });
+});
+
+test('push falls back safely on empty/malformed payload and blocks external/protocol-relative URLs', async () => {
+  const { calls, dispatch } = createSwHarness();
+
+  // 1. Missing event.data
+  const emptyRes = await dispatch('push', {});
+  assert.equal(emptyRes.waitCount, 1);
+  assert.equal(calls.showNotification[0].title, 'Luminosity');
+  assert.equal(calls.showNotification[0].options.body, 'You have a studio update');
+  assert.equal(calls.showNotification[0].options.data.url, '/tracker');
+
+  // 2. Malformed JSON with plain-text fallback
+  await dispatch('push', {
+    data: {
+      json() {
+        throw new SyntaxError('Unexpected token');
+      },
+      text() {
+        return 'Plain update message';
+      }
+    }
+  });
+  assert.equal(calls.showNotification[1].title, 'Luminosity');
+  assert.equal(calls.showNotification[1].options.body, 'Plain update message');
+
+  // 3. External & protocol-relative URLs and external icon rejected
+  const unsafeUrls = [
+    'https://evil.example/phish',
+    'http://evil.example/phish',
+    '//evil.example/phish',
+    '/\\evil.example/phish',
+    'javascript:alert(1)'
+  ];
+
+  for (const unsafeUrl of unsafeUrls) {
+    await dispatch('push', {
+      data: {
+        json() {
+          return {
+            title: 'Payment Due',
+            body: 'Editorial Campaign — balance past due',
+            icon: 'https://evil.example/icon.png',
+            data: { url: unsafeUrl }
+          };
+        }
+      }
+    });
+    const last = calls.showNotification[calls.showNotification.length - 1];
+    assert.equal(last.options.data.url, '/tracker', `must reject unsafe URL: ${unsafeUrl}`);
+    assert.equal(last.options.icon, '/assets/images/icons/icon-192.png', 'must reject external icon URL');
+  }
+});
+
+test('notificationclick closes notification, focuses open Tracker tab, posts message, and navigates on query diff', async () => {
+  const postedMessages = [];
+  const navigatedUrls = [];
+  let focused = 0;
+  let closed = 0;
+
+  const trackerClient = {
+    url: 'https://studio.luminosity.app/tracker',
+    focus() {
+      focused += 1;
+      return Promise.resolve();
+    },
+    postMessage(msg) {
+      postedMessages.push(msg);
+    },
+    navigate(url) {
+      navigatedUrls.push(url);
+      return Promise.resolve();
+    }
+  };
+
+  const { calls, dispatch } = createSwHarness({
+    windowClients: [
+      { url: 'https://studio.luminosity.app/invoices', focus() {}, postMessage() {} },
+      trackerClient
+    ]
+  });
+
+  const res = await dispatch('notificationclick', {
+    notification: {
+      data: {
+        url: '/tracker?project=prj_1',
+        projectId: 'prj_1',
+        alertType: 'payment'
+      },
+      close() {
+        closed += 1;
+      }
+    }
+  });
+
+  assert.equal(res.waitCount, 1);
+  assert.equal(closed, 1);
+  assert.equal(focused, 1);
+  assert.equal(calls.openWindow.length, 0);
+  assert.deepEqual(clonePlain(postedMessages), [
+    {
+      type: 'luminosity:notification-click',
+      url: '/tracker?project=prj_1',
+      projectId: 'prj_1',
+      alertType: 'payment'
+    }
+  ]);
+  assert.deepEqual(navigatedUrls, ['/tracker?project=prj_1']);
+});
+
+test('notificationclick opens a new window when no Tracker tab is open and sanitizes external URLs', async () => {
+  let closed = 0;
+  const { calls, dispatch } = createSwHarness({
+    windowClients: [
+      { url: 'https://evil.example/tracker', focus() { throw new Error('must not focus cross-origin'); } }
+    ]
+  });
+
+  await dispatch('notificationclick', {
+    notification: {
+      data: { url: '/tracker?project=prj_1' },
+      close() {
+        closed += 1;
+      }
+    }
+  });
+
+  assert.equal(closed, 1);
+  assert.deepEqual(calls.openWindow, ['/tracker?project=prj_1']);
+
+  await dispatch('notificationclick', {
+    notification: {
+      data: { url: 'https://evil.example/steal' },
+      close() {
+        closed += 1;
+      }
+    }
+  });
+
+  assert.equal(closed, 2);
+  assert.deepEqual(calls.openWindow, ['/tracker?project=prj_1', '/tracker']);
+});
+
+test('pushsubscriptionchange re-subscribes with previous applicationServerKey and broadcasts to open windows without IndexedDB', async () => {
+  const client1Messages = [];
+  const client2Messages = [];
+  const vapidKey = new Uint8Array([4, 1, 2, 3, 4]);
+
+  const { calls, dispatch } = createSwHarness({
+    windowClients: [
+      { url: 'https://studio.luminosity.app/tracker', postMessage(m) { client1Messages.push(m); } },
+      { url: 'https://studio.luminosity.app/invoices', postMessage(m) { client2Messages.push(m); } }
+    ]
+  });
+
+  const res = await dispatch('pushsubscriptionchange', {
+    oldSubscription: {
+      endpoint: 'https://push.example.test/sub/old-1',
+      options: { applicationServerKey: vapidKey }
+    }
+  });
+
+  assert.equal(res.waitCount, 1);
+  assert.equal(calls.subscribe.length, 1);
+  assert.equal(calls.subscribe[0].userVisibleOnly, true);
+  assert.equal(calls.subscribe[0].applicationServerKey, vapidKey);
+
+  const expectedMessage = {
+    type: 'luminosity:push-subscription-changed',
+    subscription: {
+      endpoint: 'https://push.example.test/sub/rotated-1',
+      keys: { p256dh: 'rot-p256dh', auth: 'rot-auth' }
+    },
+    oldEndpoint: 'https://push.example.test/sub/old-1'
+  };
+  assert.deepEqual(clonePlain(client1Messages), [expectedMessage]);
+  assert.deepEqual(clonePlain(client2Messages), [expectedMessage]);
+  assert.equal(calls.consoleWarn.length, 0);
+});
+
+test('pushsubscriptionchange uses browser-supplied newSubscription directly and tolerates zero open windows', async () => {
+  const { calls, dispatch } = createSwHarness({ windowClients: [] });
+
+  const res = await dispatch('pushsubscriptionchange', {
+    oldSubscription: { endpoint: 'https://push.example.test/sub/old-2' },
+    newSubscription: {
+      endpoint: 'https://push.example.test/sub/new-2',
+      toJSON() {
+        return {
+          endpoint: 'https://push.example.test/sub/new-2',
+          keys: { p256dh: 'new-p256dh', auth: 'new-auth' }
+        };
+      }
+    }
+  });
+
+  assert.equal(res.waitCount, 1);
+  assert.equal(calls.subscribe.length, 0, 'should not re-subscribe when event.newSubscription is already provided');
+  assert.equal(calls.consoleWarn.length, 0);
+});
+
+test('manifest.webmanifest and dark-theme L monogram PNG icons meet PWA and iOS requirements', () => {
+  const manifest = JSON.parse(fs.readFileSync(MANIFEST_PATH, 'utf8'));
+
+  assert.equal(manifest.name, 'Luminosity Studio');
+  assert.equal(manifest.short_name, 'Luminosity');
+  assert.equal(manifest.id, '/tracker');
+  assert.equal(manifest.start_url, '/tracker');
+  assert.equal(manifest.scope, '/');
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.background_color, '#12100e');
+  assert.equal(manifest.theme_color, '#12100e');
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 3);
+
+  for (const icon of manifest.icons) {
+    assert.ok(icon.src.startsWith('/assets/images/icons/'), `unexpected icon path: ${icon.src}`);
+    assert.equal(icon.type, 'image/png');
+    const diskPath = path.join(REPO_ROOT, icon.src.replace(/^\//, ''));
+    assert.ok(fs.existsSync(diskPath), `missing manifest icon on disk: ${icon.src}`);
+  }
+
+  const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const expectedIcons = [
+    { rel: 'assets/images/icons/icon-192.png', width: 192, height: 192, opaque: true },
+    { rel: 'assets/images/icons/icon-512.png', width: 512, height: 512, opaque: true },
+    { rel: 'assets/images/icons/apple-touch-icon-180.png', width: 180, height: 180, opaque: true },
+    { rel: 'assets/images/icons/badge-72.png', width: 72, height: 72, opaque: false }
+  ];
+
+  for (const spec of expectedIcons) {
+    const buf = fs.readFileSync(path.join(REPO_ROOT, spec.rel));
+    assert.ok(buf.subarray(0, 8).equals(pngSignature), `invalid PNG signature: ${spec.rel}`);
+    assert.equal(buf.readUInt32BE(16), spec.width, `unexpected width for ${spec.rel}`);
+    assert.equal(buf.readUInt32BE(20), spec.height, `unexpected height for ${spec.rel}`);
+
+    let offset = 8;
+    const idatChunks = [];
+    while (offset < buf.length) {
+      const length = buf.readUInt32BE(offset);
+      const type = buf.subarray(offset + 4, offset + 8).toString('ascii');
+      if (type === 'IDAT') {
+        idatChunks.push(buf.subarray(offset + 8, offset + 8 + length));
+      }
+      offset += 12 + length;
+    }
+    const raw = zlib.inflateSync(Buffer.concat(idatChunks));
+    assert.equal(raw.length, (spec.width * 4 + 1) * spec.height, `corrupt PNG scanlines: ${spec.rel}`);
+
+    let minAlpha = 255;
+    let maxAlpha = 0;
+    for (let y = 0; y < spec.height; y += 1) {
+      for (let x = 0; x < spec.width; x += 1) {
+        const a = raw[y * (spec.width * 4 + 1) + 1 + x * 4 + 3];
+        if (a < minAlpha) minAlpha = a;
+        if (a > maxAlpha) maxAlpha = a;
+      }
+    }
+
+    if (spec.opaque) {
+      assert.equal(minAlpha, 255, `${spec.rel} must be fully opaque`);
+      assert.equal(maxAlpha, 255, `${spec.rel} must be fully opaque`);
+    } else {
+      assert.equal(minAlpha, 0, `${spec.rel} must have transparent background`);
+      assert.equal(maxAlpha, 255, `${spec.rel} must have opaque white badge glyph`);
+    }
+  }
+});
