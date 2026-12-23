@@ -33,11 +33,22 @@
   function sanitizeRelativeUrl(rawUrl) {
     if (typeof rawUrl !== 'string') return DEFAULT_URL;
     const trimmed = rawUrl.trim();
-    if (!trimmed) return DEFAULT_URL;
-    if (/^\/(?!\/|\\)/.test(trimmed)) {
-      return trimmed;
+    if (!trimmed || !trimmed.startsWith('/') || /^\/[\/\\]/.test(trimmed)) {
+      return DEFAULT_URL;
     }
-    return DEFAULT_URL;
+    if (/[\u0000-\u001f\u007f\\]/.test(trimmed)) {
+      return DEFAULT_URL;
+    }
+    try {
+      const sentinel = 'https://luminosity.local';
+      const parsed = new URL(trimmed, sentinel);
+      if (parsed.origin !== sentinel || !parsed.pathname.startsWith('/')) {
+        return DEFAULT_URL;
+      }
+      return (parsed.pathname + parsed.search + parsed.hash).slice(0, 512);
+    } catch (_) {
+      return DEFAULT_URL;
+    }
   }
 
   /**
@@ -127,9 +138,12 @@
     }
   }
 
-  sw.addEventListener('install', function () {
+  sw.addEventListener('install', function (event) {
     if (typeof sw.skipWaiting === 'function') {
-      sw.skipWaiting();
+      const skipPromise = sw.skipWaiting();
+      if (event && typeof event.waitUntil === 'function') {
+        event.waitUntil(skipPromise);
+      }
     }
   });
 
@@ -195,25 +209,40 @@
         : null;
 
       if (trackerClient) {
+        let focused = false;
+        let messaged = false;
+
         if (typeof trackerClient.focus === 'function') {
-          await trackerClient.focus();
-        }
-        if (typeof trackerClient.postMessage === 'function') {
-          trackerClient.postMessage({
-            type: SW_MESSAGE_NOTIFICATION_CLICK,
-            url: targetUrl,
-            projectId: projectId,
-            alertType: alertType
-          });
-        }
-        if (typeof trackerClient.navigate === 'function' && hasDifferentQuery(trackerClient.url, targetUrl)) {
           try {
-            await trackerClient.navigate(targetUrl);
+            await trackerClient.focus();
+            focused = true;
           } catch (_) {
-            // Focus + postMessage already delivered; tolerate navigate restrictions
+            // Fall through to postMessage / openWindow fallback
           }
         }
-        return;
+        if (typeof trackerClient.postMessage === 'function') {
+          try {
+            trackerClient.postMessage({
+              type: SW_MESSAGE_NOTIFICATION_CLICK,
+              url: targetUrl,
+              projectId: projectId,
+              alertType: alertType
+            });
+            messaged = true;
+          } catch (_) {
+            // Tab may have closed mid-click
+          }
+        }
+        if (focused || messaged) {
+          if (typeof trackerClient.navigate === 'function' && hasDifferentQuery(trackerClient.url, targetUrl)) {
+            try {
+              await trackerClient.navigate(targetUrl);
+            } catch (_) {
+              // Focus + postMessage already delivered; tolerate navigate restrictions
+            }
+          }
+          return;
+        }
       }
 
       if (typeof sw.clients.openWindow === 'function') {

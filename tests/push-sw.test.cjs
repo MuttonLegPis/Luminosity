@@ -149,11 +149,12 @@ test('sw.js registers strictly push-focused listeners with zero fetch or Cache/I
   assert.equal(calls.consoleLog.length, 0);
 });
 
-test('install invokes skipWaiting() and activate passes clients.claim() to event.waitUntil()', async () => {
+test('install passes skipWaiting() to event.waitUntil() and activate passes clients.claim() to event.waitUntil()', async () => {
   const { calls, dispatch } = createSwHarness();
 
-  await dispatch('install');
+  const installRes = await dispatch('install');
   assert.equal(calls.skipWaiting, 1);
+  assert.equal(installRes.waitCount, 1);
 
   const activateRes = await dispatch('activate');
   assert.equal(calls.claim, 1);
@@ -221,12 +222,18 @@ test('push falls back safely on empty/malformed payload and blocks external/prot
   assert.equal(calls.showNotification[1].title, 'Luminosity');
   assert.equal(calls.showNotification[1].options.body, 'Plain update message');
 
-  // 3. External & protocol-relative URLs and external icon rejected
+  // 3. External, protocol-relative, backslash, and control-character URLs and external icon rejected
   const unsafeUrls = [
     'https://evil.example/phish',
     'http://evil.example/phish',
     '//evil.example/phish',
     '/\\evil.example/phish',
+    '/\\evil.example',
+    '/\t/evil.example',
+    '/\n/evil.example',
+    '/\r/evil.example',
+    '/\u0000/evil.example',
+    '/tracker\n//evil.example',
     'javascript:alert(1)'
   ];
 
@@ -244,7 +251,12 @@ test('push falls back safely on empty/malformed payload and blocks external/prot
       }
     });
     const last = calls.showNotification[calls.showNotification.length - 1];
-    assert.equal(last.options.data.url, '/tracker', `must reject unsafe URL: ${unsafeUrl}`);
+    assert.equal(last.options.data.url, '/tracker', `must reject unsafe URL: ${JSON.stringify(unsafeUrl)}`);
+    assert.equal(
+      new URL(last.options.data.url, 'https://studio.luminosity.app').origin,
+      'https://studio.luminosity.app',
+      `sanitized URL must resolve same-origin: ${JSON.stringify(unsafeUrl)}`
+    );
     assert.equal(last.options.icon, '/assets/images/icons/icon-192.png', 'must reject external icon URL');
   }
 });
@@ -336,6 +348,105 @@ test('notificationclick opens a new window when no Tracker tab is open and sanit
 
   assert.equal(closed, 2);
   assert.deepEqual(calls.openWindow, ['/tracker?project=prj_1', '/tracker']);
+
+  const unsafeClickUrls = [
+    '/\t/evil.example',
+    '/\n/evil.example',
+    '/\r/evil.example',
+    '/\u0000/evil.example',
+    '/tracker\n//evil.example',
+    '/\\evil.example'
+  ];
+
+  for (const unsafeUrl of unsafeClickUrls) {
+    await dispatch('notificationclick', {
+      notification: {
+        data: { url: unsafeUrl },
+        close() {
+          closed += 1;
+        }
+      }
+    });
+    const opened = calls.openWindow[calls.openWindow.length - 1];
+    assert.equal(opened, '/tracker', `notificationclick must reject unsafe URL: ${JSON.stringify(unsafeUrl)}`);
+    assert.equal(
+      new URL(opened, 'https://studio.luminosity.app').origin,
+      'https://studio.luminosity.app',
+      `notificationclick URL must stay same-origin: ${JSON.stringify(unsafeUrl)}`
+    );
+  }
+});
+
+test('notificationclick handles trackerClient.focus() rejection and falls back to openWindow when both focus and postMessage fail', async () => {
+  // Case A: focus() rejects while postMessage() succeeds
+  const postedMessages = [];
+  const navigatedUrls = [];
+  const partialClient = {
+    url: 'https://studio.luminosity.app/tracker',
+    focus() {
+      return Promise.reject(new Error('Focus restricted by browser'));
+    },
+    postMessage(msg) {
+      postedMessages.push(msg);
+    },
+    navigate(url) {
+      navigatedUrls.push(url);
+      return Promise.resolve();
+    }
+  };
+
+  const harnessA = createSwHarness({ windowClients: [partialClient] });
+  const resA = await harnessA.dispatch('notificationclick', {
+    notification: {
+      data: {
+        url: '/tracker?project=prj_7',
+        projectId: 'prj_7',
+        alertType: 'shoot'
+      },
+      close() {}
+    }
+  });
+
+  assert.equal(resA.waitCount, 1);
+  assert.equal(harnessA.calls.openWindow.length, 0);
+  assert.deepEqual(clonePlain(postedMessages), [
+    {
+      type: 'luminosity:notification-click',
+      url: '/tracker?project=prj_7',
+      projectId: 'prj_7',
+      alertType: 'shoot'
+    }
+  ]);
+  assert.deepEqual(navigatedUrls, ['/tracker?project=prj_7']);
+
+  // Case B: focus() rejects AND postMessage() throws (closed/unreachable tab)
+  const deadClient = {
+    url: 'https://studio.luminosity.app/tracker',
+    focus() {
+      return Promise.reject(new Error('Tab closed'));
+    },
+    postMessage() {
+      throw new Error('Client unreachable');
+    },
+    navigate() {
+      throw new Error('must not navigate unreachable client');
+    }
+  };
+
+  const harnessB = createSwHarness({ windowClients: [deadClient] });
+  const resB = await harnessB.dispatch('notificationclick', {
+    notification: {
+      data: {
+        url: '/tracker?project=prj_9',
+        projectId: 'prj_9',
+        alertType: 'payment'
+      },
+      close() {}
+    }
+  });
+
+  assert.equal(resB.waitCount, 1);
+  assert.deepEqual(harnessB.calls.openWindow, ['/tracker?project=prj_9']);
 });
 
 test('pushsubscriptionchange re-subscribes with previous applicationServerKey and broadcasts to open windows without IndexedDB', async () => {
