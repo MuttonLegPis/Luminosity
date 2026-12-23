@@ -1,0 +1,303 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const ROOT = path.resolve(__dirname, '..');
+const TRAY_STATE_PATH = path.join(ROOT, 'assets/js/push-tray-state.js');
+const REMINDERS_JS_PATH = path.join(ROOT, 'assets/js/tracker-reminders.js');
+const TRACKER_HTML_PATH = path.join(ROOT, 'tracker.html');
+
+const { deriveTrayState } = require(TRAY_STATE_PATH);
+const TRAY_STATE_JS = fs.readFileSync(TRAY_STATE_PATH, 'utf8');
+const REMINDERS_JS = fs.readFileSync(REMINDERS_JS_PATH, 'utf8');
+const TRACKER_HTML = fs.readFileSync(TRACKER_HTML_PATH, 'utf8');
+
+function createElement(id, tagName) {
+  const attrs = new Map();
+  const listeners = new Map();
+  const classes = new Set();
+  return {
+    id: id,
+    tagName: (tagName || 'DIV').toUpperCase(),
+    hidden: false,
+    disabled: false,
+    textContent: '',
+    innerHTML: '',
+    dataset: {},
+    parentElement: null,
+    classList: {
+      add(c) { classes.add(c); },
+      remove(c) { classes.delete(c); },
+      toggle(c, force) {
+        if (force === undefined) {
+          if (classes.has(c)) { classes.delete(c); return false; }
+          classes.add(c);
+          return true;
+        }
+        if (force) classes.add(c); else classes.delete(c);
+        return Boolean(force);
+      },
+      contains(c) { return classes.has(c); }
+    },
+    setAttribute(k, v) { attrs.set(k, String(v)); },
+    getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    dispatch(type, evt) {
+      const fns = listeners.get(type) || [];
+      for (const fn of fns) fn(evt || { type: type });
+    }
+  };
+}
+
+function createRemindersHarness(options) {
+  const opts = options || {};
+  const els = {
+    deviceNotificationsSection: createElement('deviceNotificationsSection', 'SECTION'),
+    pushMasterToggle: createElement('pushMasterToggle', 'BUTTON'),
+    pushToggleSpinner: createElement('pushToggleSpinner', 'SPAN'),
+    pushStatusText: createElement('pushStatusText', 'DIV'),
+    pushActionHint: createElement('pushActionHint', 'DIV'),
+    pushErrorRow: createElement('pushErrorRow', 'DIV'),
+    pushErrorText: createElement('pushErrorText', 'SPAN'),
+    pushRetryBtn: createElement('pushRetryBtn', 'BUTTON'),
+    remindersPushDot: createElement('remindersPushDot', 'SPAN'),
+    remindersBtn: createElement('remindersBtn', 'BUTTON'),
+    remindersBadge: createElement('remindersBadge', 'SPAN'),
+    remindersTray: createElement('remindersTray', 'DIV'),
+    remindersList: createElement('remindersList', 'DIV')
+  };
+
+  els.pushToggleSpinner.hidden = true;
+  els.pushErrorRow.hidden = true;
+  els.pushErrorText.hidden = true;
+  els.pushRetryBtn.hidden = true;
+  els.remindersTray.hidden = true;
+  els.remindersPushDot.hidden = true;
+
+  let pushState = Object.assign({
+    status: 'default',
+    supported: true,
+    permission: 'default',
+    pushConfigured: true,
+    subscribed: false,
+    serverSynced: false,
+    endpoint: '',
+    error: '',
+    iosNeedsInstall: false
+  }, opts.initialPushState || {});
+
+  const windowListeners = new Map();
+  const calls = {
+    subscribe: 0,
+    unsubscribe: 0,
+    reconcile: []
+  };
+
+  const windowObj = {
+    addEventListener(type, fn) {
+      if (!windowListeners.has(type)) windowListeners.set(type, []);
+      windowListeners.get(type).push(fn);
+    },
+    emitPushState(nextState) {
+      pushState = Object.assign({}, nextState);
+      const fns = windowListeners.get('studio:push-state-change') || [];
+      for (const fn of fns) {
+        fn({ type: 'studio:push-state-change', detail: Object.assign({}, pushState) });
+      }
+    },
+    LuminosityPush: {
+      getState() { return Object.assign({}, pushState); },
+      async subscribe() {
+        calls.subscribe += 1;
+        if (typeof opts.onSubscribe === 'function') {
+          return await opts.onSubscribe(s => { pushState = Object.assign({}, s); });
+        }
+        pushState = Object.assign({}, pushState, {
+          status: 'enabled',
+          permission: 'granted',
+          subscribed: true,
+          serverSynced: true,
+          error: ''
+        });
+        return { ok: true, state: Object.assign({}, pushState) };
+      },
+      async unsubscribe() {
+        calls.unsubscribe += 1;
+        if (typeof opts.onUnsubscribe === 'function') {
+          return await opts.onUnsubscribe(s => { pushState = Object.assign({}, s); });
+        }
+        pushState = Object.assign({}, pushState, {
+          status: 'granted-not-enabled',
+          permission: 'granted',
+          subscribed: false,
+          serverSynced: false,
+          error: ''
+        });
+        return { ok: true, state: Object.assign({}, pushState) };
+      },
+      async reconcile(args) {
+        calls.reconcile.push(args);
+        if (typeof opts.onReconcile === 'function') {
+          return await opts.onReconcile(args, s => { pushState = Object.assign({}, s); });
+        }
+        return Object.assign({}, pushState);
+      }
+    },
+    TrackerApp: {
+      $$: () => [],
+      dom: {
+        remindersBtn: els.remindersBtn,
+        remindersBadge: els.remindersBadge,
+        remindersTray: els.remindersTray,
+        remindersList: els.remindersList
+      },
+      state: {
+        projects: [],
+        reminderPrefs: { leadDays: 3, dismissed: {} },
+        isRemindersTrayOpen: false
+      },
+      STATUS: { upcoming: { color: '#ccc', label: 'Upcoming' } },
+      ICONS: { bell: '' },
+      VALID_REMINDER_LEAD_DAYS: [1, 3, 7, 14],
+      escapeHTML: s => String(s || ''),
+      fmtDateSingle: s => String(s || ''),
+      getLocalTodayISO: () => '2026-12-23',
+      classifyProjectReminders: () => ({ activeCount: 0, overdueCount: 0, dismissedCount: 0, leadDays: 3, overdue: [], upcoming: [] }),
+      saveReminderPrefs: async () => true,
+      showToast: () => {}
+    }
+  };
+
+  const documentObj = {
+    getElementById(id) {
+      return els[id] || null;
+    },
+    body: {
+      classList: {
+        toggle() {},
+        remove() {}
+      }
+    }
+  };
+
+  windowObj.window = windowObj;
+  const ctx = vm.createContext({
+    window: windowObj,
+    document: documentObj,
+    Object: Object,
+    Array: Array,
+    String: String,
+    Number: Number,
+    Boolean: Boolean,
+    Promise: Promise,
+    Date: Date,
+    console: { warn() {}, error() {} }
+  });
+
+  vm.runInContext(TRAY_STATE_JS, ctx, { filename: 'assets/js/push-tray-state.js' });
+  vm.runInContext(REMINDERS_JS, ctx, { filename: 'assets/js/tracker-reminders.js' });
+
+  return {
+    window: windowObj,
+    els: els,
+    calls: calls,
+    getPushState: () => Object.assign({}, pushState)
+  };
+}
+
+test('deriveTrayState enforces priority order and strict enabled condition', () => {
+  assert.equal(deriveTrayState({ supported: false, iosNeedsInstall: true, permission: 'denied', error: 'boom' }).id, 'unsupported');
+  assert.equal(deriveTrayState({ supported: true, iosNeedsInstall: true, permission: 'denied', error: 'boom' }).id, 'ios-install');
+  assert.equal(deriveTrayState({ supported: true, iosNeedsInstall: false, permission: 'denied', error: 'boom' }).id, 'denied');
+  assert.equal(deriveTrayState({ supported: true, permission: 'granted', subscribed: true, serverSynced: true, error: 'sync failed' }).id, 'error');
+  assert.equal(deriveTrayState({ supported: true, status: 'reconnect-error', permission: 'granted', subscribed: false, serverSynced: false }).id, 'error');
+
+  // enabled ONLY when permission granted AND subscribed AND serverSynced
+  const enabled = deriveTrayState({ supported: true, permission: 'granted', subscribed: true, serverSynced: true });
+  assert.equal(enabled.id, 'enabled');
+  assert.equal(enabled.toggleOn, true);
+  assert.equal(enabled.toggleDisabled, false);
+
+  assert.equal(deriveTrayState({ supported: true, permission: 'granted', subscribed: true, serverSynced: false }).id, 'granted-not-enabled');
+  assert.equal(deriveTrayState({ supported: true, permission: 'granted', subscribed: false, serverSynced: false }).id, 'granted-not-enabled');
+  assert.equal(deriveTrayState({ supported: true, permission: 'default', subscribed: false, serverSynced: false }).id, 'default');
+});
+
+test('master toggle flips optimistically with spinner, calls subscribe(), and ends ON when serverSynced', async () => {
+  let resolveSub;
+  let optimisticCheckedDuringFlight = null;
+  let spinnerHiddenDuringFlight = null;
+
+  const h = createRemindersHarness({
+    initialPushState: { status: 'default', supported: true, permission: 'default', subscribed: false, serverSynced: false },
+    onSubscribe: (setState) => new Promise(resolve => {
+      resolveSub = () => {
+        const next = { status: 'enabled', supported: true, permission: 'granted', subscribed: true, serverSynced: true, error: '' };
+        setState(next);
+        resolve({ ok: true, state: next });
+      };
+    })
+  });
+
+  assert.equal(h.els.pushMasterToggle.getAttribute('aria-checked'), 'false');
+
+  const clickPromise = h.window.TrackerApp.reminders.handlePushToggleClick();
+  optimisticCheckedDuringFlight = h.els.pushMasterToggle.getAttribute('aria-checked');
+  spinnerHiddenDuringFlight = h.els.pushToggleSpinner.hidden;
+
+  assert.equal(optimisticCheckedDuringFlight, 'true');
+  assert.equal(spinnerHiddenDuringFlight, false);
+  assert.equal(h.calls.subscribe, 1);
+
+  resolveSub();
+  await clickPromise;
+
+  assert.equal(h.els.pushMasterToggle.getAttribute('aria-checked'), 'true');
+  assert.equal(h.els.pushToggleSpinner.hidden, true);
+  assert.equal(h.els.pushErrorText.hidden, true);
+});
+
+test('master toggle reverts to OFF with inline error when subscribe() fails', async () => {
+  const h = createRemindersHarness({
+    initialPushState: { status: 'default', supported: true, permission: 'default', subscribed: false, serverSynced: false },
+    onSubscribe: async () => ({ ok: false, error: 'Server registration failed.' })
+  });
+
+  await h.window.TrackerApp.reminders.handlePushToggleClick();
+
+  assert.equal(h.calls.subscribe, 1);
+  assert.equal(h.els.pushMasterToggle.getAttribute('aria-checked'), 'false');
+  assert.equal(h.els.pushToggleSpinner.hidden, true);
+  assert.equal(h.els.pushErrorText.textContent, 'Server registration failed.');
+  assert.equal(h.els.pushErrorText.hidden, false);
+});
+
+test('turning master toggle OFF calls unsubscribe() and updates UI', async () => {
+  const h = createRemindersHarness({
+    initialPushState: { status: 'enabled', supported: true, permission: 'granted', subscribed: true, serverSynced: true }
+  });
+
+  assert.equal(h.els.pushMasterToggle.getAttribute('aria-checked'), 'true');
+  await h.window.TrackerApp.reminders.handlePushToggleClick();
+
+  assert.equal(h.calls.unsubscribe, 1);
+  assert.equal(h.els.pushMasterToggle.getAttribute('aria-checked'), 'false');
+  assert.equal(h.els.pushToggleSpinner.hidden, true);
+});
+
+test('studio:push-state-change event re-renders tray controls from push state', () => {
+  const h = createRemindersHarness({
+    initialPushState: { status: 'default', supported: true, permission: 'default', subscribed: false, serverSynced: false }
+  });
+
+  assert.equal(h.els.pushMasterToggle.getAttribute('aria-checked'), 'false');
+  h.window.emitPushState({ status: 'enabled', supported: true, permission: 'granted', subscribed: true, serverSynced: true, error: '' });
+  assert.equal(h.els.pushMasterToggle.getAttribute('aria-checked'), 'true');
+});
