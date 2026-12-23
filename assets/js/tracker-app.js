@@ -887,12 +887,13 @@
       typeof loadReminderPrefs === 'function' ? loadReminderPrefs() : Promise.resolve(),
       (window.LuminosityAudio && typeof window.LuminosityAudio.syncFromCloud === 'function')
         ? window.LuminosityAudio.syncFromCloud()
-        : Promise.resolve(),
-      (window.LuminosityPush && typeof window.LuminosityPush.initOnBoot === 'function')
-        ? window.LuminosityPush.initOnBoot().catch(() => {})
         : Promise.resolve()
     ]);
     renderAll();
+
+    if (window.LuminosityPush && typeof window.LuminosityPush.initOnBoot === 'function') {
+      window.LuminosityPush.initOnBoot().catch(() => {});
+    }
   }
 
   T.bootTracker = bootTracker;
