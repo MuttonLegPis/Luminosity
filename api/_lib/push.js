@@ -1,6 +1,8 @@
 // Shared Web Push VAPID Config, Privacy-Safe Payload Builder, and Fan-Out Delivery Service
 'use strict';
 
+const net = require('node:net');
+
 const {
   parseJsonSafe,
   serviceHeaders,
@@ -9,8 +11,11 @@ const {
 
 const DEFAULT_PUSH_TTL_SECONDS = 86400;
 const MAX_PUSH_PAYLOAD_BYTES = 4096;
+const MAX_PLAINTEXT_PAYLOAD_BYTES = 3850;
+const MAX_SUBSCRIPTIONS_PER_USER = 20;
 const MAX_ENDPOINT_LENGTH = 2048;
 const BASE64URL_RE = /^[A-Za-z0-9_-]+={0,2}$/;
+const PRIVATE_HOST_SUFFIX_RE = /\.(localhost|local|internal|home\.arpa)$/i;
 
 const ALERT_TITLES = {
   shoot: 'Shoot Reminder',
@@ -62,6 +67,31 @@ function validateSubscriptionInput(body) {
     return { valid: false, error: 'Push subscription endpoint must use HTTPS.' };
   }
 
+  if (
+    parsedUrl.username ||
+    parsedUrl.password ||
+    (parsedUrl.port && parsedUrl.port !== '443')
+  ) {
+    return { valid: false, error: 'Push subscription endpoint must be a valid public HTTPS push service URL.' };
+  }
+
+  const rawHost = parsedUrl.hostname.toLowerCase();
+  const strippedBrackets = rawHost.startsWith('[') && rawHost.endsWith(']')
+    ? rawHost.slice(1, -1)
+    : rawHost;
+  const host = strippedBrackets.replace(/\.+$/, '');
+
+  if (
+    !host ||
+    net.isIP(strippedBrackets) !== 0 ||
+    net.isIP(host) !== 0 ||
+    !host.includes('.') ||
+    host === 'localhost' ||
+    PRIVATE_HOST_SUFFIX_RE.test(host)
+  ) {
+    return { valid: false, error: 'Push subscription endpoint must be a valid public HTTPS push service URL.' };
+  }
+
   if (p256dh.length < 16 || p256dh.length > 256 || !BASE64URL_RE.test(p256dh)) {
     return { valid: false, error: 'Invalid push subscription p256dh key.' };
   }
@@ -83,13 +113,22 @@ function validateSubscriptionInput(body) {
 function sanitizeRelativeUrl(rawUrl) {
   if (typeof rawUrl !== 'string') return '/tracker';
   const trimmed = rawUrl.trim();
-  if (!trimmed || !trimmed.startsWith('/') || trimmed.startsWith('//')) {
+  if (!trimmed || !trimmed.startsWith('/') || /^\/[\/\\]/.test(trimmed)) {
     return '/tracker';
   }
-  if (/[\r\n\u0000-\u001f]/.test(trimmed)) {
+  if (/[\u0000-\u001f\u007f\\]/.test(trimmed)) {
     return '/tracker';
   }
-  return trimmed.slice(0, 512);
+  try {
+    const sentinel = 'https://luminosity.local';
+    const parsed = new URL(trimmed, sentinel);
+    if (parsed.origin !== sentinel || !parsed.pathname.startsWith('/')) {
+      return '/tracker';
+    }
+    return (parsed.pathname + parsed.search + parsed.hash).slice(0, 512);
+  } catch (_) {
+    return '/tracker';
+  }
 }
 
 function truncateStringToFit(payload, field, maxBytes) {
@@ -103,7 +142,7 @@ function truncateStringToFit(payload, field, maxBytes) {
   while (low < high) {
     const mid = Math.ceil((low + high) / 2);
     payload[field] = mid === chars.length ? original : `${chars.slice(0, mid).join('')}…`;
-    if (Buffer.byteLength(JSON.stringify(payload), 'utf8') < maxBytes) {
+    if (Buffer.byteLength(JSON.stringify(payload), 'utf8') <= maxBytes) {
       low = mid;
     } else {
       high = mid - 1;
@@ -166,16 +205,16 @@ function buildNotificationPayload(input) {
   };
 
   let serialized = JSON.stringify(payload);
-  if (Buffer.byteLength(serialized, 'utf8') >= MAX_PUSH_PAYLOAD_BYTES) {
-    truncateStringToFit(payload, 'body', MAX_PUSH_PAYLOAD_BYTES);
+  if (Buffer.byteLength(serialized, 'utf8') > MAX_PLAINTEXT_PAYLOAD_BYTES) {
+    truncateStringToFit(payload, 'body', MAX_PLAINTEXT_PAYLOAD_BYTES);
     serialized = JSON.stringify(payload);
   }
-  if (Buffer.byteLength(serialized, 'utf8') >= MAX_PUSH_PAYLOAD_BYTES) {
-    truncateStringToFit(payload, 'title', MAX_PUSH_PAYLOAD_BYTES);
+  if (Buffer.byteLength(serialized, 'utf8') > MAX_PLAINTEXT_PAYLOAD_BYTES) {
+    truncateStringToFit(payload, 'title', MAX_PLAINTEXT_PAYLOAD_BYTES);
     serialized = JSON.stringify(payload);
   }
-  if (Buffer.byteLength(serialized, 'utf8') >= MAX_PUSH_PAYLOAD_BYTES) {
-    truncateStringToFit(payload, 'tag', MAX_PUSH_PAYLOAD_BYTES);
+  if (Buffer.byteLength(serialized, 'utf8') > MAX_PLAINTEXT_PAYLOAD_BYTES) {
+    truncateStringToFit(payload, 'tag', MAX_PLAINTEXT_PAYLOAD_BYTES);
     serialized = JSON.stringify(payload);
   }
 
@@ -262,7 +301,7 @@ async function sendPushToUser(params) {
     opts.payload &&
     typeof opts.payload === 'object' &&
     typeof opts.payload.serialized === 'string' &&
-    Buffer.byteLength(opts.payload.serialized, 'utf8') < MAX_PUSH_PAYLOAD_BYTES
+    Buffer.byteLength(opts.payload.serialized, 'utf8') <= MAX_PLAINTEXT_PAYLOAD_BYTES
   ) {
     serializedPayload = opts.payload.serialized;
   } else {
@@ -297,11 +336,27 @@ async function sendPushToUser(params) {
 
   const settled = await Promise.allSettled(
     subscriptions.map(async function (row) {
-      const pushSubscription = {
+      const rowCheck = validateSubscriptionInput({
         endpoint: row.endpoint,
+        p256dh: row.p256dh,
+        auth: row.auth
+      });
+      if (!rowCheck.valid) {
+        console.warn('Web Push skipped invalid subscription endpoint from database.');
+        return {
+          endpoint: row.endpoint,
+          status: 'failed',
+          statusCode: 0,
+          pruned: false,
+          error: 'invalid_endpoint'
+        };
+      }
+
+      const pushSubscription = {
+        endpoint: rowCheck.subscription.endpoint,
         keys: {
-          p256dh: row.p256dh,
-          auth: row.auth
+          p256dh: rowCheck.subscription.p256dh,
+          auth: rowCheck.subscription.auth
         }
       };
 
@@ -329,14 +384,29 @@ async function sendPushToUser(params) {
           } catch (_) {
             prunedOk = false;
           }
+          if (prunedOk) {
+            return {
+              endpoint: row.endpoint,
+              status: 'pruned',
+              statusCode: statusCode,
+              pruned: true
+            };
+          }
+          console.warn('Web Push stale endpoint prune failed:', statusCode);
           return {
             endpoint: row.endpoint,
-            status: 'pruned',
+            status: 'failed',
             statusCode: statusCode,
-            pruned: prunedOk
+            pruned: false,
+            pruneFailed: true
           };
         }
 
+        console.warn(
+          'Web Push sendNotification error:',
+          statusCode,
+          err && err.message ? err.message : 'unknown'
+        );
         return {
           endpoint: row.endpoint,
           status: 'failed',
@@ -381,8 +451,11 @@ async function sendPushToUser(params) {
 module.exports = {
   DEFAULT_PUSH_TTL_SECONDS: DEFAULT_PUSH_TTL_SECONDS,
   MAX_PUSH_PAYLOAD_BYTES: MAX_PUSH_PAYLOAD_BYTES,
+  MAX_PLAINTEXT_PAYLOAD_BYTES: MAX_PLAINTEXT_PAYLOAD_BYTES,
+  MAX_SUBSCRIPTIONS_PER_USER: MAX_SUBSCRIPTIONS_PER_USER,
   getVapidConfig: getVapidConfig,
   validateSubscriptionInput: validateSubscriptionInput,
+  sanitizeRelativeUrl: sanitizeRelativeUrl,
   buildNotificationPayload: buildNotificationPayload,
   listUserSubscriptions: listUserSubscriptions,
   pruneSubscription: pruneSubscription,
