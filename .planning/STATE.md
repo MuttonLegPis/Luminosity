@@ -5,16 +5,16 @@ milestone_name: alpha 0.1.1
 current_phase: 05
 current_phase_name: Web Push Foundation, Schema & VAPID Delivery Pipeline
 status: executing
-stopped_at: Completed 05-03-PLAN.md
-last_updated: "2026-12-23T16:52:15.015Z"
+stopped_at: Completed 05-04-PLAN.md
+last_updated: "2026-12-23T17:00:01.232Z"
 last_activity: 2026-12-23
 last_activity_desc: Phase 05 execution started
-state_head: 2804a1d5196d77e120425032f558e0fe97afd697
+state_head: f7ab31298cd3c5d8753993f4d8aa996a46fc3313
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 5
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -29,8 +29,8 @@ See: .planning/PROJECT.md (updated 2026-12-23)
 
 ## Current Position
 
-Phase: 05 (Web Push Foundation, Schema & VAPID Delivery Pipeline) — READY TO EXECUTE
-Plan: 3 of 3
+Phase: 05 (Web Push Foundation, Schema & VAPID Delivery Pipeline) — EXECUTING
+Plan: 5 of 5
 Status: Ready to execute
 Last activity: 2026-12-23 — Phase 05 execution started
 
@@ -74,6 +74,7 @@ Last activity: 2026-12-23 — Phase 05 execution started
 | Phase 05 P01 | 4min | 3 tasks | 12 files |
 | Phase 05 P02 | 3min | 2 tasks | 7 files |
 | Phase 05 P03 | 5min | 3 tasks | 9 files |
+| Phase 05 P04 | 4min | 3 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -118,6 +119,9 @@ Recent decisions affecting current work:
 - [Phase 05]: Implemented root push-only sw.js with zero fetch interception, zero IndexedDB/Cache usage, strict relative-URL/icon sanitization, and postMessage rotation/click channels (luminosity:push-subscription-changed, luminosity:notification-click)
 - [Phase 05]: Combined AbortController with Promise.race timeout in deleteFromServer() so logout push cleanup completes within 3000ms and always unsubscribes locally
 - [Phase 05]: Loaded assets/js/push.js before requireSession() on tracker.html and invoices.html and enforced shared-device isolation before VAPID/permission checks in reconcile()
+- [Phase 05]: Fail closed with HTTP 502 on studio_profiles lookup errors and permit allowInactive DELETE /api/push/subscriptions for disabled-account cleanup (CR-03, WR-01)
+- [Phase 05]: Enforce SSRF endpoint validation on ingest, DB CHECK constraints, fan-out DB row re-validation, 20-device per-user cap, and revoke direct authenticated INSERT/UPDATE on push_subscriptions (CR-01)
+- [Phase 05]: Cap plaintext Web Push payloads at 3850 UTF-8 bytes (MAX_PLAINTEXT_PAYLOAD_BYTES) so RFC 8291 encrypted bodies stay strictly under 4096 bytes (WR-04)
 
 ### Pending Todos
 
@@ -140,8 +144,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-23T10:32:07.220Z
-Stopped at: Completed 05-03-PLAN.md
+Last session: 2026-12-23T17:00:01.099Z
+Stopped at: Completed 05-04-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
