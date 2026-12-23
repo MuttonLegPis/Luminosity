@@ -1,0 +1,48 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v0.1.1 — alpha 0.1.1",
+  "phases": [
+    {
+      "number": "1",
+      "name": "Multi-User Auth, Data Isolation & Security Foundation",
+      "status": "complete"
+    },
+    {
+      "number": "2",
+      "name": "Sync Reliability, Performance & Hardening",
+      "status": "complete"
+    },
+    {
+      "number": "3",
+      "name": "Client Directory & Shoot Reminders",
+      "status": "complete"
+    },
+    {
+      "number": "4",
+      "name": "Mobile Experience, Navigation Flow & Audio Feedback",
+      "status": "complete"
+    },
+    {
+      "number": "5",
+      "name": "Web Push Foundation, Schema & VAPID Delivery Pipeline",
+      "status": "in_progress"
+    },
+    {
+      "number": "6",
+      "name": "Reminders Tray Opt-In, Preferences & Test Notifications",
+      "status": "pending"
+    },
+    {
+      "number": "7",
+      "name": "Daily Scheduled Dispatch & Notification Deep-Linking",
+      "status": "pending"
+    }
+  ],
+  "next": {
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step (verify)",
+    "reason": "Phase 1 of 3 · 0% · ready to verify"
+  },
+  "updated_at": "2026-12-23T17:27:24.780Z"
+}
