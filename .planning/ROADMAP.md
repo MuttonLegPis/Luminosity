@@ -3,6 +3,7 @@
 ## Milestones
 
 - ✅ **v1.0 MVP** — Phases 1–4 (shipped 2026-12-18)
+- 🚧 **v0.1.1 alpha 0.1.1** — Phases 5–7 (in progress)
 
 ## Phases
 
@@ -17,3 +18,71 @@
 Archive: [v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md) · [v1.0-REQUIREMENTS.md](milestones/v1.0-REQUIREMENTS.md) · [v1.0-MILESTONE-AUDIT.md](milestones/v1.0-MILESTONE-AUDIT.md)
 
 </details>
+
+### 🚧 v0.1.1 alpha 0.1.1 (In Progress)
+
+**Milestone Goal:** Add real device Web Push notifications for shoot/delivery reminders and overdue project balances, delivered even when Luminosity is closed.
+
+- [ ] **Phase 5: Web Push Foundation, Schema & VAPID Delivery Pipeline** - Root service worker, Web App Manifest, RLS-protected `push_subscriptions` schema, VAPID serverless fan-out with `404`/`410` pruning, and logout/privacy safeguards
+- [ ] **Phase 6: Reminders Tray Opt-In, Preferences & Test Notifications** - Reminders bell/tray device opt-in state machine, persisted per-type toggles and timezone, and real Send Test Notification workflow
+- [ ] **Phase 7: Daily Scheduled Dispatch & Notification Deep-Linking** - Daily Vercel scheduled dispatcher for shoot/delivery and unpaid overdue alerts with timezone idempotency, plus Tracker notification click deep-linking
+
+## Phase Details
+
+### Phase 5: Web Push Foundation, Schema & VAPID Delivery Pipeline
+
+**Goal**: Users have a secure, multi-device Web Push infrastructure with a root service worker, RLS-scoped subscription storage, VAPID-signed fan-out delivery, automatic stale endpoint pruning, and safe logout cleanup.
+**Depends on**: Phase 4
+**Requirements**: PUSH-01, PUSH-02, PUSH-03, PUSH-04
+**Success Criteria** (what must be TRUE):
+  1. A root-scoped service worker (`sw.js`) registers cleanly, receives Web Push payloads even when no Luminosity tab is open, displays privacy-safe notifications via `registration.showNotification()` inside `event.waitUntil()` with short TTL, and handles `pushsubscriptionchange`.
+  2. Authenticated users can register and delete browser push subscriptions via serverless endpoints backed by `public.push_subscriptions` with `auth.uid() = user_id` RLS, reading VAPID keys strictly from environment variables (never hardcoded in client or server source).
+  3. Sending a notification to a user fans out across every active browser/device endpoint independently so one failed endpoint never blocks others, while `404`/`410` responses automatically prune stale rows and client boot/tray open reconciles local vs server registration.
+  4. Logging out of Luminosity unsubscribes the current browser/device and removes its server subscription row before clearing local caches, and default payloads exclude client PII and raw financial balances while staying well under 4 KB.
+**Plans**: TBD
+
+**UI hint**: no
+
+### Phase 6: Reminders Tray Opt-In, Preferences & Test Notifications
+
+**Goal**: Users can confidently opt in or out on each device from the Reminders bell/tray, see honest permission and iOS install status, configure independent alert types in the cloud, and verify delivery with a real test push.
+**Depends on**: Phase 5
+**Requirements**: PREF-01, PREF-02, PREF-03, PREF-04
+**Success Criteria** (what must be TRUE):
+  1. Clicking the master device notification toggle in the Reminders tray requests browser permission only inside the user gesture, subscribes and registers with the server, and displays ON only when permission is granted, a local `PushSubscription` exists, and server registration succeeded; turning it off removes only the current device.
+  2. The Reminders tray clearly distinguishes and guides users through every state (`default`, `granted-not-enabled`, `enabled`, `denied`, `unsupported`, iOS needs Home Screen install, and server/reconnect error) without ever prompting automatically on page load.
+  3. Users can independently toggle **Shoot & Delivery Reminders** and **Payment / Invoice Due** alerts (default ON once enabled), with preferences and detected browser IANA timezone persisted per user in cloud storage and enforced server-side.
+  4. Clicking **Send Test Notification** dispatches a real push through the server (bypassing type toggles and daily dedupe), debounces while in flight, and reports accurate sent device count or a clear failure/zero-subscription error.
+**Plans**: TBD
+
+**UI hint**: yes
+
+### Phase 7: Daily Scheduled Dispatch & Notification Deep-Linking
+
+**Goal**: Users receive accurate, deduplicated daily device alerts for active shoot/delivery reminders and overdue unpaid project balances, and tapping any notification opens Tracker focused directly on the relevant project.
+**Depends on**: Phase 6
+**Requirements**: DISP-01, DISP-02, DISP-03, NAV-01, NAV-02
+**Success Criteria** (what must be TRUE):
+  1. The daily scheduled Vercel serverless dispatcher evaluates active **Shoot & Delivery Reminders** using exact tray parity (non-completed projects, `startDate` if today/future else `endDate`, within user's lead-time days, respecting `dismissed[projectId] === targetDate`) and respects the user's Shoot & Delivery toggle.
+  2. The daily dispatcher evaluates **Payment / Invoice Due** alerts for projects where `endDate <= today` (falling back to `startDate`) and remaining balance `> 0` (including completed-but-unpaid, excluding undated projects), repeating daily until balance is paid, date moves forward, project is deleted, or the toggle is off.
+  3. Dispatch calculates "today" using each user's stored IANA timezone, deduplicates with a persisted `(user_id, project_id, alert_type, local_date)` idempotency key across cron retries, skips accounts where `studio_profiles.is_active = false`, and sets per-item notification `tag` values to coalesce repeats.
+  4. Tapping an alert closes the notification and focuses an open Tracker tab or opens `/tracker?project=<id>` focused on that project (while tapping a test notification opens Tracker without a project).
+  5. Cold-start clicks preserve the target project across login (with iOS Home Screen fallback), display a clear toast instead of crashing if the project was deleted, and never auto-acknowledge shoot/delivery reminders on click.
+**Plans**: TBD
+
+**UI hint**: yes
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 5 → 6 → 7
+
+| Phase | Milestone | Plans Complete | Status | Completed |
+|-------|-----------|----------------|--------|-----------|
+| 1. Multi-User Auth, Data Isolation & Security Foundation | v1.0 | 3/3 | Complete | 2026-12-17 |
+| 2. Sync Reliability, Performance & Hardening | v1.0 | 2/2 | Complete | 2026-12-17 |
+| 3. Client Directory & Shoot Reminders | v1.0 | 3/3 | Complete | 2026-12-17 |
+| 4. Mobile Experience, Navigation Flow & Audio Feedback | v1.0 | 3/3 | Complete | 2026-12-18 |
+| 5. Web Push Foundation, Schema & VAPID Delivery Pipeline | v0.1.1 | 0/TBD | Not started | - |
+| 6. Reminders Tray Opt-In, Preferences & Test Notifications | v0.1.1 | 0/TBD | Not started | - |
+| 7. Daily Scheduled Dispatch & Notification Deep-Linking | v0.1.1 | 0/TBD | Not started | - |
