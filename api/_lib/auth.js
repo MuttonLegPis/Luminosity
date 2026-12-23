@@ -5,6 +5,16 @@ const MAX_JSON_BODY_BYTES = 65536;
 
 async function readJsonBody(req) {
   if (req && req.body !== undefined && req.body !== null) {
+    if (Buffer.isBuffer(req.body)) {
+      if (req.body.length > MAX_JSON_BODY_BYTES) {
+        return null;
+      }
+      try {
+        return JSON.parse(req.body.toString('utf8'));
+      } catch (_) {
+        return null;
+      }
+    }
     if (typeof req.body === 'object') return req.body;
     if (typeof req.body === 'string') {
       if (Buffer.byteLength(req.body, 'utf8') > MAX_JSON_BODY_BYTES) {
@@ -23,7 +33,7 @@ async function readJsonBody(req) {
   }
 
   return new Promise(function (resolve) {
-    let raw = '';
+    const chunks = [];
     let byteLength = 0;
     let settled = false;
 
@@ -41,13 +51,13 @@ async function readJsonBody(req) {
         finish(null);
         return;
       }
-      raw += chunkBuf.toString('utf8');
+      chunks.push(chunkBuf);
     });
     req.on('end', function () {
       if (settled) return;
-      if (!raw) return finish({});
+      if (byteLength === 0) return finish({});
       try {
-        finish(JSON.parse(raw));
+        finish(JSON.parse(Buffer.concat(chunks).toString('utf8')));
       } catch (_) {
         finish(null);
       }
@@ -101,34 +111,60 @@ async function checkProfileActive(supabaseUrl, serviceRoleKey, userId, fallbackM
   const doFetch = fetchImpl || fetch;
   let studioUserId = (fallbackMeta && fallbackMeta.studio_user_id) || '';
   let displayName = (fallbackMeta && fallbackMeta.display_name) || '';
-  let isActive = true;
 
-  if (serviceRoleKey && userId) {
-    try {
-      const profileRes = await doFetch(
-        `${supabaseUrl}/rest/v1/studio_profiles?user_id=eq.${encodeURIComponent(userId)}&select=studio_user_id,display_name,is_active&limit=1`,
-        {
-          method: 'GET',
-          headers: serviceHeaders(serviceRoleKey)
-        }
-      );
+  if (!serviceRoleKey || !userId) {
+    return {
+      ok: false,
+      isActive: false,
+      user: null
+    };
+  }
 
-      if (profileRes && profileRes.ok) {
-        const rows = await parseJsonSafe(profileRes);
-        if (Array.isArray(rows) && rows.length > 0) {
-          isActive = rows[0].is_active !== false;
-          if (rows[0].studio_user_id) studioUserId = rows[0].studio_user_id;
-          if (typeof rows[0].display_name === 'string' && rows[0].display_name) {
-            displayName = rows[0].display_name;
-          }
-        }
+  let profileRes = null;
+  try {
+    profileRes = await doFetch(
+      `${supabaseUrl}/rest/v1/studio_profiles?user_id=eq.${encodeURIComponent(userId)}&select=studio_user_id,display_name,is_active&limit=1`,
+      {
+        method: 'GET',
+        headers: serviceHeaders(serviceRoleKey)
       }
-    } catch (_) {
-      // Ignore profile enrichment failures when network/service query errors
+    );
+  } catch (_) {
+    return {
+      ok: false,
+      isActive: false,
+      user: null
+    };
+  }
+
+  if (!profileRes || !profileRes.ok) {
+    return {
+      ok: false,
+      isActive: false,
+      user: null
+    };
+  }
+
+  const rows = await parseJsonSafe(profileRes);
+  if (!Array.isArray(rows)) {
+    return {
+      ok: false,
+      isActive: false,
+      user: null
+    };
+  }
+
+  let isActive = true;
+  if (rows.length > 0) {
+    isActive = rows[0].is_active !== false;
+    if (rows[0].studio_user_id) studioUserId = rows[0].studio_user_id;
+    if (typeof rows[0].display_name === 'string' && rows[0].display_name) {
+      displayName = rows[0].display_name;
     }
   }
 
   return {
+    ok: true,
     isActive: isActive,
     user: {
       id: userId,
@@ -194,7 +230,16 @@ async function authenticateRequest(req, options) {
     doFetch
   );
 
-  if (!profile.isActive) {
+  if (!profile.ok) {
+    return {
+      ok: false,
+      status: 502,
+      error: 'Unable to verify studio account status. Please try again.'
+    };
+  }
+
+  const allowInactive = Boolean(opts.allowInactive);
+  if (!profile.isActive && !allowInactive) {
     return {
       ok: false,
       status: 403,
@@ -206,6 +251,7 @@ async function authenticateRequest(req, options) {
     ok: true,
     token: token,
     user: profile.user,
+    isActive: profile.isActive,
     supabaseConfig: supabaseConfig
   };
 }

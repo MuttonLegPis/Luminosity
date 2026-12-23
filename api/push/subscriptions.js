@@ -7,6 +7,7 @@ const {
   authenticateRequest
 } = require('../_lib/auth');
 const {
+  MAX_SUBSCRIPTIONS_PER_USER,
   getVapidConfig,
   validateSubscriptionInput,
   listUserSubscriptions
@@ -55,6 +56,19 @@ async function handlePost(req, res, auth, fetchImpl) {
   }
 
   const sub = validation.subscription;
+  const existingRows = await listUserSubscriptions(auth.user.id, {
+    supabaseConfig: auth.supabaseConfig,
+    fetchImpl: fetchImpl
+  });
+  const alreadyRegistered = existingRows.some(function (row) {
+    return row && row.endpoint === sub.endpoint;
+  });
+  if (!alreadyRegistered && existingRows.length >= MAX_SUBSCRIPTIONS_PER_USER) {
+    return res.status(400).json({
+      error: 'Maximum number of push notification devices reached for this account.'
+    });
+  }
+
   const doFetch = fetchImpl || fetch;
   const supabaseUrl = auth.supabaseConfig.supabaseUrl;
   const serviceRoleKey = auth.supabaseConfig.serviceRoleKey;
@@ -150,8 +164,12 @@ module.exports = async function handler(req, res) {
     });
   }
 
+  const method = String((req && req.method) || '').toUpperCase();
   const fetchImpl = (req && typeof req._fetchImpl === 'function') ? req._fetchImpl : fetch;
-  const auth = await authenticateRequest(req, { fetchImpl: fetchImpl });
+  const auth = await authenticateRequest(req, {
+    fetchImpl: fetchImpl,
+    allowInactive: method === 'DELETE'
+  });
   if (!auth.ok) {
     return res.status(auth.status).json({ error: auth.error });
   }
@@ -161,8 +179,6 @@ module.exports = async function handler(req, res) {
       error: 'Push subscription server environment variables are not configured.'
     });
   }
-
-  const method = String((req && req.method) || '').toUpperCase();
 
   try {
     if (method === 'GET') {
