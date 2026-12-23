@@ -386,3 +386,50 @@ test('error state shows Retry button and clicking it calls reconcile({reason: "r
   assert.equal(h.els.pushRetryBtn.hidden, true);
   assert.equal(h.els.pushErrorText.hidden, true);
 });
+
+test('bell dot is shown when derived state is neither enabled nor unsupported', () => {
+  const h = createRemindersHarness({
+    initialPushState: { status: 'default', supported: true, permission: 'default', subscribed: false, serverSynced: false }
+  });
+  assert.equal(h.els.remindersPushDot.hidden, false);
+
+  h.window.emitPushState({ status: 'granted-not-enabled', supported: true, permission: 'granted', subscribed: false, serverSynced: false });
+  assert.equal(h.els.remindersPushDot.hidden, false);
+
+  h.window.emitPushState({ status: 'denied', supported: true, permission: 'denied', subscribed: false, serverSynced: false });
+  assert.equal(h.els.remindersPushDot.hidden, false);
+
+  h.window.emitPushState({ status: 'ios-needs-install', supported: true, iosNeedsInstall: true, permission: 'default' });
+  assert.equal(h.els.remindersPushDot.hidden, false);
+
+  h.window.emitPushState({ status: 'reconnect-error', supported: true, permission: 'granted', error: 'fail' });
+  assert.equal(h.els.remindersPushDot.hidden, false);
+
+  h.window.emitPushState({ status: 'enabled', supported: true, permission: 'granted', subscribed: true, serverSynced: true, error: '' });
+  assert.equal(h.els.remindersPushDot.hidden, true);
+
+  h.window.emitPushState({ status: 'unsupported', supported: false, permission: 'default', subscribed: false, serverSynced: false });
+  assert.equal(h.els.remindersPushDot.hidden, true);
+});
+
+test('static wiring: device section precedes reminder list, push-tray-state loads first, bell dot exists, no requestPermission', () => {
+  const trayIdx = TRACKER_HTML.indexOf('id="remindersTray"');
+  const deviceIdx = TRACKER_HTML.indexOf('id="deviceNotificationsSection"');
+  const listIdx = TRACKER_HTML.indexOf('id="remindersList"');
+  assert.ok(trayIdx !== -1 && deviceIdx !== -1 && listIdx !== -1, 'Missing tray/device/list markup');
+  assert.ok(trayIdx < deviceIdx && deviceIdx < listIdx, 'Device notifications section must sit at top of #remindersTray before #remindersList');
+
+  const btnIdx = TRACKER_HTML.indexOf('id="remindersBtn"');
+  const dotIdx = TRACKER_HTML.indexOf('id="remindersPushDot"');
+  const badgeIdx = TRACKER_HTML.indexOf('id="remindersBadge"');
+  assert.ok(btnIdx !== -1 && dotIdx !== -1 && badgeIdx !== -1, 'Missing bell/badge/dot markup');
+  assert.ok(dotIdx > btnIdx && dotIdx !== badgeIdx, 'Bell dot must live inside #remindersBtn wrapper and be distinct from #remindersBadge');
+
+  const stateScriptIdx = TRACKER_HTML.indexOf('<script src="assets/js/push-tray-state.js"></script>');
+  const remindersScriptIdx = TRACKER_HTML.indexOf('<script src="assets/js/tracker-reminders.js"></script>');
+  assert.ok(stateScriptIdx !== -1 && remindersScriptIdx !== -1, 'Missing script tags');
+  assert.ok(stateScriptIdx < remindersScriptIdx, 'push-tray-state.js must load before tracker-reminders.js');
+
+  assert.equal(REMINDERS_JS.includes('requestPermission'), false, 'tracker-reminders.js must never call requestPermission directly');
+  assert.equal(TRAY_STATE_JS.includes('requestPermission'), false, 'push-tray-state.js must never call requestPermission');
+});
