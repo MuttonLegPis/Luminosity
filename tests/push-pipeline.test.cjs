@@ -2,11 +2,14 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const path = require('node:path');
+const webPush = require('web-push');
 
 const configHandler = require('../api/config');
 const subscriptionsHandler = require('../api/push/subscriptions');
+const authLib = require('../api/_lib/auth');
 const pushLib = require('../api/_lib/push');
 
 const TEST_USER_ID = '11111111-2222-4333-8444-555555555555';
@@ -275,6 +278,9 @@ test('POST /api/push/subscriptions deletes stale cross-user rows BEFORE idempote
         return makeJsonResponse(200, [{ studio_user_id: 'maya', is_active: true }]);
       }
       if (url.includes('/rest/v1/push_subscriptions')) {
+        if (!opts || opts.method === 'GET') {
+          return makeJsonResponse(200, []);
+        }
         return makeJsonResponse(200, [{ user_id: TEST_USER_ID, endpoint: SAMPLE_ENDPOINT }]);
       }
       throw new Error(`Unexpected fetch: ${url}`);
@@ -295,18 +301,21 @@ test('POST /api/push/subscriptions deletes stale cross-user rows BEFORE idempote
     assert.deepEqual(res._body, { registered: true, endpoint: SAMPLE_ENDPOINT });
 
     const pushCalls = calls.filter(function (c) { return c.url.includes('/rest/v1/push_subscriptions'); });
-    assert.equal(pushCalls.length, 2);
+    assert.equal(pushCalls.length, 3);
 
-    // Call 1: cross-user stale row cleanup MUST precede upsert
-    assert.equal(pushCalls[0].method, 'DELETE');
-    assert.ok(pushCalls[0].url.includes(`endpoint=eq.${encodeURIComponent(SAMPLE_ENDPOINT)}`));
-    assert.ok(pushCalls[0].url.includes(`user_id=neq.${encodeURIComponent(TEST_USER_ID)}`));
+    // Call 1: per-user device cap check
+    assert.equal(pushCalls[0].method, 'GET');
 
-    // Call 2: idempotent composite-key upsert
-    assert.equal(pushCalls[1].method, 'POST');
-    assert.ok(pushCalls[1].url.includes('on_conflict=user_id,endpoint'));
-    assert.equal(pushCalls[1].headers.Prefer, 'resolution=merge-duplicates,return=representation');
-    const savedRow = JSON.parse(pushCalls[1].body);
+    // Call 2: cross-user stale row cleanup MUST precede upsert
+    assert.equal(pushCalls[1].method, 'DELETE');
+    assert.ok(pushCalls[1].url.includes(`endpoint=eq.${encodeURIComponent(SAMPLE_ENDPOINT)}`));
+    assert.ok(pushCalls[1].url.includes(`user_id=neq.${encodeURIComponent(TEST_USER_ID)}`));
+
+    // Call 3: idempotent composite-key upsert
+    assert.equal(pushCalls[2].method, 'POST');
+    assert.ok(pushCalls[2].url.includes('on_conflict=user_id,endpoint'));
+    assert.equal(pushCalls[2].headers.Prefer, 'resolution=merge-duplicates,return=representation');
+    const savedRow = JSON.parse(pushCalls[2].body);
     assert.equal(savedRow.user_id, TEST_USER_ID);
     assert.equal(savedRow.endpoint, SAMPLE_ENDPOINT);
     assert.equal(savedRow.p256dh, SAMPLE_P256DH);
@@ -658,8 +667,12 @@ test('supabase-schema.sql defines public.push_subscriptions with minimal columns
     'primary key (user_id, endpoint)',
     'idx_push_subscriptions_user_id',
     'idx_push_subscriptions_endpoint',
+    'chk_push_subscriptions_endpoint_https',
+    'chk_push_subscriptions_p256dh_format',
+    'chk_push_subscriptions_auth_format',
     'revoke all on table public.push_subscriptions from anon, public;',
-    'grant select, insert, update, delete on table public.push_subscriptions to authenticated;',
+    'revoke insert, update on table public.push_subscriptions from authenticated;',
+    'grant select, delete on table public.push_subscriptions to authenticated;',
     'grant all privileges on table public.push_subscriptions to service_role;',
     'alter table public.push_subscriptions enable row level security;',
     'create policy "Users manage own push_subscriptions" on public.push_subscriptions',
@@ -699,4 +712,474 @@ test('vercel.json omits installCommand, preserves static build settings, and set
   assert.ok(manifestRule, 'Missing /manifest.webmanifest header rule');
   const manifestCt = manifestRule.headers.find(function (h) { return h.key === 'Content-Type'; });
   assert.equal(manifestCt && manifestCt.value, 'application/manifest+json; charset=utf-8');
+});
+
+// =========================================================================
+// 5. Phase 05-04 Gap-Closure Security & Robustness Regressions
+// =========================================================================
+
+test('CR-01: validateSubscriptionInput and POST /api/push/subscriptions reject SSRF, IP-literal, credentialed, and non-443 endpoints', async function () {
+  const blockedEndpoints = [
+    'https://127.0.0.1/push',
+    'https://[::1]/push',
+    'https://localhost/push',
+    'https://foo.localhost/push',
+    'https://169.254.169.254/latest/meta-data/',
+    'https://10.0.0.1/push',
+    'https://192.168.1.1/push',
+    'https://svc.internal/push',
+    'https://printer.local/push',
+    'https://intranet/push',
+    'https://user:pass@fcm.googleapis.com/push',
+    'https://fcm.googleapis.com:8443/push'
+  ];
+
+  const allowedEndpoints = [
+    'https://fcm.googleapis.com/fcm/send/token',
+    'https://fcm.googleapis.com:443/fcm/send/token'
+  ];
+
+  for (const endpoint of blockedEndpoints) {
+    const check = pushLib.validateSubscriptionInput({
+      endpoint: endpoint,
+      keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+    });
+    assert.equal(check.valid, false, `Expected endpoint to be rejected: ${endpoint}`);
+  }
+
+  for (const endpoint of allowedEndpoints) {
+    const check = pushLib.validateSubscriptionInput({
+      endpoint: endpoint,
+      keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+    });
+    assert.equal(check.valid, true, `Expected endpoint to be accepted: ${endpoint}`);
+  }
+
+  await withEnv(FULL_VAPID_ENV, async function () {
+    const authFetch = async function (url) {
+      if (url.includes('/auth/v1/user')) {
+        return makeJsonResponse(200, { id: TEST_USER_ID, user_metadata: { studio_user_id: 'maya' } });
+      }
+      if (url.includes('/rest/v1/studio_profiles')) {
+        return makeJsonResponse(200, [{ studio_user_id: 'maya', is_active: true }]);
+      }
+      throw new Error(`Should not hit PostgREST for SSRF endpoint: ${url}`);
+    };
+
+    for (const endpoint of blockedEndpoints) {
+      const res = createMockRes();
+      await subscriptionsHandler({
+        method: 'POST',
+        headers: { authorization: 'Bearer valid-jwt' },
+        body: {
+          endpoint: endpoint,
+          keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+        },
+        _fetchImpl: authFetch
+      }, res);
+      assert.equal(res._status, 400, `POST should return 400 for blocked endpoint: ${endpoint}`);
+    }
+  });
+});
+
+test('CR-01: sendPushToUser re-validates every DB row and skips invalid endpoints without outbound send', async function () {
+  const sentEndpoints = [];
+  const validEndpoint = 'https://fcm.googleapis.com/fcm/send/valid-db-row';
+  const badMetaEndpoint = 'http://169.254.169.254/latest/meta-data/';
+  const badLoopbackEndpoint = 'https://127.0.0.1/push';
+
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = function () {
+    warnings.push(Array.from(arguments).join(' '));
+  };
+
+  try {
+    const result = await pushLib.sendPushToUser({
+      userId: TEST_USER_ID,
+      payload: { alertType: 'test' },
+      env: FULL_VAPID_ENV,
+      webPushClient: {
+        async sendNotification(sub) {
+          sentEndpoints.push(sub.endpoint);
+          return { statusCode: 201 };
+        }
+      },
+      fetchImpl: async function () {
+        return makeJsonResponse(200, [
+          { user_id: TEST_USER_ID, endpoint: validEndpoint, p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH },
+          { user_id: TEST_USER_ID, endpoint: badMetaEndpoint, p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH },
+          { user_id: TEST_USER_ID, endpoint: badLoopbackEndpoint, p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+        ]);
+      }
+    });
+
+    assert.deepEqual(sentEndpoints, [validEndpoint]);
+    assert.equal(result.total, 3);
+    assert.equal(result.sent, 1);
+    assert.equal(result.failed, 2);
+    assert.equal(result.pruned, 0);
+    assert.equal(result.results[1].status, 'failed');
+    assert.equal(result.results[1].error, 'invalid_endpoint');
+    assert.equal(result.results[2].status, 'failed');
+    assert.equal(result.results[2].error, 'invalid_endpoint');
+    assert.equal(warnings.length, 2);
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
+test('CR-01: POST /api/push/subscriptions enforces 20-device per-user cap while keeping existing endpoints idempotent', async function () {
+  const existingRows = Array.from({ length: pushLib.MAX_SUBSCRIPTIONS_PER_USER }, function (_, i) {
+    return {
+      user_id: TEST_USER_ID,
+      endpoint: `https://fcm.googleapis.com/fcm/send/device-${i + 1}`,
+      p256dh: SAMPLE_P256DH,
+      auth: SAMPLE_AUTH
+    };
+  });
+
+  await withEnv(FULL_VAPID_ENV, async function () {
+    const calls = [];
+    const fetchStub = async function (url, opts) {
+      const method = (opts && opts.method) || 'GET';
+      calls.push({ url: url, method: method });
+      if (url.includes('/auth/v1/user')) {
+        return makeJsonResponse(200, { id: TEST_USER_ID, user_metadata: { studio_user_id: 'maya' } });
+      }
+      if (url.includes('/rest/v1/studio_profiles')) {
+        return makeJsonResponse(200, [{ studio_user_id: 'maya', is_active: true }]);
+      }
+      if (url.includes('/rest/v1/push_subscriptions') && method === 'GET') {
+        return makeJsonResponse(200, existingRows);
+      }
+      if (url.includes('/rest/v1/push_subscriptions')) {
+        return makeJsonResponse(200, [{ user_id: TEST_USER_ID, endpoint: existingRows[4].endpoint }]);
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`);
+    };
+
+    // 21st distinct endpoint must be rejected with 400 and NO DELETE/POST writes
+    const cappedRes = createMockRes();
+    await subscriptionsHandler({
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-jwt' },
+      body: {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/device-21',
+        keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+      },
+      _fetchImpl: fetchStub
+    }, cappedRes);
+
+    assert.equal(cappedRes._status, 400);
+    assert.equal(
+      calls.some(function (c) { return c.url.includes('/rest/v1/push_subscriptions') && c.method === 'POST'; }),
+      false
+    );
+
+    // Re-registering an existing endpoint must succeed (200) idempotently
+    calls.length = 0;
+    const existingRes = createMockRes();
+    await subscriptionsHandler({
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-jwt' },
+      body: {
+        endpoint: existingRows[4].endpoint,
+        keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+      },
+      _fetchImpl: fetchStub
+    }, existingRes);
+
+    assert.equal(existingRes._status, 200);
+    assert.deepEqual(existingRes._body, { registered: true, endpoint: existingRows[4].endpoint });
+    const writeMethods = calls
+      .filter(function (c) { return c.url.includes('/rest/v1/push_subscriptions'); })
+      .map(function (c) { return c.method; });
+    assert.deepEqual(writeMethods, ['GET', 'DELETE', 'POST']);
+  });
+});
+
+test('CR-02: sanitizeRelativeUrl and buildNotificationPayload block backslash, control-char, and external open redirects', function () {
+  const maliciousUrls = [
+    '/\\evil.example',
+    '/\t/evil.example',
+    '/\n/evil.example',
+    '/\r/evil.example',
+    '//evil.example',
+    'https://evil.example',
+    '/tracker\u0000/x'
+  ];
+
+  for (const raw of maliciousUrls) {
+    assert.equal(pushLib.sanitizeRelativeUrl(raw), '/tracker', `sanitizeRelativeUrl failed for: ${JSON.stringify(raw)}`);
+    assert.equal(
+      pushLib.buildNotificationPayload({ url: raw }).payload.data.url,
+      '/tracker',
+      `buildNotificationPayload failed for: ${JSON.stringify(raw)}`
+    );
+  }
+
+  assert.equal(pushLib.sanitizeRelativeUrl('/tracker?project=prj_1#top'), '/tracker?project=prj_1#top');
+  assert.equal(
+    pushLib.buildNotificationPayload({ url: '/tracker?project=prj_1#top' }).payload.data.url,
+    '/tracker?project=prj_1#top'
+  );
+});
+
+test('CR-03: studio_profiles HTTP 500, network errors, and missing serviceRoleKey fail closed with 502 across GET, POST, and DELETE', async function () {
+  const missingKeyProfile = await authLib.checkProfileActive(
+    BASE_SUPABASE_ENV.SUPABASE_URL,
+    '',
+    TEST_USER_ID,
+    {},
+    async function () { throw new Error('should not fetch'); }
+  );
+  assert.deepEqual(missingKeyProfile, { ok: false, isActive: false, user: null });
+
+  await withEnv(FULL_VAPID_ENV, async function () {
+    const errorModes = [
+      async function (url) {
+        if (url.includes('/auth/v1/user')) {
+          return makeJsonResponse(200, { id: TEST_USER_ID, user_metadata: { studio_user_id: 'maya' } });
+        }
+        if (url.includes('/rest/v1/studio_profiles')) {
+          return makeJsonResponse(500, { message: 'PostgREST outage' });
+        }
+        throw new Error(`Should not proceed after profile failure: ${url}`);
+      },
+      async function (url) {
+        if (url.includes('/auth/v1/user')) {
+          return makeJsonResponse(200, { id: TEST_USER_ID, user_metadata: { studio_user_id: 'maya' } });
+        }
+        if (url.includes('/rest/v1/studio_profiles')) {
+          throw new Error('ECONNRESET');
+        }
+        throw new Error(`Should not proceed after network exception: ${url}`);
+      }
+    ];
+
+    for (const fetchImpl of errorModes) {
+      for (const method of ['GET', 'POST', 'DELETE']) {
+        const res = createMockRes();
+        await subscriptionsHandler({
+          method: method,
+          url: `/api/push/subscriptions?endpoint=${encodeURIComponent(SAMPLE_ENDPOINT)}`,
+          headers: { authorization: 'Bearer valid-jwt' },
+          body: {
+            endpoint: SAMPLE_ENDPOINT,
+            keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+          },
+          _fetchImpl: fetchImpl
+        }, res);
+        assert.equal(res._status, 502, `Expected 502 fail-closed for ${method}`);
+      }
+    }
+  });
+});
+
+test('WR-01: disabled studio account receives 403 on GET/POST but 200 on DELETE /api/push/subscriptions for deactivation cleanup', async function () {
+  await withEnv(FULL_VAPID_ENV, async function () {
+    const deleteUrls = [];
+    const fetchStub = async function (url, opts) {
+      if (url.includes('/auth/v1/user')) {
+        return makeJsonResponse(200, { id: TEST_USER_ID, user_metadata: { studio_user_id: 'maya' } });
+      }
+      if (url.includes('/rest/v1/studio_profiles')) {
+        return makeJsonResponse(200, [{ studio_user_id: 'maya', display_name: 'Maya', is_active: false }]);
+      }
+      if (url.includes('/rest/v1/push_subscriptions') && opts && opts.method === 'DELETE') {
+        deleteUrls.push(url);
+        return makeJsonResponse(204, null);
+      }
+      throw new Error(`Unexpected fetch for inactive account: ${(opts && opts.method) || 'GET'} ${url}`);
+    };
+
+    const getRes = createMockRes();
+    await subscriptionsHandler({
+      method: 'GET',
+      headers: { authorization: 'Bearer valid-jwt' },
+      _fetchImpl: fetchStub
+    }, getRes);
+    assert.equal(getRes._status, 403);
+
+    const postRes = createMockRes();
+    await subscriptionsHandler({
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-jwt' },
+      body: {
+        endpoint: SAMPLE_ENDPOINT,
+        keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+      },
+      _fetchImpl: fetchStub
+    }, postRes);
+    assert.equal(postRes._status, 403);
+
+    const deleteRes = createMockRes();
+    await subscriptionsHandler({
+      method: 'DELETE',
+      url: `/api/push/subscriptions?endpoint=${encodeURIComponent(SAMPLE_ENDPOINT)}`,
+      headers: { authorization: 'Bearer valid-jwt' },
+      _fetchImpl: fetchStub
+    }, deleteRes);
+    assert.equal(deleteRes._status, 200);
+    assert.deepEqual(deleteRes._body, { deleted: true, endpoint: SAMPLE_ENDPOINT });
+    assert.equal(deleteUrls.length, 1);
+    assert.ok(deleteUrls[0].includes(`user_id=eq.${encodeURIComponent(TEST_USER_ID)}`));
+    assert.ok(deleteUrls[0].includes(`endpoint=eq.${encodeURIComponent(SAMPLE_ENDPOINT)}`));
+  });
+});
+
+test('WR-04: buildNotificationPayload caps plaintext at <= 3850 bytes so real web-push RFC 8291 encrypted body stays < 4096 bytes', function () {
+  const keys = webPush.generateVAPIDKeys();
+  const built = pushLib.buildNotificationPayload({
+    alertType: 'shoot',
+    title: 'T'.repeat(200),
+    tag: 'G'.repeat(200),
+    projectTitle: `${'A'.repeat(5000)}🎬📸`,
+    statusText: 'due tomorrow'
+  });
+
+  assert.equal(pushLib.MAX_PLAINTEXT_PAYLOAD_BYTES, 3850);
+  assert.ok(
+    built.byteLength <= pushLib.MAX_PLAINTEXT_PAYLOAD_BYTES,
+    `Plaintext byteLength ${built.byteLength} exceeded ${pushLib.MAX_PLAINTEXT_PAYLOAD_BYTES}`
+  );
+
+  const reqDetails = webPush.generateRequestDetails(
+    {
+      endpoint: SAMPLE_ENDPOINT,
+      keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+    },
+    built.serialized,
+    {
+      vapidDetails: {
+        subject: 'mailto:studio@example.com',
+        publicKey: keys.publicKey,
+        privateKey: keys.privateKey
+      }
+    }
+  );
+
+  assert.ok(
+    reqDetails.body.length < 4096,
+    `RFC 8291 encrypted body must be < 4096 bytes, got ${reqDetails.body.length}`
+  );
+});
+
+test('WR-07: sendPushToUser counts failed 404/410 prune attempts as failed with pruneFailed: true and warns on delivery failures', async function () {
+  const ep410 = 'https://push.example/dev-410-prune-500';
+  const ep404 = 'https://push.example/dev-404-prune-throw';
+  const ep500 = 'https://push.example/dev-500-send-error';
+
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = function () {
+    warnings.push(Array.from(arguments).join(' '));
+  };
+
+  try {
+    const result = await pushLib.sendPushToUser({
+      userId: TEST_USER_ID,
+      payload: { alertType: 'test' },
+      env: FULL_VAPID_ENV,
+      webPushClient: {
+        async sendNotification(sub) {
+          if (sub.endpoint === ep410) {
+            const err = new Error('Gone');
+            err.statusCode = 410;
+            throw err;
+          }
+          if (sub.endpoint === ep404) {
+            const err = new Error('Not Found');
+            err.statusCode = 404;
+            throw err;
+          }
+          const err = new Error('Upstream 500');
+          err.statusCode = 500;
+          throw err;
+        }
+      },
+      fetchImpl: async function (url, opts) {
+        if (!opts || opts.method === 'GET') {
+          return makeJsonResponse(200, [
+            { user_id: TEST_USER_ID, endpoint: ep410, p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH },
+            { user_id: TEST_USER_ID, endpoint: ep404, p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH },
+            { user_id: TEST_USER_ID, endpoint: ep500, p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+          ]);
+        }
+        if (opts.method === 'DELETE' && url.includes(encodeURIComponent(ep410))) {
+          return makeJsonResponse(500, { error: 'db failure' });
+        }
+        if (opts.method === 'DELETE' && url.includes(encodeURIComponent(ep404))) {
+          throw new Error('ECONNREFUSED');
+        }
+        throw new Error(`Unexpected fetch: ${opts.method} ${url}`);
+      }
+    });
+
+    assert.equal(result.pruned, 0);
+    assert.equal(result.failed, 3);
+    assert.deepEqual(result.results[0], {
+      endpoint: ep410,
+      status: 'failed',
+      statusCode: 410,
+      pruned: false,
+      pruneFailed: true
+    });
+    assert.deepEqual(result.results[1], {
+      endpoint: ep404,
+      status: 'failed',
+      statusCode: 404,
+      pruned: false,
+      pruneFailed: true
+    });
+    assert.deepEqual(result.results[2], {
+      endpoint: ep500,
+      status: 'failed',
+      statusCode: 500,
+      pruned: false
+    });
+    assert.ok(warnings.some(function (w) { return w.includes('Web Push stale endpoint prune failed:'); }));
+    assert.ok(warnings.some(function (w) { return w.includes('Web Push sendNotification error:') && w.includes('Upstream 500'); }));
+    assert.equal(
+      warnings.some(function (w) { return w.includes(FULL_VAPID_ENV.VAPID_PRIVATE_KEY); }),
+      false
+    );
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
+test('WR-09: readJsonBody parses raw Buffer bodies, rejects oversize Buffers, and preserves split multi-byte UTF-8 stream chunks', async function () {
+  const bufParsed = await authLib.readJsonBody({
+    body: Buffer.from(JSON.stringify({ endpoint: 'https://push.example/—' }), 'utf8')
+  });
+  assert.deepEqual(bufParsed, { endpoint: 'https://push.example/—' });
+
+  const oversizeBuf = await authLib.readJsonBody({
+    body: Buffer.alloc(70000, 0x61)
+  });
+  assert.equal(oversizeBuf, null);
+
+  const invalidBuf = await authLib.readJsonBody({
+    body: Buffer.from('{bad json', 'utf8')
+  });
+  assert.equal(invalidBuf, null);
+
+  // Split 3-byte UTF-8 em-dash (0xE2 0x80 0x94) across two stream chunks
+  const fullBytes = Buffer.from(JSON.stringify({ label: 'Studio — Live' }), 'utf8');
+  const emDashStart = fullBytes.indexOf(0xe2);
+  assert.ok(emDashStart > 0);
+  const chunk1 = fullBytes.subarray(0, emDashStart + 1);
+  const chunk2 = fullBytes.subarray(emDashStart + 1);
+
+  const streamReq = new EventEmitter();
+  const streamPromise = authLib.readJsonBody(streamReq);
+  streamReq.emit('data', chunk1);
+  streamReq.emit('data', chunk2);
+  streamReq.emit('end');
+
+  const streamParsed = await streamPromise;
+  assert.deepEqual(streamParsed, { label: 'Studio — Live' });
+  assert.equal(streamParsed.label.includes('\uFFFD'), false);
 });
