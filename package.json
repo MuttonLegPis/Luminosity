@@ -1,12 +1,13 @@
 {
   "name": "luminosity-studio",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "engines": {
     "node": ">=18"
   },
   "scripts": {
-    "test:push": "node --test tests/push-*.test.cjs"
+    "test": "npm run test:push",
+    "test:push": "node --test tests/push/*.test.cjs"
   },
   "dependencies": {
     "web-push": "^3.6.7"

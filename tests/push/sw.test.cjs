@@ -7,9 +7,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 const zlib = require('node:zlib');
 
-const REPO_ROOT = path.resolve(__dirname, '..');
-const SW_PATH = path.join(REPO_ROOT, 'sw.js');
-const MANIFEST_PATH = path.join(REPO_ROOT, 'manifest.webmanifest');
+const PATHS = require('../_paths.cjs');
+const REPO_ROOT = PATHS.ROOT;
+const SW_PATH = PATHS.SW_PATH;
+const MANIFEST_PATH = PATHS.MANIFEST_PATH;
 const SW_SOURCE = fs.readFileSync(SW_PATH, 'utf8');
 
 function clonePlain(value) {
@@ -113,7 +114,7 @@ function createSwHarness(options) {
   };
 
   vm.createContext(sandbox);
-  vm.runInContext(SW_SOURCE, sandbox, { filename: 'sw.js' });
+  vm.runInContext(SW_SOURCE, sandbox, { filename: 'luminosity/sw.js' });
 
   async function dispatch(eventName, eventPayload) {
     const handlers = listeners.get(eventName) || [];
@@ -173,7 +174,7 @@ test('push displays notification inside event.waitUntil with icon, badge, tag, a
           tag: 'luminosity:shoot:prj_101',
           renotify: true,
           data: {
-            url: '/tracker?project=prj_101',
+            url: '/luminosity/tracker?project=prj_101',
             projectId: 'prj_101',
             alertType: 'shoot'
           }
@@ -187,12 +188,12 @@ test('push displays notification inside event.waitUntil with icon, badge, tag, a
   const shown = calls.showNotification[0];
   assert.equal(shown.title, 'Shoot Reminder');
   assert.equal(shown.options.body, 'Summer Lookbook — due in 2 days');
-  assert.equal(shown.options.icon, '/assets/images/icons/icon-192.png');
-  assert.equal(shown.options.badge, '/assets/images/icons/badge-72.png');
+  assert.equal(shown.options.icon, '/luminosity/images/icons/icon-192.png');
+  assert.equal(shown.options.badge, '/luminosity/images/icons/badge-72.png');
   assert.equal(shown.options.tag, 'luminosity:shoot:prj_101');
   assert.equal(shown.options.renotify, true);
   assert.deepEqual(clonePlain(shown.options.data), {
-    url: '/tracker?project=prj_101',
+    url: '/luminosity/tracker?project=prj_101',
     projectId: 'prj_101',
     alertType: 'shoot'
   });
@@ -206,7 +207,7 @@ test('push falls back safely on empty/malformed payload and blocks external/prot
   assert.equal(emptyRes.waitCount, 1);
   assert.equal(calls.showNotification[0].title, 'Luminosity');
   assert.equal(calls.showNotification[0].options.body, 'You have a studio update');
-  assert.equal(calls.showNotification[0].options.data.url, '/tracker');
+  assert.equal(calls.showNotification[0].options.data.url, '/luminosity/tracker');
 
   // 2. Malformed JSON with plain-text fallback
   await dispatch('push', {
@@ -233,7 +234,7 @@ test('push falls back safely on empty/malformed payload and blocks external/prot
     '/\n/evil.example',
     '/\r/evil.example',
     '/\u0000/evil.example',
-    '/tracker\n//evil.example',
+    '/luminosity/tracker\n//evil.example',
     '/.//evil.example',
     '/..//evil.example',
     '/a/..//evil.example',
@@ -256,13 +257,13 @@ test('push falls back safely on empty/malformed payload and blocks external/prot
       }
     });
     const last = calls.showNotification[calls.showNotification.length - 1];
-    assert.equal(last.options.data.url, '/tracker', `must reject unsafe URL: ${JSON.stringify(unsafeUrl)}`);
+    assert.equal(last.options.data.url, '/luminosity/tracker', `must reject unsafe URL: ${JSON.stringify(unsafeUrl)}`);
     assert.equal(
       new URL(last.options.data.url, 'https://studio.luminosity.app').origin,
       'https://studio.luminosity.app',
       `sanitized URL must resolve same-origin: ${JSON.stringify(unsafeUrl)}`
     );
-    assert.equal(last.options.icon, '/assets/images/icons/icon-192.png', 'must reject external icon URL');
+    assert.equal(last.options.icon, '/luminosity/images/icons/icon-192.png', 'must reject external icon URL');
   }
 });
 
@@ -273,7 +274,7 @@ test('notificationclick closes notification, focuses open Tracker tab, posts mes
   let closed = 0;
 
   const trackerClient = {
-    url: 'https://studio.luminosity.app/tracker',
+    url: 'https://studio.luminosity.app/luminosity/tracker',
     focus() {
       focused += 1;
       return Promise.resolve();
@@ -289,7 +290,7 @@ test('notificationclick closes notification, focuses open Tracker tab, posts mes
 
   const { calls, dispatch } = createSwHarness({
     windowClients: [
-      { url: 'https://studio.luminosity.app/invoices', focus() {}, postMessage() {} },
+      { url: 'https://studio.luminosity.app/luminosity/invoices', focus() {}, postMessage() {} },
       trackerClient
     ]
   });
@@ -297,7 +298,7 @@ test('notificationclick closes notification, focuses open Tracker tab, posts mes
   const res = await dispatch('notificationclick', {
     notification: {
       data: {
-        url: '/tracker?project=prj_1',
+        url: '/luminosity/tracker?project=prj_1',
         projectId: 'prj_1',
         alertType: 'payment'
       },
@@ -314,25 +315,25 @@ test('notificationclick closes notification, focuses open Tracker tab, posts mes
   assert.deepEqual(clonePlain(postedMessages), [
     {
       type: 'luminosity:notification-click',
-      url: '/tracker?project=prj_1',
+      url: '/luminosity/tracker?project=prj_1',
       projectId: 'prj_1',
       alertType: 'payment'
     }
   ]);
-  assert.deepEqual(navigatedUrls, ['/tracker?project=prj_1']);
+  assert.deepEqual(navigatedUrls, ['/luminosity/tracker?project=prj_1']);
 });
 
 test('notificationclick opens a new window when no Tracker tab is open and sanitizes external URLs', async () => {
   let closed = 0;
   const { calls, dispatch } = createSwHarness({
     windowClients: [
-      { url: 'https://evil.example/tracker', focus() { throw new Error('must not focus cross-origin'); } }
+      { url: 'https://evil.example/luminosity/tracker', focus() { throw new Error('must not focus cross-origin'); } }
     ]
   });
 
   await dispatch('notificationclick', {
     notification: {
-      data: { url: '/tracker?project=prj_1' },
+      data: { url: '/luminosity/tracker?project=prj_1' },
       close() {
         closed += 1;
       }
@@ -340,7 +341,7 @@ test('notificationclick opens a new window when no Tracker tab is open and sanit
   });
 
   assert.equal(closed, 1);
-  assert.deepEqual(calls.openWindow, ['/tracker?project=prj_1']);
+  assert.deepEqual(calls.openWindow, ['/luminosity/tracker?project=prj_1']);
 
   await dispatch('notificationclick', {
     notification: {
@@ -352,14 +353,14 @@ test('notificationclick opens a new window when no Tracker tab is open and sanit
   });
 
   assert.equal(closed, 2);
-  assert.deepEqual(calls.openWindow, ['/tracker?project=prj_1', '/tracker']);
+  assert.deepEqual(calls.openWindow, ['/luminosity/tracker?project=prj_1', '/luminosity/tracker']);
 
   const unsafeClickUrls = [
     '/\t/evil.example',
     '/\n/evil.example',
     '/\r/evil.example',
     '/\u0000/evil.example',
-    '/tracker\n//evil.example',
+    '/luminosity/tracker\n//evil.example',
     '/\\evil.example',
     '/.//evil.example',
     '/..//evil.example',
@@ -378,7 +379,7 @@ test('notificationclick opens a new window when no Tracker tab is open and sanit
       }
     });
     const opened = calls.openWindow[calls.openWindow.length - 1];
-    assert.equal(opened, '/tracker', `notificationclick must reject unsafe URL: ${JSON.stringify(unsafeUrl)}`);
+    assert.equal(opened, '/luminosity/tracker', `notificationclick must reject unsafe URL: ${JSON.stringify(unsafeUrl)}`);
     assert.equal(
       new URL(opened, 'https://studio.luminosity.app').origin,
       'https://studio.luminosity.app',
@@ -392,7 +393,7 @@ test('notificationclick handles trackerClient.focus() rejection and falls back t
   const postedMessages = [];
   const navigatedUrls = [];
   const partialClient = {
-    url: 'https://studio.luminosity.app/tracker',
+    url: 'https://studio.luminosity.app/luminosity/tracker',
     focus() {
       return Promise.reject(new Error('Focus restricted by browser'));
     },
@@ -409,7 +410,7 @@ test('notificationclick handles trackerClient.focus() rejection and falls back t
   const resA = await harnessA.dispatch('notificationclick', {
     notification: {
       data: {
-        url: '/tracker?project=prj_7',
+        url: '/luminosity/tracker?project=prj_7',
         projectId: 'prj_7',
         alertType: 'shoot'
       },
@@ -422,16 +423,16 @@ test('notificationclick handles trackerClient.focus() rejection and falls back t
   assert.deepEqual(clonePlain(postedMessages), [
     {
       type: 'luminosity:notification-click',
-      url: '/tracker?project=prj_7',
+      url: '/luminosity/tracker?project=prj_7',
       projectId: 'prj_7',
       alertType: 'shoot'
     }
   ]);
-  assert.deepEqual(navigatedUrls, ['/tracker?project=prj_7']);
+  assert.deepEqual(navigatedUrls, ['/luminosity/tracker?project=prj_7']);
 
   // Case B: focus() rejects AND postMessage() throws (closed/unreachable tab)
   const deadClient = {
-    url: 'https://studio.luminosity.app/tracker',
+    url: 'https://studio.luminosity.app/luminosity/tracker',
     focus() {
       return Promise.reject(new Error('Tab closed'));
     },
@@ -447,7 +448,7 @@ test('notificationclick handles trackerClient.focus() rejection and falls back t
   const resB = await harnessB.dispatch('notificationclick', {
     notification: {
       data: {
-        url: '/tracker?project=prj_9',
+        url: '/luminosity/tracker?project=prj_9',
         projectId: 'prj_9',
         alertType: 'payment'
       },
@@ -456,7 +457,7 @@ test('notificationclick handles trackerClient.focus() rejection and falls back t
   });
 
   assert.equal(resB.waitCount, 1);
-  assert.deepEqual(harnessB.calls.openWindow, ['/tracker?project=prj_9']);
+  assert.deepEqual(harnessB.calls.openWindow, ['/luminosity/tracker?project=prj_9']);
 });
 
 test('pushsubscriptionchange re-subscribes with previous applicationServerKey and broadcasts to open windows without IndexedDB', async () => {
@@ -466,8 +467,8 @@ test('pushsubscriptionchange re-subscribes with previous applicationServerKey an
 
   const { calls, dispatch } = createSwHarness({
     windowClients: [
-      { url: 'https://studio.luminosity.app/tracker', postMessage(m) { client1Messages.push(m); } },
-      { url: 'https://studio.luminosity.app/invoices', postMessage(m) { client2Messages.push(m); } }
+      { url: 'https://studio.luminosity.app/luminosity/tracker', postMessage(m) { client1Messages.push(m); } },
+      { url: 'https://studio.luminosity.app/luminosity/invoices', postMessage(m) { client2Messages.push(m); } }
     ]
   });
 
@@ -522,16 +523,16 @@ test('manifest.webmanifest and dark-theme L monogram PNG icons meet PWA and iOS 
 
   assert.equal(manifest.name, 'Luminosity Studio');
   assert.equal(manifest.short_name, 'Luminosity');
-  assert.equal(manifest.id, '/tracker');
-  assert.equal(manifest.start_url, '/tracker');
-  assert.equal(manifest.scope, '/');
+  assert.equal(manifest.id, '/luminosity/tracker');
+  assert.equal(manifest.start_url, '/luminosity/tracker');
+  assert.equal(manifest.scope, '/luminosity/');
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.background_color, '#12100e');
   assert.equal(manifest.theme_color, '#12100e');
   assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 3);
 
   for (const icon of manifest.icons) {
-    assert.ok(icon.src.startsWith('/assets/images/icons/'), `unexpected icon path: ${icon.src}`);
+    assert.ok(icon.src.startsWith('/luminosity/images/icons/'), `unexpected icon path: ${icon.src}`);
     assert.equal(icon.type, 'image/png');
     const diskPath = path.join(REPO_ROOT, icon.src.replace(/^\//, ''));
     assert.ok(fs.existsSync(diskPath), `missing manifest icon on disk: ${icon.src}`);
@@ -539,10 +540,10 @@ test('manifest.webmanifest and dark-theme L monogram PNG icons meet PWA and iOS 
 
   const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   const expectedIcons = [
-    { rel: 'assets/images/icons/icon-192.png', width: 192, height: 192, opaque: true },
-    { rel: 'assets/images/icons/icon-512.png', width: 512, height: 512, opaque: true },
-    { rel: 'assets/images/icons/apple-touch-icon-180.png', width: 180, height: 180, opaque: true },
-    { rel: 'assets/images/icons/badge-72.png', width: 72, height: 72, opaque: false }
+    { rel: 'luminosity/images/icons/icon-192.png', width: 192, height: 192, opaque: true },
+    { rel: 'luminosity/images/icons/icon-512.png', width: 512, height: 512, opaque: true },
+    { rel: 'luminosity/images/icons/apple-touch-icon-180.png', width: 180, height: 180, opaque: true },
+    { rel: 'luminosity/images/icons/badge-72.png', width: 72, height: 72, opaque: false }
   ];
 
   for (const spec of expectedIcons) {

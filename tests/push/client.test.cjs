@@ -6,9 +6,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const ROOT = path.resolve(__dirname, '..');
-const AUTH_JS = fs.readFileSync(path.join(ROOT, 'assets/js/auth.js'), 'utf8');
-const PUSH_JS = fs.readFileSync(path.join(ROOT, 'assets/js/push.js'), 'utf8');
+const PATHS = require('../_paths.cjs');
+const AUTH_JS = fs.readFileSync(PATHS.AUTH_JS, 'utf8');
+const PUSH_JS = fs.readFileSync(PATHS.PUSH_CLIENT_JS, 'utf8');
 
 function createStorageMock(initial) {
   const map = new Map(Object.entries(initial || {}));
@@ -248,8 +248,8 @@ function createBrowserEnv(options) {
     fetch: fetchMock
   }));
 
-  vm.runInContext(AUTH_JS, context, { filename: 'assets/js/auth.js' });
-  vm.runInContext(PUSH_JS, context, { filename: 'assets/js/push.js' });
+  vm.runInContext(AUTH_JS, context, { filename: 'luminosity/scripts/core/auth.js' });
+  vm.runInContext(PUSH_JS, context, { filename: 'luminosity/scripts/push/client.js' });
 
   return {
     window: windowObj,
@@ -329,7 +329,7 @@ test('explicit logout sends DELETE /api/push/subscriptions BEFORE POST /api/auth
   assert.equal(env.localStorage.getItem('luminosity:push_registered_endpoint'), null);
   assert.equal(env.localStorage.getItem('luminosity:u:user-A:projects-data'), null);
   assert.equal(env.sessionStorage.getItem('luminosity:auth_session'), null);
-  assert.deepEqual(env.locationRedirects, ['index.html']);
+  assert.deepEqual(env.locationRedirects, ['/luminosity/login']);
 });
 
 test('explicit logout still unsubscribes locally and completes when DELETE /api/push/subscriptions fails offline', async () => {
@@ -363,7 +363,7 @@ test('explicit logout still unsubscribes locally and completes when DELETE /api/
   assert.equal(env.localStorage.getItem('luminosity:push_registered_endpoint'), null);
   assert.equal(env.localStorage.getItem('luminosity:u:user-A:projects-data'), null);
   assert.equal(env.fetchCalls.some((c) => c.url === '/api/auth/logout'), true);
-  assert.deepEqual(env.locationRedirects, ['index.html']);
+  assert.deepEqual(env.locationRedirects, ['/luminosity/login']);
 });
 
 test('explicit logout aborts stalled DELETE /api/push/subscriptions after ~3s timeout and still completes logout', async () => {
@@ -406,7 +406,7 @@ test('explicit logout aborts stalled DELETE /api/push/subscriptions after ~3s ti
   assert.equal(sub.wasUnsubscribed, true);
   assert.equal(env.localStorage.getItem('luminosity:push_owner_user_id'), null);
   assert.equal(env.fetchCalls.some((c) => c.url === '/api/auth/logout'), true);
-  assert.deepEqual(env.locationRedirects, ['index.html']);
+  assert.deepEqual(env.locationRedirects, ['/luminosity/login']);
 });
 
 test('401 session expiry in verifyServerSession and refreshSession preserves browser push subscription', async () => {
@@ -714,8 +714,8 @@ test('service worker rotation message syncs new subscription, deletes old endpoi
 
   await env.window.LuminosityPush.initOnBoot();
   assert.equal(env.swRegistrations.length, 1);
-  assert.equal(env.swRegistrations[0].url, '/sw.js');
-  assert.equal(env.swRegistrations[0].opts.scope, '/');
+  assert.equal(env.swRegistrations[0].url, '/luminosity/sw.js');
+  assert.equal(env.swRegistrations[0].opts.scope, '/luminosity/');
 
   env.serviceWorker.emitMessage({
     type: 'luminosity:push-subscription-changed',
@@ -743,30 +743,43 @@ test('service worker rotation message syncs new subscription, deletes old endpoi
   assert.equal(PUSH_JS.includes('indexedDB'), false);
 });
 
-test('HTML entry points link manifest/Apple icons and load assets/js/push.js only on authenticated pages before requireSession', () => {
-  const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  const trackerHtml = fs.readFileSync(path.join(ROOT, 'tracker.html'), 'utf8');
-  const invoicesHtml = fs.readFileSync(path.join(ROOT, 'invoices.html'), 'utf8');
+test('HTML entry points link manifest/Apple icons, load push/client.js only on authenticated pages before requireSession, and isolate root index.html', () => {
+  const portalHtml = fs.readFileSync(PATHS.PORTAL_HTML, 'utf8');
+  const trackerHtml = fs.readFileSync(PATHS.TRACKER_HTML, 'utf8');
+  const invoicesHtml = fs.readFileSync(PATHS.INVOICES_HTML, 'utf8');
+  const rootIndexHtml = fs.readFileSync(PATHS.ROOT_INDEX_HTML, 'utf8');
 
-  for (const [name, html] of [['index.html', indexHtml], ['tracker.html', trackerHtml], ['invoices.html', invoicesHtml]]) {
-    assert.ok(html.includes('rel="manifest" href="/manifest.webmanifest"'), `${name} missing manifest link`);
+  for (const [name, html] of [
+    ['luminosity/index.html', portalHtml],
+    ['luminosity/tracker.html', trackerHtml],
+    ['luminosity/invoices.html', invoicesHtml]
+  ]) {
+    assert.ok(html.includes('rel="manifest" href="/luminosity/manifest.webmanifest"'), `${name} missing manifest link`);
     assert.ok(html.includes('name="theme-color" content="#12100e"'), `${name} missing theme-color meta`);
-    assert.ok(html.includes('apple-touch-icon-180.png'), `${name} missing apple-touch-icon-180.png`);
-    assert.ok(html.includes('icon-192.png'), `${name} missing icon-192.png`);
+    assert.ok(html.includes('/luminosity/images/icons/apple-touch-icon-180.png'), `${name} missing apple-touch-icon-180.png`);
+    assert.ok(html.includes('/luminosity/images/icons/icon-192.png'), `${name} missing icon-192.png`);
   }
 
-  // index.html must never load assets/js/push.js or register /sw.js
-  assert.equal(indexHtml.includes('assets/js/push.js'), false);
-  assert.equal(indexHtml.includes('/sw.js'), false);
+  // luminosity/index.html must never load /luminosity/scripts/push/client.js or register /luminosity/sw.js
+  assert.equal(portalHtml.includes('/luminosity/scripts/push/client.js'), false);
+  assert.equal(portalHtml.includes('/luminosity/sw.js'), false);
 
-  // tracker.html and invoices.html must load assets/js/push.js strictly before requireSession()
-  for (const [name, html] of [['tracker.html', trackerHtml], ['invoices.html', invoicesHtml]]) {
-    const pushIdx = html.indexOf('<script src="assets/js/push.js"></script>');
+  // luminosity/tracker.html and luminosity/invoices.html must load push/client.js strictly before requireSession()
+  for (const [name, html] of [['luminosity/tracker.html', trackerHtml], ['luminosity/invoices.html', invoicesHtml]]) {
+    const pushIdx = html.indexOf('<script src="/luminosity/scripts/push/client.js"></script>');
     const reqIdx = html.indexOf('LuminosityAuth.requireSession()');
-    assert.ok(pushIdx !== -1, `${name} missing assets/js/push.js script tag`);
+    assert.ok(pushIdx !== -1, `${name} missing /luminosity/scripts/push/client.js script tag`);
     assert.ok(reqIdx !== -1, `${name} missing requireSession() call`);
-    assert.ok(pushIdx < reqIdx, `${name} must load assets/js/push.js before requireSession()`);
+    assert.ok(pushIdx < reqIdx, `${name} must load /luminosity/scripts/push/client.js before requireSession()`);
   }
+
+  // Root index.html must link to /luminosity and stay isolated from Luminosity scripts, manifest, and /admin (D-05)
+  assert.ok(rootIndexHtml.includes('href="/luminosity"'), 'root index.html must link to /luminosity');
+  assert.equal(rootIndexHtml.includes('auth.js'), false, 'root index.html must not load auth.js');
+  assert.equal(rootIndexHtml.includes('db.js'), false, 'root index.html must not load db.js');
+  assert.equal(rootIndexHtml.includes('push/client.js'), false, 'root index.html must not load push/client.js');
+  assert.equal(rootIndexHtml.includes('manifest.webmanifest'), false, 'root index.html must not link manifest.webmanifest');
+  assert.equal(rootIndexHtml.includes('/admin'), false, 'root index.html must not expose /admin');
 });
 
 test('explicit subscribe() requests permission, registers with server, rolls back on failure, and unsubscribe() cleans up', async () => {
@@ -936,10 +949,10 @@ test('first-visit subscribe() awaits navigator.serviceWorker.ready when registra
 });
 
 test('bootTracker() invokes LuminosityPush.initOnBoot() fire-and-forget outside Promise.all before renderAll() (WR-03)', () => {
-  const trackerAppSource = fs.readFileSync(path.join(ROOT, 'assets/js/tracker-app.js'), 'utf8');
+  const trackerAppSource = fs.readFileSync(PATHS.TRACKER_APP_JS, 'utf8');
   const startIdx = trackerAppSource.indexOf('async function bootTracker()');
   const endIdx = trackerAppSource.indexOf('T.bootTracker = bootTracker;', startIdx);
-  assert.ok(startIdx !== -1 && endIdx > startIdx, 'bootTracker() function not found in assets/js/tracker-app.js');
+  assert.ok(startIdx !== -1 && endIdx > startIdx, 'bootTracker() function not found in luminosity/scripts/tracker/app.js');
 
   const bootBody = trackerAppSource.slice(startIdx, endIdx);
   const promiseAllMatch = bootBody.match(/await\s+Promise\.all\(\[[\s\S]*?\]\);/);

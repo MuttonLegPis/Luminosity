@@ -3,8 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
+const PATHS = require('../_paths.cjs');
 
 function createStorage() {
   const map = new Map();
@@ -28,10 +28,10 @@ function loadAuth(search = '') {
     localStorage,
     location: {
       search,
-      pathname: '/tracker',
+      pathname: '/luminosity/tracker',
       hash: '',
       replace(url) { redirects.push(url); },
-      href: '/tracker' + search
+      href: '/luminosity/tracker' + search
     },
     addEventListener() {},
     dispatchEvent() {},
@@ -42,7 +42,7 @@ function loadAuth(search = '') {
   };
   win.window = win;
 
-  const code = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'auth.js'), 'utf8');
+  const code = fs.readFileSync(PATHS.AUTH_JS, 'utf8');
   vm.runInNewContext(code, { window: win, URLSearchParams, console, setTimeout, clearTimeout, fetch: win.fetch });
   return { auth: win.LuminosityAuth, localStorage, sessionStorage, redirects };
 }
@@ -50,12 +50,12 @@ function loadAuth(search = '') {
 test('auth.js requireSession preserves valid ?project=<id> and rejects malicious values (NAV-02)', () => {
   const okCtx = loadAuth('?project=prj_abc123');
   assert.equal(okCtx.auth.requireSession(), false);
-  assert.deepEqual(okCtx.redirects, ['index.html?project=prj_abc123']);
+  assert.deepEqual(okCtx.redirects, ['/luminosity/login?project=prj_abc123']);
   assert.equal(okCtx.localStorage.getItem('luminosity:pending_project_id'), 'prj_abc123');
 
   const badCtx = loadAuth('?project=../../evil');
   assert.equal(badCtx.auth.requireSession(), false);
-  assert.deepEqual(badCtx.redirects, ['index.html']);
+  assert.deepEqual(badCtx.redirects, ['/luminosity/login']);
   assert.equal(badCtx.localStorage.getItem('luminosity:pending_project_id'), null);
 });
 
@@ -68,15 +68,15 @@ test('auth.js logout clears pending deep-link project ID for shared-device safet
   assert.equal(ctx.localStorage.getItem('luminosity:pending_project_id'), null);
 });
 
-test('index.html captures pending project on pageshow and forwards on login redirect', () => {
-  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+test('luminosity/index.html captures pending project on pageshow and forwards on login redirect', () => {
+  const html = fs.readFileSync(PATHS.PORTAL_HTML, 'utf8');
   assert.match(html, /capturePendingProjectFromUrl\s*\(\s*\)/);
   assert.match(html, /getPendingProjectId\s*\(\s*\)/);
-  assert.match(html, /tracker\.html\?project=/);
+  assert.match(html, /\/luminosity\/tracker\?project=/);
 });
 
-test('tracker-app.js handles deep-link consume, deleted toast, test ignore, SW message, and never dismisses reminders', async () => {
-  const code = fs.readFileSync(path.join(__dirname, '..', 'assets', 'js', 'tracker-app.js'), 'utf8');
+test('tracker/app.js handles deep-link consume, deleted toast, test ignore, SW message, and never dismisses reminders', async () => {
+  const code = fs.readFileSync(PATHS.TRACKER_APP_JS, 'utf8');
   const localStorage = createStorage();
   localStorage.setItem('luminosity:pending_project_id', 'prj_live1');
 
@@ -152,7 +152,7 @@ test('tracker-app.js handles deep-link consume, deleted toast, test ignore, SW m
   const win = {
     TrackerApp: T,
     localStorage,
-    location: { search: '?project=prj_live1&tab=1', pathname: '/tracker', hash: '#table' },
+    location: { search: '?project=prj_live1&tab=1', pathname: '/luminosity/tracker', hash: '#table' },
     history: { replaceState(_s, _t, url) { replacedUrls.push(url); } },
     addEventListener() {},
     openEditProject(id) { openedProjects.push(id); },
@@ -186,7 +186,7 @@ test('tracker-app.js handles deep-link consume, deleted toast, test ignore, SW m
 
   assert.deepEqual(openedProjects, ['prj_live1']);
   assert.equal(localStorage.getItem('luminosity:pending_project_id'), null);
-  assert.deepEqual(replacedUrls, ['/tracker?tab=1#table']);
+  assert.deepEqual(replacedUrls, ['/luminosity/tracker?tab=1#table']);
   assert.equal(dismissedMutated, false);
   assert.deepEqual(state.reminderPrefs.dismissed, {});
 

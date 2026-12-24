@@ -6,13 +6,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const ROOT = path.resolve(__dirname, '..');
-const AUTH_JS = fs.readFileSync(path.join(ROOT, 'assets/js/auth.js'), 'utf8');
-const PUSH_JS = fs.readFileSync(path.join(ROOT, 'assets/js/push.js'), 'utf8');
-const TRAY_STATE_JS = fs.readFileSync(path.join(ROOT, 'assets/js/push-tray-state.js'), 'utf8');
-const REMINDERS_JS = fs.readFileSync(path.join(ROOT, 'assets/js/tracker-reminders.js'), 'utf8');
-const TRACKER_HTML = fs.readFileSync(path.join(ROOT, 'tracker.html'), 'utf8');
-const VERCEL_JSON = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+const PATHS = require('../_paths.cjs');
+const AUTH_JS = fs.readFileSync(PATHS.AUTH_JS, 'utf8');
+const PUSH_JS = fs.readFileSync(PATHS.PUSH_CLIENT_JS, 'utf8');
+const TRAY_STATE_JS = fs.readFileSync(PATHS.PUSH_TRAY_STATE_JS, 'utf8');
+const REMINDERS_JS = fs.readFileSync(PATHS.TRACKER_REMINDERS_JS, 'utf8');
+const TRACKER_HTML = fs.readFileSync(PATHS.TRACKER_HTML, 'utf8');
+const VERCEL_JSON = JSON.parse(fs.readFileSync(PATHS.VERCEL_JSON, 'utf8'));
 
 function storage(initial) {
   const map = new Map(Object.entries(initial || {}));
@@ -70,8 +70,8 @@ function makeEnv(fetchHandler) {
     String, Boolean, Object, Array, Error, Intl, JSON, Math, encodeURIComponent,
     decodeURIComponent, setTimeout, clearTimeout, AbortController, fetch: fetchMock
   }));
-  vm.runInContext(AUTH_JS, ctx, { filename: 'auth.js' });
-  vm.runInContext(PUSH_JS, ctx, { filename: 'push.js' });
+  vm.runInContext(AUTH_JS, ctx, { filename: 'luminosity/scripts/core/auth.js' });
+  vm.runInContext(PUSH_JS, ctx, { filename: 'luminosity/scripts/push/client.js' });
   return { push: win.LuminosityPush, calls };
 }
 
@@ -271,8 +271,8 @@ function makeTrayHarness(options) {
     window: win, document: doc, Object, Array, String, Number, Boolean, Promise, Date,
     console: { warn() {}, error() {} }
   });
-  vm.runInContext(TRAY_STATE_JS, ctx, { filename: 'push-tray-state.js' });
-  vm.runInContext(REMINDERS_JS, ctx, { filename: 'tracker-reminders.js' });
+  vm.runInContext(TRAY_STATE_JS, ctx, { filename: 'luminosity/scripts/push/tray-state.js' });
+  vm.runInContext(REMINDERS_JS, ctx, { filename: 'luminosity/scripts/tracker/reminders.js' });
   return { win, els, calls, setPushState(next) { pushState = Object.assign({}, next); } };
 }
 

@@ -6,10 +6,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const ROOT = path.resolve(__dirname, '..');
-const TRAY_STATE_PATH = path.join(ROOT, 'assets/js/push-tray-state.js');
-const REMINDERS_JS_PATH = path.join(ROOT, 'assets/js/tracker-reminders.js');
-const TRACKER_HTML_PATH = path.join(ROOT, 'tracker.html');
+const PATHS = require('../_paths.cjs');
+const TRAY_STATE_PATH = PATHS.PUSH_TRAY_STATE_JS;
+const REMINDERS_JS_PATH = PATHS.TRACKER_REMINDERS_JS;
+const TRACKER_HTML_PATH = PATHS.TRACKER_HTML;
 
 const { deriveTrayState } = require(TRAY_STATE_PATH);
 const TRAY_STATE_JS = fs.readFileSync(TRAY_STATE_PATH, 'utf8');
@@ -201,8 +201,8 @@ function createRemindersHarness(options) {
     console: { warn() {}, error() {} }
   });
 
-  vm.runInContext(TRAY_STATE_JS, ctx, { filename: 'assets/js/push-tray-state.js' });
-  vm.runInContext(REMINDERS_JS, ctx, { filename: 'assets/js/tracker-reminders.js' });
+  vm.runInContext(TRAY_STATE_JS, ctx, { filename: 'luminosity/scripts/push/tray-state.js' });
+  vm.runInContext(REMINDERS_JS, ctx, { filename: 'luminosity/scripts/tracker/reminders.js' });
 
   return {
     window: windowObj,
@@ -427,10 +427,10 @@ test('static wiring: device section precedes reminder list, push-tray-state load
   assert.ok(btnIdx !== -1 && dotIdx !== -1 && badgeIdx !== -1, 'Missing bell/badge/dot markup');
   assert.ok(dotIdx > btnIdx && dotIdx !== badgeIdx, 'Bell dot must live inside #remindersBtn wrapper and be distinct from #remindersBadge');
 
-  const stateScriptIdx = TRACKER_HTML.indexOf('<script src="assets/js/push-tray-state.js"></script>');
-  const remindersScriptIdx = TRACKER_HTML.indexOf('<script src="assets/js/tracker-reminders.js"></script>');
+  const stateScriptIdx = TRACKER_HTML.indexOf('<script src="/luminosity/scripts/push/tray-state.js"></script>');
+  const remindersScriptIdx = TRACKER_HTML.indexOf('<script src="/luminosity/scripts/tracker/reminders.js"></script>');
   assert.ok(stateScriptIdx !== -1 && remindersScriptIdx !== -1, 'Missing script tags');
-  assert.ok(stateScriptIdx < remindersScriptIdx, 'push-tray-state.js must load before tracker-reminders.js');
+  assert.ok(stateScriptIdx < remindersScriptIdx, 'tray-state.js must load before reminders.js');
 
   assert.equal(REMINDERS_JS.includes('requestPermission'), false, 'tracker-reminders.js must never call requestPermission directly');
   assert.equal(TRAY_STATE_JS.includes('requestPermission'), false, 'push-tray-state.js must never call requestPermission');
