@@ -68,11 +68,11 @@ Plans:
   2. The Reminders tray clearly distinguishes and guides users through every state (`default`, `granted-not-enabled`, `enabled`, `denied`, `unsupported`, iOS needs Home Screen install, and server/reconnect error) without ever prompting automatically on page load.
   3. Users can independently toggle **Shoot & Delivery Reminders** and **Payment / Invoice Due** alerts (default ON once enabled), with preferences and detected browser IANA timezone persisted per user in cloud storage and enforced server-side.
   4. Clicking **Send Test Notification** dispatches a real push through the server (bypassing type toggles and daily dedupe), debounces while in flight, and reports accurate sent device count or a clear failure/zero-subscription error.
-**Plans**: 3/4 plans executed (1 gap-closure plan added)
+**Plans**: 4/4 plans executed (1 gap-closure plan added)
 **Wave 1**
 - [x] 06-01-PLAN.md
 - [x] 06-02-PLAN.md
-- [ ] 06-04-PLAN.md — Gap closure: iOS Safari tray state priority (`PREF-02`) and isolated `push:prefs` `studio_kv` key (`PREF-03`)
+- [x] 06-04-PLAN.md — Gap closure: iOS Safari tray state priority (`PREF-02`) and isolated `push:prefs` `studio_kv` key (`PREF-03`)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [x] 06-03-PLAN.md
@@ -106,5 +106,5 @@ Phases execute in numeric order: 5 → 6 → 7
 | 3. Client Directory & Shoot Reminders | v1.0 | 3/3 | Complete | 2026-12-17 |
 | 4. Mobile Experience, Navigation Flow & Audio Feedback | v1.0 | 3/3 | Complete | 2026-12-18 |
 | 5. Web Push Foundation, Schema & VAPID Delivery Pipeline | v0.1.1 | 6/6 | Complete    | 2026-12-24 |
-| 6. Reminders Tray Opt-In, Preferences & Test Notifications | v0.1.1 | 3/4 | In Progress | - |
+| 6. Reminders Tray Opt-In, Preferences & Test Notifications | v0.1.1 | 4/4 | In Progress | - |
 | 7. Daily Scheduled Dispatch & Notification Deep-Linking | v0.1.1 | 0/TBD | Not started | - |
