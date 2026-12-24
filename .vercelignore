@@ -1,8 +1,12 @@
 .git
 .planning
+.agents
+graphify-out
 backups
-builds
+database
 README.md
 LICENSE
-supabase-schema.sql
 tests
+.env
+.env.*
+env variables.txt
