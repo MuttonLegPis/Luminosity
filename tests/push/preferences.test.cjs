@@ -3,11 +3,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const path = require('node:path');
 const vm = require('node:vm');
 
-const prefsHandler = require('../api/push/preferences');
-const TRACKER_STATE_JS = fs.readFileSync(path.resolve(__dirname, '../assets/js/tracker-state.js'), 'utf8');
+const PATHS = require('../_paths.cjs');
+const prefsHandler = require('../../api/push/preferences');
+const TRACKER_STATE_JS = fs.readFileSync(PATHS.TRACKER_STATE_JS, 'utf8');
 
 const TEST_USER_A = '11111111-2222-4333-8444-555555555555';
 const TEST_USER_B = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -322,7 +322,7 @@ test('tracker-state.js saveReminderPrefs() never clobbers push:prefs stored by /
     console: { warn() {}, error() {} }
   });
 
-  vm.runInContext(TRACKER_STATE_JS, ctx, { filename: 'assets/js/tracker-state.js' });
+  vm.runInContext(TRACKER_STATE_JS, ctx, { filename: 'luminosity/scripts/tracker/state.js' });
   const TrackerApp = windowObj.TrackerApp;
   assert.equal(TrackerApp.REMINDERS_PREFS_KEY, 'reminders:prefs');
   assert.equal(prefsHandler.PREFS_KV_KEY, 'push:prefs');

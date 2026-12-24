@@ -7,10 +7,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const webPush = require('web-push');
 
-const configHandler = require('../api/config');
-const subscriptionsHandler = require('../api/push/subscriptions');
-const authLib = require('../api/_lib/auth');
-const pushLib = require('../api/_lib/push');
+const PATHS = require('../_paths.cjs');
+const configHandler = require('../../api/config');
+const subscriptionsHandler = require('../../api/push/subscriptions');
+const authLib = require('../../api/_lib/auth');
+const pushLib = require('../../api/_lib/push');
 
 const TEST_USER_ID = '11111111-2222-4333-8444-555555555555';
 const SAMPLE_P256DH = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
@@ -440,7 +441,7 @@ test('buildNotificationPayload formats D-04 titles/bodies, strips PII & financia
     projectTitle: 'Summer Lookbook',
     statusText: 'due in 2 days',
     projectId: 'prj_101',
-    url: '/tracker?project=prj_101',
+    url: '/luminosity/tracker?project=prj_101',
     email: 'client@secret.example',
     phone: '+1-555-0199',
     billName: 'Private Client',
@@ -456,7 +457,9 @@ test('buildNotificationPayload formats D-04 titles/bodies, strips PII & financia
 
   assert.equal(shoot.payload.title, 'Shoot Reminder');
   assert.equal(shoot.payload.body, 'Summer Lookbook — due in 2 days');
-  assert.equal(shoot.payload.data.url, '/tracker?project=prj_101');
+  assert.equal(shoot.payload.icon, '/luminosity/images/icons/icon-192.png');
+  assert.equal(shoot.payload.badge, '/luminosity/images/icons/badge-72.png');
+  assert.equal(shoot.payload.data.url, '/luminosity/tracker?project=prj_101');
   assert.equal(shoot.payload.data.projectId, 'prj_101');
   assert.equal(shoot.payload.data.alertType, 'shoot');
   assert.ok(shoot.byteLength < pushLib.MAX_PUSH_PAYLOAD_BYTES);
@@ -483,7 +486,7 @@ test('buildNotificationPayload formats D-04 titles/bodies, strips PII & financia
   });
   assert.equal(paymentAlert.payload.title, 'Payment Due');
   assert.equal(paymentAlert.payload.body, 'Autumn Campaign — balance past due');
-  assert.equal(paymentAlert.payload.data.url, '/tracker');
+  assert.equal(paymentAlert.payload.data.url, '/luminosity/tracker');
 
   const testAlert = pushLib.buildNotificationPayload({
     alertType: 'test',
@@ -491,7 +494,7 @@ test('buildNotificationPayload formats D-04 titles/bodies, strips PII & financia
   });
   assert.equal(testAlert.payload.title, 'Test Notification');
   assert.equal(testAlert.payload.body, 'Device notifications are working');
-  assert.equal(testAlert.payload.data.url, '/tracker');
+  assert.equal(testAlert.payload.data.url, '/luminosity/tracker');
 
   const oversized = pushLib.buildNotificationPayload({
     alertType: 'shoot',
@@ -653,8 +656,8 @@ test('sendPushToUser fans out across 4 devices in deterministic order, isolates 
 // 4. Static Schema & Deployment Config Invariants
 // =========================================================================
 
-test('supabase-schema.sql defines public.push_subscriptions with minimal columns, composite PK, RLS, and no realtime publication', function () {
-  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase-schema.sql'), 'utf8');
+test('database/schema.sql defines public.push_subscriptions with minimal columns, composite PK, RLS, and no realtime publication', function () {
+  const sql = fs.readFileSync(PATHS.SCHEMA_SQL, 'utf8');
 
   const requiredPatterns = [
     'create table if not exists public.push_subscriptions',
@@ -691,8 +694,8 @@ test('supabase-schema.sql defines public.push_subscriptions with minimal columns
   );
 });
 
-test('vercel.json omits installCommand, preserves static build settings, and sets /sw.js and /manifest.webmanifest headers', function () {
-  const raw = fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8');
+test('vercel.json configures /luminosity/* rewrites, 308 legacy redirects, and /luminosity/sw.js & /luminosity/manifest.webmanifest headers (D-01, D-02, D-04)', function () {
+  const raw = fs.readFileSync(PATHS.VERCEL_JSON, 'utf8');
   const config = JSON.parse(raw);
 
   assert.equal(Object.prototype.hasOwnProperty.call(config, 'installCommand'), false);
@@ -701,17 +704,68 @@ test('vercel.json omits installCommand, preserves static build settings, and set
   assert.equal(config.outputDirectory, '.');
   assert.equal(config.cleanUrls, true);
 
-  const swRule = config.headers.find(function (h) { return h.source === '/sw.js'; });
-  assert.ok(swRule, 'Missing /sw.js header rule');
+  // SW and manifest headers scoped to /luminosity/
+  const swRule = config.headers.find(function (h) { return h.source === '/luminosity/sw.js'; });
+  assert.ok(swRule, 'Missing /luminosity/sw.js header rule');
   const swCache = swRule.headers.find(function (h) { return h.key === 'Cache-Control'; });
   assert.equal(swCache && swCache.value, 'no-cache, no-store, must-revalidate');
   const swScope = swRule.headers.find(function (h) { return h.key === 'Service-Worker-Allowed'; });
-  assert.equal(swScope && swScope.value, '/');
+  assert.equal(swScope && swScope.value, '/luminosity/');
 
-  const manifestRule = config.headers.find(function (h) { return h.source === '/manifest.webmanifest'; });
-  assert.ok(manifestRule, 'Missing /manifest.webmanifest header rule');
+  const manifestRule = config.headers.find(function (h) { return h.source === '/luminosity/manifest.webmanifest'; });
+  assert.ok(manifestRule, 'Missing /luminosity/manifest.webmanifest header rule');
   const manifestCt = manifestRule.headers.find(function (h) { return h.key === 'Content-Type'; });
   assert.equal(manifestCt && manifestCt.value, 'application/manifest+json; charset=utf-8');
+
+  // Permanent 308 legacy redirects (D-02)
+  const expectedRedirects = [
+    ['/tracker', '/luminosity/tracker'],
+    ['/tracker.html', '/luminosity/tracker'],
+    ['/invoices', '/luminosity/invoices'],
+    ['/invoices.html', '/luminosity/invoices'],
+    ['/special', '/special/']
+  ];
+  for (const [src, dest] of expectedRedirects) {
+    const rule = (config.redirects || []).find(function (r) { return r.source === src; });
+    assert.ok(rule, `Missing redirect rule for ${src}`);
+    assert.equal(rule.destination, dest, `Unexpected redirect destination for ${src}`);
+    assert.equal(rule.permanent, true, `Redirect for ${src} must be permanent (308)`);
+  }
+
+  // Rewrites (D-01, D-04) with no stale /tracker or /invoices rewrite
+  const expectedRewrites = [
+    ['/', '/index.html'],
+    ['/admin', '/admin.html'],
+    ['/luminosity', '/luminosity/index.html'],
+    ['/luminosity/', '/luminosity/index.html'],
+    ['/luminosity/login', '/luminosity/index.html'],
+    ['/luminosity/tracker', '/luminosity/tracker.html'],
+    ['/luminosity/invoices', '/luminosity/invoices.html'],
+    ['/special/', 'https://MuttonLegPis.github.io/Birthday-assignment/'],
+    ['/special/:path*', 'https://MuttonLegPis.github.io/Birthday-assignment/:path*']
+  ];
+  for (const [src, dest] of expectedRewrites) {
+    const rule = (config.rewrites || []).find(function (r) { return r.source === src; });
+    assert.ok(rule, `Missing rewrite rule for ${src}`);
+    assert.equal(rule.destination, dest, `Unexpected rewrite destination for ${src}`);
+  }
+  assert.equal((config.rewrites || []).some(function (r) { return r.source === '/tracker' || r.source === '/invoices'; }), false);
+});
+
+test('Phase 8 structural hygiene: builds/ deleted, .vercelignore updated (D-06), and admin.html references /luminosity (D-07)', function () {
+  assert.equal(fs.existsSync(path.join(PATHS.ROOT, 'builds')), false, 'builds/ directory must be deleted');
+  const ignoreLines = fs.readFileSync(PATHS.VERCELIGNORE, 'utf8')
+    .split(/\r?\n/)
+    .map(function (l) { return l.trim(); })
+    .filter(Boolean);
+  assert.ok(ignoreLines.includes('database'), '.vercelignore must exclude database');
+  assert.ok(ignoreLines.includes('.agents'), '.vercelignore must exclude .agents');
+  assert.ok(ignoreLines.includes('graphify-out'), '.vercelignore must exclude graphify-out');
+  assert.equal(ignoreLines.includes('builds'), false, '.vercelignore must not retain deleted builds entry');
+
+  const adminHtml = fs.readFileSync(PATHS.ADMIN_HTML, 'utf8');
+  assert.ok(adminHtml.includes('/luminosity/images/logo-dark.png'), 'admin.html must reference /luminosity/images/logo-dark.png');
+  assert.ok(adminHtml.includes('href="/luminosity"'), 'admin.html must link back to /luminosity');
 });
 
 // =========================================================================
@@ -907,7 +961,7 @@ test('CR-02: sanitizeRelativeUrl and buildNotificationPayload block backslash, c
     '/\r/evil.example',
     '//evil.example',
     'https://evil.example',
-    '/tracker\u0000/x',
+    '/luminosity/tracker\u0000/x',
     '/.//evil.example',
     '/..//evil.example',
     '/a/..//evil.example',
@@ -917,7 +971,7 @@ test('CR-02: sanitizeRelativeUrl and buildNotificationPayload block backslash, c
 
   for (const raw of maliciousUrls) {
     const sanitized = pushLib.sanitizeRelativeUrl(raw);
-    assert.equal(sanitized, '/tracker', `sanitizeRelativeUrl failed for: ${JSON.stringify(raw)}`);
+    assert.equal(sanitized, '/luminosity/tracker', `sanitizeRelativeUrl failed for: ${JSON.stringify(raw)}`);
     assert.equal(
       new URL(sanitized, 'https://studio.luminosity.app').origin,
       'https://studio.luminosity.app',
@@ -925,15 +979,15 @@ test('CR-02: sanitizeRelativeUrl and buildNotificationPayload block backslash, c
     );
     assert.equal(
       pushLib.buildNotificationPayload({ url: raw }).payload.data.url,
-      '/tracker',
+      '/luminosity/tracker',
       `buildNotificationPayload failed for: ${JSON.stringify(raw)}`
     );
   }
 
-  assert.equal(pushLib.sanitizeRelativeUrl('/tracker?project=prj_1#top'), '/tracker?project=prj_1#top');
+  assert.equal(pushLib.sanitizeRelativeUrl('/luminosity/tracker?project=prj_1#top'), '/luminosity/tracker?project=prj_1#top');
   assert.equal(
-    pushLib.buildNotificationPayload({ url: '/tracker?project=prj_1#top' }).payload.data.url,
-    '/tracker?project=prj_1#top'
+    pushLib.buildNotificationPayload({ url: '/luminosity/tracker?project=prj_1#top' }).payload.data.url,
+    '/luminosity/tracker?project=prj_1#top'
   );
 });
 
@@ -1265,10 +1319,10 @@ test('WR-02: validateSubscriptionInput and POST /api/push/subscriptions reject c
   });
 });
 
-test('WR-01: supabase-schema.sql chk_push_subscriptions_endpoint_https maintains 100% parity with validateSubscriptionInput()', function () {
-  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase-schema.sql'), 'utf8');
+test('WR-01: database/schema.sql chk_push_subscriptions_endpoint_https maintains 100% parity with validateSubscriptionInput()', function () {
+  const sql = fs.readFileSync(PATHS.SCHEMA_SQL, 'utf8');
   const blockMatch = sql.match(/add constraint chk_push_subscriptions_endpoint_https\s+check\s*\(([\s\S]*?)\);/);
-  assert.ok(blockMatch, 'chk_push_subscriptions_endpoint_https constraint block not found in supabase-schema.sql');
+  assert.ok(blockMatch, 'chk_push_subscriptions_endpoint_https constraint block not found in database/schema.sql');
   const constraintBody = blockMatch[1];
 
   assert.ok(
@@ -1377,7 +1431,7 @@ test('IN-01: missing SUPABASE_SERVICE_ROLE_KEY returns 500 immediately without c
   );
 
   const subscriptionsSource = fs.readFileSync(
-    path.join(__dirname, '..', 'api', 'push', 'subscriptions.js'),
+    path.join(PATHS.ROOT, 'api', 'push', 'subscriptions.js'),
     'utf8'
   );
   assert.equal(
@@ -1427,7 +1481,7 @@ test('G-06-1: PGRST205 missing push_subscriptions returns HTTP 503 PUSH_SCHEMA_M
       assert.equal(getRes._status, 503);
       assert.equal(getRes._body.code, 'PUSH_SCHEMA_MISSING');
       assert.ok(getRes._body.error.includes('push_subscriptions'));
-      assert.ok(getRes._body.error.includes('supabase-schema.sql'));
+      assert.ok(getRes._body.error.includes('database/schema.sql'));
 
       const postRes = createMockRes();
       await subscriptionsHandler({
@@ -1444,7 +1498,7 @@ test('G-06-1: PGRST205 missing push_subscriptions returns HTTP 503 PUSH_SCHEMA_M
       assert.equal(postRes._status, 503);
       assert.equal(postRes._body.code, 'PUSH_SCHEMA_MISSING');
       assert.ok(postRes._body.error.includes('push_subscriptions'));
-      assert.ok(postRes._body.error.includes('supabase-schema.sql'));
+      assert.ok(postRes._body.error.includes('database/schema.sql'));
 
       const combinedLogs = errorLogs.join('\n');
       assert.ok(combinedLogs.includes('PGRST205'));

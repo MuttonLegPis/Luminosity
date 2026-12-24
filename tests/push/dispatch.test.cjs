@@ -3,10 +3,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const path = require('node:path');
+const PATHS = require('../_paths.cjs');
 
-const dispatchLib = require('../api/_lib/push-dispatch');
-const dispatchHandler = require('../api/push/dispatch');
+const dispatchLib = require('../../api/_lib/push-dispatch');
+const dispatchHandler = require('../../api/push/dispatch');
 
 function createMockRes() {
   const headers = {};
@@ -109,7 +109,7 @@ test('evaluatePaymentAlerts includes completed-but-unpaid and excludes paid/unda
   assert.equal(byId.pay_due_today_start_fallback.statusText, 'Payment due today');
 });
 
-test('buildAlertPayload is privacy-safe, deterministic tag, and deep-links to /tracker?project=<id>', () => {
+test('buildAlertPayload is privacy-safe, deterministic tag, and deep-links to /luminosity/tracker?project=<id>', () => {
   const built = dispatchLib.buildAlertPayload('payment', {
     projectId: 'prj_abc123',
     title: 'Autumn Campaign',
@@ -120,7 +120,9 @@ test('buildAlertPayload is privacy-safe, deterministic tag, and deep-links to /t
   assert.equal(built.payload.body, 'Autumn Campaign — Payment overdue');
   assert.equal(built.payload.tag, 'luminosity-payment-prj_abc123');
   assert.equal(built.payload.renotify, false);
-  assert.equal(built.payload.data.url, '/tracker?project=prj_abc123');
+  assert.equal(built.payload.icon, '/luminosity/images/icons/icon-192.png');
+  assert.equal(built.payload.badge, '/luminosity/images/icons/badge-72.png');
+  assert.equal(built.payload.data.url, '/luminosity/tracker?project=prj_abc123');
   assert.equal(built.payload.data.projectId, 'prj_abc123');
   assert.ok(built.byteLength <= 3850);
   assert.equal(built.serialized.includes('₹'), false);
@@ -251,8 +253,8 @@ test('api/push/dispatch respects is_active, push:prefs opt-out, duplicates, tran
   assert.equal(sentPayloads[0].data.projectId, 'prj_new');
 });
 
-test('supabase-schema.sql defines push_dispatch_log with composite PK and RLS', () => {
-  const sql = fs.readFileSync(path.join(__dirname, '..', 'supabase-schema.sql'), 'utf8');
+test('database/schema.sql defines push_dispatch_log with composite PK and RLS', () => {
+  const sql = fs.readFileSync(PATHS.SCHEMA_SQL, 'utf8');
   assert.match(sql, /create table if not exists public\.push_dispatch_log/i);
   assert.match(sql, /primary key \(user_id, project_id, alert_type, local_date\)/i);
   assert.match(sql, /alter table public\.push_dispatch_log enable row level security/i);

@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const testPushHandler = require('../api/push/test');
+const testPushHandler = require('../../api/push/test');
 
 const TEST_USER_A = '11111111-2222-4333-8444-555555555555';
 const TEST_USER_B = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -219,7 +219,7 @@ test('POST /api/push/test sends privacy-safe test push without reading prefs and
   assert.equal(sample.title, 'Test Notification');
   assert.equal(sample.body, 'Luminosity notifications are working');
   assert.equal(sample.data.alertType, 'test');
-  assert.equal(sample.data.url, '/tracker');
+  assert.equal(sample.data.url, '/luminosity/tracker');
 });
 
 test('POST /api/push/test never reports 200 when all deliveries fail (sent === 0)', async function () {
@@ -344,7 +344,7 @@ test('G-06-1: POST /api/push/test returns HTTP 503 PUSH_SCHEMA_MISSING on PGRST2
     assert.equal(resMissing._status, 503);
     assert.equal(resMissing._body.code, 'PUSH_SCHEMA_MISSING');
     assert.ok(resMissing._body.error.includes('push_subscriptions'));
-    assert.ok(resMissing._body.error.includes('supabase-schema.sql'));
+    assert.ok(resMissing._body.error.includes('database/schema.sql'));
 
     const res500 = createMockRes();
     await testPushHandler({
