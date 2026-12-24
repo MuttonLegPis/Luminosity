@@ -17,11 +17,14 @@
   const SW_SCOPE = '/';
   const PUSH_EVENT_NAME = 'studio:push-state-change';
   const SW_MESSAGE_SUBSCRIPTION_CHANGED = 'luminosity:push-subscription-changed';
+  const TEST_COOLDOWN_MS = 5000;
 
   let swRegisterPromise = null;
   let cachedConfig = null;
   let configInFlightPromise = null;
   let reconcileInFlightPromise = null;
+  let sendTestInFlightPromise = null;
+  let lastTestSentAt = 0;
   let swMessagesBound = false;
 
   function safeLSGet(key) {
@@ -1079,10 +1082,162 @@
     });
   }
 
+  async function sendTest() {
+    if (sendTestInFlightPromise) {
+      return sendTestInFlightPromise;
+    }
+
+    const session = getActiveSession();
+    if (!session || !session.access_token) {
+      return { ok: false, sent: 0, total: 0, error: 'Authentication required.' };
+    }
+
+    const now = Date.now();
+    if (lastTestSentAt > 0 && now >= lastTestSentAt && (now - lastTestSentAt) < TEST_COOLDOWN_MS) {
+      return {
+        ok: false,
+        sent: 0,
+        total: 0,
+        error: 'Please wait a few seconds before sending another test notification.'
+      };
+    }
+
+    sendTestInFlightPromise = (async function () {
+      try {
+        const res = await fetch('/api/push/test', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + session.access_token
+          },
+          cache: 'no-store'
+        });
+        let data = null;
+        try {
+          data = await res.json();
+        } catch (_) {
+          data = null;
+        }
+        if (res && res.ok) {
+          lastTestSentAt = Date.now();
+          return {
+            ok: true,
+            sent: (data && Number(data.sent)) || 0,
+            total: (data && Number(data.total)) || 0,
+            error: ''
+          };
+        }
+        if (res && res.status === 429) {
+          lastTestSentAt = Date.now();
+        }
+        return {
+          ok: false,
+          sent: (data && Number(data.sent)) || 0,
+          total: (data && Number(data.total)) || 0,
+          error: (data && typeof data.error === 'string' && data.error)
+            ? data.error
+            : 'Unable to send test notification.'
+        };
+      } catch (err) {
+        console.warn('LuminosityPush sendTest error:', err);
+        return {
+          ok: false,
+          sent: 0,
+          total: 0,
+          error: 'Unable to reach studio push service.'
+        };
+      }
+    })();
+
+    try {
+      return await sendTestInFlightPromise;
+    } finally {
+      sendTestInFlightPromise = null;
+    }
+  }
+
+  async function getPreferences() {
+    const fallback = { shoot: true, payment: true, timezone: null };
+    const session = getActiveSession();
+    if (!session || !session.access_token) return fallback;
+    try {
+      const res = await fetch('/api/push/preferences', {
+        method: 'GET',
+        headers: { Authorization: 'Bearer ' + session.access_token },
+        cache: 'no-store'
+      });
+      if (!res || !res.ok) return fallback;
+      const data = await res.json();
+      return {
+        shoot: !(data && data.shoot === false),
+        payment: !(data && data.payment === false),
+        timezone: (data && typeof data.timezone === 'string' && data.timezone) ? data.timezone : null
+      };
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  async function savePreferences(patch) {
+    const session = getActiveSession();
+    if (!session || !session.access_token) {
+      return { ok: false, error: 'Authentication required.' };
+    }
+    const body = {};
+    if (patch && typeof patch.shoot === 'boolean') body.shoot = patch.shoot;
+    if (patch && typeof patch.payment === 'boolean') body.payment = patch.payment;
+    if (patch && typeof patch.timezone === 'string') body.timezone = patch.timezone;
+    try {
+      const res = await fetch('/api/push/preferences', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + session.access_token
+        },
+        body: JSON.stringify(body),
+        cache: 'no-store'
+      });
+      let data = null;
+      try { data = await res.json(); } catch (_) { data = null; }
+      if (res && res.ok) {
+        return { ok: true, prefs: data };
+      }
+      return {
+        ok: false,
+        error: (data && typeof data.error === 'string' && data.error) ? data.error : 'Unable to save preferences.'
+      };
+    } catch (_) {
+      return { ok: false, error: 'Unable to reach studio push service.' };
+    }
+  }
+
+  let timezoneSyncedFor = null;
+  async function syncTimezone() {
+    const session = getActiveSession();
+    if (!session || !session.access_token) return { ok: false, skipped: true };
+    const uid = (session.user && session.user.id) || 'anon';
+    if (timezoneSyncedFor === uid) return { ok: true, skipped: true };
+    let tz = '';
+    try {
+      tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    } catch (_) {
+      tz = '';
+    }
+    if (!tz) return { ok: false, skipped: true };
+    timezoneSyncedFor = uid;
+    const prefs = await getPreferences();
+    if (prefs.timezone === tz) return { ok: true, skipped: true };
+    const res = await savePreferences({ timezone: tz });
+    if (!res.ok) timezoneSyncedFor = null;
+    return res;
+  }
+
   async function initOnBoot() {
     bindServiceWorkerMessages();
     await registerServiceWorker();
-    return await reconcile({ reason: 'boot' });
+    const result = await reconcile({ reason: 'boot' });
+    syncTimezone().catch(function () {});
+    return result;
   }
 
   window.LuminosityPush = {
@@ -1092,6 +1247,10 @@
     reconcile: reconcile,
     subscribe: subscribe,
     unsubscribe: unsubscribe,
+    sendTest: sendTest,
+    getPreferences: getPreferences,
+    savePreferences: savePreferences,
+    syncTimezone: syncTimezone,
     cleanupOnLogout: cleanupOnLogout,
     getState: getState,
     isSupported: isSupported,
@@ -1102,6 +1261,7 @@
     urlBase64ToUint8Array: urlBase64ToUint8Array,
     PUSH_OWNER_USER_KEY: PUSH_OWNER_USER_KEY,
     PUSH_REGISTERED_ENDPOINT_KEY: PUSH_REGISTERED_ENDPOINT_KEY,
-    LOGOUT_PUSH_DELETE_TIMEOUT_MS: LOGOUT_PUSH_DELETE_TIMEOUT_MS
+    LOGOUT_PUSH_DELETE_TIMEOUT_MS: LOGOUT_PUSH_DELETE_TIMEOUT_MS,
+    TEST_COOLDOWN_MS: TEST_COOLDOWN_MS
   };
 })(window);

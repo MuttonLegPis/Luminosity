@@ -159,6 +159,51 @@
   .reminders-push-dot[hidden] {
     display: none;
   }
+  .push-enabled-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .push-enabled-options[hidden] {
+    display: none;
+  }
+  .push-pref-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-left: 12px;
+    font-size: 13px;
+  }
+  .push-test-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 2px;
+  }
+  .push-test-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .push-test-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .push-test-result {
+    font-size: 12px;
+    line-height: 1.35;
+    color: var(--text-secondary);
+  }
+  .push-test-result.is-error {
+    color: var(--danger);
+  }
+  .push-test-result[hidden] {
+    display: none;
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js" integrity="sha384-V+KTTH5qFQ2FKXkwDJbJkd5KhuoOBeWMCGwL6IS/ahG129RyLqS6OGJVfo2DPCyJ" crossorigin="anonymous"></script>
 <script src="assets/js/db.js"></script>
@@ -228,6 +273,24 @@
               <div class="push-device-error-row" id="pushErrorRow" hidden>
                 <span class="push-device-error" id="pushErrorText" role="alert" hidden></span>
                 <button type="button" class="btn btn-sm btn-ghost push-retry-btn" id="pushRetryBtn" hidden>Retry</button>
+              </div>
+              <div class="push-enabled-options" id="pushEnabledOptions" hidden>
+                <div class="push-pref-row">
+                  <span class="push-pref-label" id="pushPrefShootLabel">Shoot &amp; Delivery</span>
+                  <button type="button" class="push-switch" id="pushPrefShoot" role="switch" aria-checked="true" aria-labelledby="pushPrefShootLabel"><span class="push-switch-thumb" aria-hidden="true"></span></button>
+                </div>
+                <div class="push-pref-row">
+                  <span class="push-pref-label" id="pushPrefPaymentLabel">Payment / Invoice Due</span>
+                  <button type="button" class="push-switch" id="pushPrefPayment" role="switch" aria-checked="true" aria-labelledby="pushPrefPaymentLabel"><span class="push-switch-thumb" aria-hidden="true"></span></button>
+                </div>
+                <span class="push-test-result is-error" id="pushPrefError" role="alert" hidden></span>
+                <div class="push-test-row">
+                  <button type="button" class="btn btn-sm btn-ghost push-test-btn" id="pushSendTestBtn">
+                    <span class="push-toggle-spinner" id="pushTestSpinner" role="status" aria-label="Sending test notification" hidden></span>
+                    <span id="pushSendTestLabel">Send Test Notification</span>
+                  </button>
+                  <span class="push-test-result" id="pushTestResult" role="status" aria-live="polite" hidden></span>
+                </div>
               </div>
             </section>
             <div class="reminders-lead-bar">
