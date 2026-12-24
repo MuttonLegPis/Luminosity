@@ -445,13 +445,24 @@
    * Revoke the active session server-side, wipe user-scoped caches, and return to portal.
    * When options.unsubscribePush is true (explicit Log Out or 403 disabled account),
    * deletes the browser push subscription before revoking the JWT.
-   * @param {{noRedirect?: boolean, unsubscribePush?: boolean}} [options]
+   * When options.preservePendingProject is true (passive 401 expiry only, and never when
+   * unsubscribePush is true), preserves a sanitized luminosity:pending_project_id and
+   * forwards ?project=<id> to the login portal.
+   * @param {{noRedirect?: boolean, unsubscribePush?: boolean, preservePendingProject?: boolean}} [options]
    */
   async function logout(options) {
     const session = getSession();
     const shouldUnsubscribePush = Boolean(options && options.unsubscribePush === true);
+    const shouldPreservePendingProject = Boolean(
+      options && options.preservePendingProject === true && !shouldUnsubscribePush
+    );
 
-    clearPendingProject();
+    let pendingId = '';
+    if (shouldPreservePendingProject) {
+      pendingId = capturePendingProjectFromUrl();
+    } else {
+      clearPendingProject();
+    }
 
     if (
       shouldUnsubscribePush &&
@@ -485,7 +496,7 @@
     clearUserCache(activeUser && activeUser.id);
 
     if (!options || !options.noRedirect) {
-      window.location.replace(PORTAL_URL);
+      window.location.replace(pendingId ? (PORTAL_URL + '?project=' + encodeURIComponent(pendingId)) : PORTAL_URL);
     }
   }
 
@@ -513,8 +524,13 @@
           body: JSON.stringify({ refresh_token: session.refresh_token })
         });
 
-        if (refreshRes.status === 401 || refreshRes.status === 403) {
-          await logout({ unsubscribePush: refreshRes.status === 403 });
+        if (refreshRes.status === 401) {
+          await logout({ unsubscribePush: false, preservePendingProject: true });
+          return { valid: false, user: null };
+        }
+
+        if (refreshRes.status === 403) {
+          await logout({ unsubscribePush: true, preservePendingProject: false });
           return { valid: false, user: null };
         }
 
@@ -602,12 +618,12 @@
           if (session.refresh_token) {
             return await refreshSession();
           }
-          await logout({ unsubscribePush: false });
+          await logout({ unsubscribePush: false, preservePendingProject: true });
           return { valid: false, user: null };
         }
 
         if (res.status === 403) {
-          await logout({ unsubscribePush: true });
+          await logout({ unsubscribePush: true, preservePendingProject: false });
           return { valid: false, user: null };
         }
 
@@ -732,8 +748,9 @@
         if (current && current.refresh_token) {
           verifyServerSession().catch(function () {});
         } else {
+          const pendingId = capturePendingProjectFromUrl();
           clearSession();
-          window.location.replace(PORTAL_URL);
+          window.location.replace(pendingId ? (PORTAL_URL + '?project=' + encodeURIComponent(pendingId)) : PORTAL_URL);
         }
       }
     });
