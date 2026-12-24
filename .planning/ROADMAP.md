@@ -68,11 +68,12 @@ Plans:
   2. The Reminders tray clearly distinguishes and guides users through every state (`default`, `granted-not-enabled`, `enabled`, `denied`, `unsupported`, iOS needs Home Screen install, and server/reconnect error) without ever prompting automatically on page load.
   3. Users can independently toggle **Shoot & Delivery Reminders** and **Payment / Invoice Due** alerts (default ON once enabled), with preferences and detected browser IANA timezone persisted per user in cloud storage and enforced server-side.
   4. Clicking **Send Test Notification** dispatches a real push through the server (bypassing type toggles and daily dedupe), debounces while in flight, and reports accurate sent device count or a clear failure/zero-subscription error.
-**Plans**: 4/4 plans executed (1 gap-closure plan added)
+**Plans**: 4/5 plans executed (2 gap-closure plans added)
 **Wave 1**
 - [x] 06-01-PLAN.md
 - [x] 06-02-PLAN.md
 - [x] 06-04-PLAN.md — Gap closure: iOS Safari tray state priority (`PREF-02`) and isolated `push:prefs` `studio_kv` key (`PREF-03`)
+- [ ] 06-05-PLAN.md — Gap closure (`G-06-1`): `PGRST205` schema-missing 503 diagnostics & logging, Brave/`AbortError` subscribe guidance, and live `public.push_subscriptions` migration checkpoint
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [x] 06-03-PLAN.md
