@@ -53,8 +53,13 @@ Archive: [v0.1.1-ROADMAP.md](milestones/v0.1.1-ROADMAP.md) · [v0.1.1-REQUIREMEN
 **Plans:** 3 plans
 
 Plans:
+**Wave 1**
 - [ ] 08-01-PLAN.md — Relocate Luminosity frontend under luminosity/, rewrite root-absolute /luminosity/... paths with PORTAL_URL = '/luminosity/login', install interim root index.html, update admin.html, move database/schema.sql, delete builds/, and update .vercelignore
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 08-02-PLAN.md — Align vercel.json rewrites/308 legacy redirects/headers, relocate luminosity/manifest.webmanifest and luminosity/sw.js under /luminosity/ scope, and update all four Web Push payload layers
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 08-03-PLAN.md — Reorganize automated test suites into tests/push/*.test.cjs with tests/_paths.cjs, update package.json test scripts, and run full test + static migration audit
 
 ### Phase 9: Push & KV Tech-Debt Fixes & Legacy SW Cleanup
