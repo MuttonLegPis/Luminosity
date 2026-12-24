@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v0.1.2
 milestone_name: Subfolder Migration, Restructure, Landing Page & Polish
-current_phase: 08
-current_phase_name: Subfolder Migration, Domain Restructure & Edge Routing
-status: executing
-stopped_at: Phase 8 context gathered
-last_updated: "2026-12-24T07:02:49.841Z"
+current_phase: 9
+current_phase_name: Push & KV Tech-Debt Fixes & Legacy SW Cleanup
+status: planning
+stopped_at: Phase 8 complete, ready to plan Phase 9
+last_updated: "2026-12-24T07:23:32.634Z"
 last_activity: 2026-12-24
-last_activity_desc: Roadmap created for v0.1.2 (Phases 8–10)
-state_head: 1250334c8f8e34022c5c04b905c6e8c6d47d125d
+last_activity_desc: Phase 8 complete, transitioned to Phase 9
+state_head: 38c52584b27105c4f14a9f300e1ae6c54a96203b
 progress:
   total_phases: 3
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 3
-  completed_plans: 0
-  percent: 0
+  completed_plans: 3
+  percent: 33
 ---
 
 # Project State
@@ -25,21 +25,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-24)
 
 **Core value:** Each studio user can securely log in to manage their own projects, clients, payments, expenses, and invoices reliably across desktop and mobile without data loss, leaks, or sync corruption.
-**Current focus:** Phase 8 — Subfolder Migration, Domain Restructure & Edge Routing
+**Current focus:** Phase 08 — Subfolder Migration, Domain Restructure & Edge Routing
 
 ## Current Position
 
-Phase: 08 (Subfolder Migration, Domain Restructure & Edge Routing) — READY TO EXECUTE
-Plan: 0 of TBD in current phase
-Status: Ready to execute
-Last activity: 2026-12-24 — Roadmap created for v0.1.2 (Phases 8–10)
+Phase: 9 — Push & KV Tech-Debt Fixes & Legacy SW Cleanup
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-24 — Phase 8 complete, transitioned to Phase 9
 
-Progress: [░░░░░░░░░░] 0% (0/3 v0.1.2 phases complete)
+Progress: [███░░░░░░░] 33% (0/3 v0.1.2 phases complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 24
+- Total plans completed: 27
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -54,6 +54,7 @@ Progress: [░░░░░░░░░░] 0% (0/3 v0.1.2 phases complete)
 | 05 | 6 | - | - |
 | 06 | 5 | - | - |
 | 07 | 2 | - | - |
+| 8 | 3 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -120,7 +121,7 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-24T06:54:13.778Z
-Stopped at: Phase 8 context gathered
+Stopped at: Phase 8 complete, ready to plan Phase 9
 Resume file: .planning/phases/08-subfolder-migration-domain-restructure-edge-routing/08-CONTEXT.md
 
 ## Operator Next Steps
