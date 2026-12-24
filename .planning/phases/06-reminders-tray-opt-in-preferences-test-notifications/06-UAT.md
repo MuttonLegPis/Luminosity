@@ -1,9 +1,9 @@
 ---
-status: complete
+status: diagnosed
 phase: 06-reminders-tray-opt-in-preferences-test-notifications
 source: [06-VERIFICATION.md]
 started: 2026-12-24T03:58:00Z
-updated: 2026-12-24T04:05:34.725Z
+updated: 2026-12-24T04:07:30Z
 ---
 
 ## Current Test
@@ -39,5 +39,20 @@ blocked: 0
   reason: "User reported: unable to reach studio push service on chrome and could not subscribe this push notifications on brave browser, using it through local host on vercel dev"
   severity: blocker
   test: 1
-  artifacts: []
-  missing: []
+  root_cause: "Two independent root causes: (1) Live Supabase project (gtffdgujtkoqaprkohca) is missing public.push_subscriptions — PostgREST returns HTTP 404 PGRST205, which api/_lib/push.js:252 throws without error details and api/push/subscriptions.js:188-191 & api/push/test.js:121-124 mask as HTTP 502 'Unable to reach studio push service. Refresh the page or try again.'. (2) Brave disables Google's FCM push messaging service by default, causing pushManager.subscribe() in assets/js/push.js:844-865 to reject before hitting the API; the catch block discards the DOMException and displays the generic 'Could not subscribe this browser to push notifications.'."
+  artifacts:
+    - path: "supabase-schema.sql"
+      issue: "Phase 5 migration creating public.push_subscriptions (lines 111-142, grants/RLS lines 316-394) has not been applied to live Supabase project gtffdgujtkoqaprkohca"
+    - path: "api/_lib/push.js"
+      issue: "listUserSubscriptions() (lines 244-253) throws generic error without logging or preserving Supabase error code/body (PGRST205)"
+    - path: "api/push/subscriptions.js"
+      issue: "Catch-all (lines 188-191) masks DB/schema errors as HTTP 502 'Unable to reach studio push service'"
+    - path: "api/push/test.js"
+      issue: "Catch-all (lines 121-124) masks DB/schema errors as HTTP 502 'Unable to reach studio push service'"
+    - path: "assets/js/push.js"
+      issue: "subscribe() catch block (lines 844-865) discards pushManager.subscribe() DOMException (e.g., Brave disabled push service) behind a generic message"
+  missing:
+    - "Apply supabase-schema.sql push_subscriptions table, constraints, grants, and RLS migration in live Supabase project gtffdgujtkoqaprkohca and verify GET /rest/v1/push_subscriptions returns 200"
+    - "Log Supabase error details server-side and distinguish missing-table/PGRST205 schema errors from generic network/502 outages in api/_lib/push.js, api/push/subscriptions.js, and api/push/test.js"
+    - "Surface actionable Brave/AbortError guidance in assets/js/push.js when pushManager.subscribe() fails (e.g., enable 'Use Google services for push messaging' in brave://settings/privacy)"
+  debug_session: ".planning/debug/push-subscribe-localhost-vercel-dev.md"
