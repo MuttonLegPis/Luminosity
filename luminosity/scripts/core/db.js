@@ -23,6 +23,7 @@
   const LS_DELETED_CLIENTS_KEY = 'luminosity_deleted_clients';
   const LS_CLIENTS_CLEAR_PENDING_KEY = 'luminosity_clients_clear_pending';
   const TRANSIENT_KV_KEYS = new Set(['diagnostic:write-test', 'diagnostic:last-load', 'incoming_project']);
+  const PROTECTED_KV_KEYS = new Set(['push:prefs', 'reminders:prefs']);
 
   const TAB_CLIENT_ID = 'tab_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
   const MAX_TRACKED_ECHOES = 250;
@@ -1961,8 +1962,11 @@
           const existingKeys = [];
           for (let i = 0; i < localStorage.length; i++) {
             const k = localStorage.key(i);
-            if (k && k.startsWith(prefix) && !k.includes('diagnostic:')) {
-              existingKeys.push(k);
+            if (k && k.startsWith(prefix)) {
+              const relKey = k.slice(prefix.length);
+              if (!k.includes('diagnostic:') && !PROTECTED_KV_KEYS.has(relKey)) {
+                existingKeys.push(k);
+              }
             }
           }
           existingKeys.forEach(k => localStorage.removeItem(k));
@@ -1975,7 +1979,7 @@
 
       for (const rawKey of Object.keys(invMap)) {
         const relKey = rawKey.startsWith(STORAGE_PREFIX) ? rawKey.slice(STORAGE_PREFIX.length) : rawKey;
-        if (!relKey || TRANSIENT_KV_KEYS.has(relKey) || relKey.startsWith('diagnostic:')) continue;
+        if (!relKey || TRANSIENT_KV_KEYS.has(relKey) || PROTECTED_KV_KEYS.has(relKey) || relKey.startsWith('diagnostic:')) continue;
 
         const rawVal = invMap[rawKey];
         if (rawVal === undefined || rawVal === null) continue;
@@ -2017,7 +2021,12 @@
           if (!isMissingRpcError(rpcErr)) throw rpcErr;
 
           if (replaceExisting) {
-            const { error: delKvErr } = await state.client.from('studio_kv').delete().eq('user_id', state.userId);
+            const { error: delKvErr } = await state.client
+              .from('studio_kv')
+              .delete()
+              .eq('user_id', state.userId)
+              .neq('key', 'push:prefs')
+              .neq('key', 'reminders:prefs');
             if (delKvErr) throw delKvErr;
             const { error: delInvErr } = await state.client.from('invoices').delete().eq('user_id', state.userId);
             if (delInvErr) throw delInvErr;

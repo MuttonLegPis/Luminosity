@@ -653,7 +653,7 @@ begin
     end if;
 
     if coalesce(p_replace_existing, false) then
-        delete from public.studio_kv where user_id = v_uid;
+        delete from public.studio_kv where user_id = v_uid and key not in ('push:prefs', 'reminders:prefs');
         delete from public.invoices where user_id = v_uid;
     end if;
 
@@ -669,6 +669,7 @@ begin
         updated_at timestamptz
     )
     where r.key is not null
+      and r.key not in ('push:prefs', 'reminders:prefs')
     on conflict (user_id, key) do update set
         value = excluded.value,
         updated_at = excluded.updated_at;
