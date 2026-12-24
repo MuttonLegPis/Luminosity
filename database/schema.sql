@@ -219,7 +219,7 @@ begin
             execute 'alter table public.clients add primary key (user_id, id)';
         end if;
     else
-        raise notice 'public.clients has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run supabase-schema.sql to enforce NOT NULL and composite PK (user_id, id).', v_clients_nulls;
+        raise notice 'public.clients has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run database/schema.sql to enforce NOT NULL and composite PK (user_id, id).', v_clients_nulls;
     end if;
 
     if v_projects_nulls = 0 then
@@ -245,7 +245,7 @@ begin
             execute 'alter table public.projects add primary key (user_id, id)';
         end if;
     else
-        raise notice 'public.projects has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run supabase-schema.sql to enforce NOT NULL and composite PK (user_id, id).', v_projects_nulls;
+        raise notice 'public.projects has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run database/schema.sql to enforce NOT NULL and composite PK (user_id, id).', v_projects_nulls;
     end if;
 
     if v_invoices_nulls = 0 then
@@ -271,7 +271,7 @@ begin
             execute 'alter table public.invoices add primary key (user_id, id)';
         end if;
     else
-        raise notice 'public.invoices has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run supabase-schema.sql to enforce NOT NULL and composite PK (user_id, id).', v_invoices_nulls;
+        raise notice 'public.invoices has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run database/schema.sql to enforce NOT NULL and composite PK (user_id, id).', v_invoices_nulls;
     end if;
 
     if v_kv_nulls = 0 then
@@ -298,7 +298,7 @@ begin
             execute 'alter table public.studio_kv add primary key (user_id, key)';
         end if;
     else
-        raise notice 'public.studio_kv has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run supabase-schema.sql to enforce NOT NULL and composite PK (user_id, key).', v_kv_nulls;
+        raise notice 'public.studio_kv has % unowned row(s) with user_id IS NULL because no auth.users account exists yet. Create a bootstrap user in Supabase Auth and re-run database/schema.sql to enforce NOT NULL and composite PK (user_id, key).', v_kv_nulls;
     end if;
 end $$;
 
