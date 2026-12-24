@@ -267,7 +267,7 @@ test('push falls back safely on empty/malformed payload and blocks external/prot
   }
 });
 
-test('notificationclick closes notification, focuses open Tracker tab, posts message, and navigates on query diff', async () => {
+test('notificationclick closes notification, focuses open Tracker tab, and posts message without reloading warm tab', async () => {
   const postedMessages = [];
   const navigatedUrls = [];
   let focused = 0;
@@ -320,7 +320,7 @@ test('notificationclick closes notification, focuses open Tracker tab, posts mes
       alertType: 'payment'
     }
   ]);
-  assert.deepEqual(navigatedUrls, ['/luminosity/tracker?project=prj_1']);
+  assert.deepEqual(navigatedUrls, []);
 });
 
 test('notificationclick opens a new window when no Tracker tab is open and sanitizes external URLs', async () => {
@@ -428,7 +428,7 @@ test('notificationclick handles trackerClient.focus() rejection and falls back t
       alertType: 'shoot'
     }
   ]);
-  assert.deepEqual(navigatedUrls, ['/luminosity/tracker?project=prj_7']);
+  assert.deepEqual(navigatedUrls, []);
 
   // Case B: focus() rejects AND postMessage() throws (closed/unreachable tab)
   const deadClient = {
@@ -458,6 +458,119 @@ test('notificationclick handles trackerClient.focus() rejection and falls back t
 
   assert.equal(resB.waitCount, 1);
   assert.deepEqual(harnessB.calls.openWindow, ['/luminosity/tracker?project=prj_9']);
+});
+
+test('notificationclick falls back to navigate() with sanitized URL only when focus succeeds and postMessage fails or is unavailable', async () => {
+  // Case 1: focus() succeeds, postMessage() throws -> navigate() called with sanitized relative URL
+  const navigated1 = [];
+  let focused1 = 0;
+  const throwingPmClient = {
+    url: 'https://studio.luminosity.app/luminosity/tracker',
+    focus() {
+      focused1 += 1;
+      return Promise.resolve();
+    },
+    postMessage() {
+      throw new Error('postMessage unavailable');
+    },
+    navigate(url) {
+      navigated1.push(url);
+      return Promise.resolve();
+    }
+  };
+  const h1 = createSwHarness({ windowClients: [throwingPmClient] });
+  await h1.dispatch('notificationclick', {
+    notification: {
+      data: {
+        url: '/luminosity/tracker?project=prj_fallback',
+        projectId: 'prj_fallback',
+        alertType: 'payment'
+      },
+      close() {}
+    }
+  });
+  assert.equal(focused1, 1);
+  assert.deepEqual(navigated1, ['/luminosity/tracker?project=prj_fallback']);
+  assert.equal(h1.calls.openWindow.length, 0);
+
+  // Case 2: focus() succeeds, postMessage is undefined -> navigate() called
+  const navigated2 = [];
+  const noPmClient = {
+    url: 'https://studio.luminosity.app/luminosity/tracker',
+    focus() {
+      return Promise.resolve();
+    },
+    navigate(url) {
+      navigated2.push(url);
+      return Promise.resolve();
+    }
+  };
+  const h2 = createSwHarness({ windowClients: [noPmClient] });
+  await h2.dispatch('notificationclick', {
+    notification: {
+      data: { url: '/luminosity/tracker?project=prj_nopm', projectId: 'prj_nopm' },
+      close() {}
+    }
+  });
+  assert.deepEqual(navigated2, ['/luminosity/tracker?project=prj_nopm']);
+  assert.equal(h2.calls.openWindow.length, 0);
+
+  // Case 3: focus() succeeds, postMessage() throws, unsafe external/protocol-relative URLs -> sanitized to /luminosity/tracker (no external navigation)
+  const navigated3 = [];
+  const evilFallbackClient = {
+    url: 'https://studio.luminosity.app/luminosity/tracker?project=prj_old',
+    focus() {
+      return Promise.resolve();
+    },
+    postMessage() {
+      throw new Error('postMessage failed');
+    },
+    navigate(url) {
+      navigated3.push(url);
+      return Promise.resolve();
+    }
+  };
+  const h3 = createSwHarness({ windowClients: [evilFallbackClient] });
+  for (const unsafeUrl of [
+    'https://evil.example/steal',
+    '//evil.example/phish',
+    'https://evil.example/steal?project=pwn',
+    '//evil.example/phish?project=pwn'
+  ]) {
+    await h3.dispatch('notificationclick', {
+      notification: {
+        data: { url: unsafeUrl },
+        close() {}
+      }
+    });
+  }
+  assert.deepEqual(navigated3, []);
+  assert.equal(h3.calls.openWindow.length, 0);
+
+  // Case 4: focus() succeeds, postMessage() throws, same query string -> navigate() not redundantly called
+  const navigated4 = [];
+  const sameQueryClient = {
+    url: 'https://studio.luminosity.app/luminosity/tracker?project=prj_same',
+    focus() {
+      return Promise.resolve();
+    },
+    postMessage() {
+      throw new Error('postMessage failed');
+    },
+    navigate(url) {
+      navigated4.push(url);
+      return Promise.resolve();
+    }
+  };
+  const h4 = createSwHarness({ windowClients: [sameQueryClient] });
+  await h4.dispatch('notificationclick', {
+    notification: {
+      data: { url: '/luminosity/tracker?project=prj_same', projectId: 'prj_same' },
+      close() {}
+    }
+  });
+  assert.deepEqual(navigated4, []);
+  assert.equal(h4.calls.openWindow.length, 0);
 });
 
 test('pushsubscriptionchange re-subscribes with previous applicationServerKey and broadcasts to open windows without IndexedDB', async () => {
