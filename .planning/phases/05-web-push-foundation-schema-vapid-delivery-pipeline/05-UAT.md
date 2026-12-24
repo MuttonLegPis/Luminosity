@@ -3,7 +3,7 @@ status: complete
 phase: 05-web-push-foundation-schema-vapid-delivery-pipeline
 source: [05-VERIFICATION.md]
 started: 2026-12-23T17:33:00Z
-updated: 2026-12-23T18:22:41.424Z
+updated: 2026-12-24T05:44:13.017Z
 ---
 
 ## Current Test
@@ -20,8 +20,7 @@ result: pass
 ### 2. Real-Browser Service Worker, Closed-App Push Delivery & Multi-Device Fan-Out
 test: On HTTPS deployment, sign in across two browsers/devices (e.g., Desktop Chrome + Mobile Android/iOS Home Screen PWA), enable push subscription, close all Luminosity tabs completely, and dispatch a push via sendPushToUser (or Phase 6 Send Test Notification). Click Log Out on Device 1 and confirm Device 1 stops receiving pushes while Device 2 continues receiving them.
 expected: OS notification displays with dark-theme 'L' monogram icon/badge and privacy-safe copy while all tabs are closed; tapping focuses or opens /tracker; logging out of Device 1 removes only Device 1's subscription.
-result: skipped
-reason: "Deferred by user during local UAT (requires HTTPS deployment + two real browsers/devices); automated SW, push payload, fan-out, and logout cleanup tests pass (54/54)."
+result: pass
 
 ### 3. iOS Safari Home Screen Standalone Install & Monogram Icon Visual Check
 test: Open deployed Luminosity on iOS Safari, tap Share -> Add to Home Screen, verify the opaque apple-touch-icon-180.png dark obsidian/gold 'L' monogram renders cleanly without black transparency artifacts, launch in standalone mode (start_url: /tracker), and verify LuminosityPush.isIosNeedsInstall() transitions from true (in Safari tab) to false (in Home Screen PWA).
@@ -31,10 +30,10 @@ result: pass
 ## Summary
 
 total: 3
-passed: 2
+passed: 3
 issues: 0
 pending: 0
-skipped: 1
+skipped: 0
 blocked: 0
 
 ## Gaps
