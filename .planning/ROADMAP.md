@@ -71,7 +71,14 @@ Plans:
   2. When a session expires passively (`401`), re-logging in still opens the pending notification project (`?project=<id>` / `luminosity:pending_project_id`), whereas explicit logout and `403` disabled-account revocation clear `luminosity:pending_project_id` to prevent shared-device leakage, verified by automated tests.
   3. Clicking a Web Push notification while a Tracker tab is already open focuses the tab and opens the target project via `postMessage` without reloading the page (retaining the `navigate()` fallback only when `postMessage` fails), verified by automated tests.
   4. Loading Luminosity queries `getRegistration('/luminosity/')` strictly for push state and performs a one-time unregistration of any legacy root `/sw.js` worker (`scope === origin + '/'`), preventing ghost duplicate Service Workers for returning v0.1.1 users.
-**Plans**: TBD
+**Plans:** 2 plans
+
+Plans:
+**Wave 1**
+- [ ] 09-01-PLAN.md — Preserve `push:prefs` & `reminders:prefs` across all 3 backup-restore layers (DEBT-01) and preserve `luminosity:pending_project_id` strictly on passive 401 expiry while clearing on explicit logout and 403 (DEBT-02)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 09-02-PLAN.md — Eliminate warm-tab `sw.js` reload when `postMessage` succeeds (DEBT-03), enforce strict `getRegistration('/luminosity/')` with one-time legacy root `/sw.js` cleanup (DEBT-04), and pass full `npm test` regression suite
 
 ### Phase 10: Root Landing Page & Documentation Rewrite
 **Goal**: Visitors to `luminavfilms.com/` see a polished Luminav Films "Coming Soon" landing page with a discreet link to `/luminosity`, and `README.md` accurately documents the complete v0.1.2 project.
@@ -96,5 +103,5 @@ Plans:
 | 6. Reminders Tray Opt-In, Preferences & Test Notifications | v0.1.1 | 5/5 | Complete | 2026-12-24 |
 | 7. Daily Scheduled Dispatch & Notification Deep-Linking | v0.1.1 | 2/2 | Complete | 2026-12-24 |
 | 8. Subfolder Migration, Domain Restructure & Edge Routing | v0.1.2 | 3/3 | Complete    | 2026-12-24 |
-| 9. Push & KV Tech-Debt Fixes & Legacy SW Cleanup | v0.1.2 | 0/0 | Not started | - |
+| 9. Push & KV Tech-Debt Fixes & Legacy SW Cleanup | v0.1.2 | 0/2 | Planned | - |
 | 10. Root Landing Page & Documentation Rewrite | v0.1.2 | 0/0 | Not started | - |
