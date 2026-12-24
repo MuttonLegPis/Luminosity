@@ -91,7 +91,14 @@ Plans:
   3. Dispatch calculates "today" using each user's stored IANA timezone, deduplicates with a persisted `(user_id, project_id, alert_type, local_date)` idempotency key across cron retries, skips accounts where `studio_profiles.is_active = false`, and sets per-item notification `tag` values to coalesce repeats.
   4. Tapping an alert closes the notification and focuses an open Tracker tab or opens `/tracker?project=<id>` focused on that project (while tapping a test notification opens Tracker without a project).
   5. Cold-start clicks preserve the target project across login (with iOS Home Screen fallback), display a clear toast instead of crashing if the project was deleted, and never auto-acknowledge shoot/delivery reminders on click.
-**Plans**: TBD
+**Plans**: 2 plans
+
+Plans:
+**Wave 1**
+- [ ] 07-01-PLAN.md — `public.push_dispatch_log` schema/RLS, `api/_lib/push-dispatch.js` evaluators & idempotency, `api/push/dispatch.js` CRON_SECRET endpoint, `vercel.json` daily cron schedule, and `tests/push-dispatch.test.cjs`
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 07-02-PLAN.md — Cold-start `?project=<id>` login preservation (`auth.js`, `index.html`), `tracker-app.js` deep-linking & SW `postMessage` click handler with deleted-project toast, and `tests/push-deeplink.test.cjs`
 
 **UI hint**: yes
 
@@ -108,4 +115,4 @@ Phases execute in numeric order: 5 → 6 → 7
 | 4. Mobile Experience, Navigation Flow & Audio Feedback | v1.0 | 3/3 | Complete | 2026-12-18 |
 | 5. Web Push Foundation, Schema & VAPID Delivery Pipeline | v0.1.1 | 6/6 | Complete    | 2026-12-24 |
 | 6. Reminders Tray Opt-In, Preferences & Test Notifications | v0.1.1 | 5/5 | Complete    | 2026-12-24 |
-| 7. Daily Scheduled Dispatch & Notification Deep-Linking | v0.1.1 | 0/TBD | Not started | - |
+| 7. Daily Scheduled Dispatch & Notification Deep-Linking | v0.1.1 | 0/2 | Planned | - |
