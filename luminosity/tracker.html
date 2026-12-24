@@ -7,20 +7,20 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Luminosity">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/images/icons/apple-touch-icon-180.png">
-<link rel="icon" type="image/png" sizes="192x192" href="/assets/images/icons/icon-192.png">
+<link rel="manifest" href="/luminosity/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="/luminosity/images/icons/apple-touch-icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/luminosity/images/icons/icon-192.png">
 <title>LUMINOSITY — Studio Project Log &amp; Financials</title>
-<script src="assets/js/auth.js"></script>
-<script src="assets/js/audio.js"></script>
-<script src="assets/js/push.js"></script>
+<script src="/luminosity/scripts/core/auth.js"></script>
+<script src="/luminosity/scripts/core/audio.js"></script>
+<script src="/luminosity/scripts/push/client.js"></script>
 <script>
   if (window.LuminosityAuth) window.LuminosityAuth.requireSession();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&family=Urbanist:ital,wght@0,300..900;1,300..900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/tracker.css">
+<link rel="stylesheet" href="/luminosity/styles/tracker.css">
 <style>
   .push-device-section {
     padding: 12px;
@@ -206,14 +206,14 @@
   }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js" integrity="sha384-V+KTTH5qFQ2FKXkwDJbJkd5KhuoOBeWMCGwL6IS/ahG129RyLqS6OGJVfo2DPCyJ" crossorigin="anonymous"></script>
-<script src="assets/js/db.js"></script>
+<script src="/luminosity/scripts/core/db.js"></script>
 </head>
 <body>  <!-- HEADER -->
   <header class="header">
     <div class="header-inner">
       <div class="brand">
         <div class="brand-mark">
-          <img src="assets/images/logo-dark.png" alt="Luminosity Logo" class="brand-logo-img">
+          <img src="/luminosity/images/logo-dark.png" alt="Luminosity Logo" class="brand-logo-img">
         </div>
         <div>
           <div class="brand-title">LUMINOSITY</div>
@@ -234,7 +234,7 @@
         </button>
 
         <!-- Cross-Page Navigation to Invoice Studio (always visible on mobile & desktop) -->
-        <a href="invoices.html" class="btn btn-sm header-nav-pill" id="mobileInvoiceNavBtn" aria-label="Open Invoice Studio" title="Open Invoice Studio">
+        <a href="/luminosity/invoices" class="btn btn-sm header-nav-pill" id="mobileInvoiceNavBtn" aria-label="Open Invoice Studio" title="Open Invoice Studio">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
           <span>Invoice Studio</span>
         </a>
@@ -331,7 +331,7 @@
   <!-- =========================================================================
        RIGHT FRAME HOVER STRIP (SLIDE TO INVOICE GENERATOR)
        ========================================================================= -->
-  <a href="invoices.html" class="right-edge-strip" id="rightInvoiceStrip" title="Click to Slide into Invoice Generator">
+  <a href="/luminosity/invoices" class="right-edge-strip" id="rightInvoiceStrip" title="Click to Slide into Invoice Generator">
     <div class="strip-tab">
       <div class="strip-dot"></div>
       <div class="strip-label">
@@ -342,7 +342,7 @@
     <div class="strip-drawer-body">
       <div class="strip-header">
         <div class="strip-mark">
-          <img src="assets/images/logo-dark.png" alt="Luminosity Logo" class="brand-logo-img">
+          <img src="/luminosity/images/logo-dark.png" alt="Luminosity Logo" class="brand-logo-img">
         </div>
         <div class="strip-title">Invoice Generator</div>
       </div>
@@ -983,13 +983,13 @@
   <!-- TOAST CONTAINER -->
   <div class="toast-container" id="toastContainer"></div>
 
-  <script src="assets/js/tracker-state.js"></script>
-  <script src="assets/js/tracker-render.js"></script>
-  <script src="assets/js/tracker-modals.js"></script>
-  <script src="assets/js/tracker-clients.js"></script>
-  <script src="assets/js/push-tray-state.js"></script>
-  <script src="assets/js/tracker-reminders.js"></script>
-  <script src="assets/js/tracker-io.js"></script>
-  <script src="assets/js/tracker-app.js"></script>
+  <script src="/luminosity/scripts/tracker/state.js"></script>
+  <script src="/luminosity/scripts/tracker/render.js"></script>
+  <script src="/luminosity/scripts/tracker/modals.js"></script>
+  <script src="/luminosity/scripts/tracker/clients.js"></script>
+  <script src="/luminosity/scripts/push/tray-state.js"></script>
+  <script src="/luminosity/scripts/tracker/reminders.js"></script>
+  <script src="/luminosity/scripts/tracker/io.js"></script>
+  <script src="/luminosity/scripts/tracker/app.js"></script>
 </body>
 </html>

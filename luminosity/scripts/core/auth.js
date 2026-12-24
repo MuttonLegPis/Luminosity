@@ -12,6 +12,7 @@
   const LEGACY_SESSION_KEY = 'luminosity:authenticated';
   const ACTIVE_USER_LS_KEY = 'luminosity:active_user_id';
   const PENDING_PROJECT_KEY = 'luminosity:pending_project_id';
+  const PORTAL_URL = '/luminosity/login';
   const SAFE_PROJECT_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
   const USER_STORAGE_PREFIX = 'luminosity:u:';
   const EXPIRY_SKEW_SECONDS = 30;
@@ -484,7 +485,7 @@
     clearUserCache(activeUser && activeUser.id);
 
     if (!options || !options.noRedirect) {
-      window.location.replace('index.html');
+      window.location.replace(PORTAL_URL);
     }
   }
 
@@ -710,7 +711,7 @@
             } else {
               const pendingId = capturePendingProjectFromUrl();
               clearSession();
-              window.location.replace(pendingId ? ('index.html?project=' + encodeURIComponent(pendingId)) : 'index.html');
+              window.location.replace(pendingId ? (PORTAL_URL + '?project=' + encodeURIComponent(pendingId)) : PORTAL_URL);
             }
           }
         });
@@ -718,7 +719,7 @@
       }
       const pendingId = capturePendingProjectFromUrl();
       clearSession();
-      window.location.replace(pendingId ? ('index.html?project=' + encodeURIComponent(pendingId)) : 'index.html');
+      window.location.replace(pendingId ? (PORTAL_URL + '?project=' + encodeURIComponent(pendingId)) : PORTAL_URL);
       return false;
     }
 
@@ -732,7 +733,7 @@
           verifyServerSession().catch(function () {});
         } else {
           clearSession();
-          window.location.replace('index.html');
+          window.location.replace(PORTAL_URL);
         }
       }
     });

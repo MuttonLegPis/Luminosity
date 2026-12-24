@@ -808,7 +808,7 @@
         if (window.LuminosityAuth && typeof window.LuminosityAuth.logout === 'function') {
           await window.LuminosityAuth.logout({ unsubscribePush: true });
         } else {
-          window.location.replace('index.html');
+          window.location.replace('/luminosity/login');
         }
       } finally {
         logoutBtn.disabled = false;
@@ -848,7 +848,7 @@
           projectId = sanitizeDeepLinkId(fromUrl);
           params.delete('project');
           const nextSearch = params.toString();
-          const pathname = (window.location && window.location.pathname) || '/tracker';
+          const pathname = (window.location && window.location.pathname) || '/luminosity/tracker';
           const hash = (window.location && window.location.hash) || '';
           const nextUrl = pathname + (nextSearch ? ('?' + nextSearch) : '') + hash;
           if (window.history && typeof window.history.replaceState === 'function') {
