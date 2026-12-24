@@ -10,17 +10,17 @@ Requirements for the Web Push device notifications milestone. Each maps to roadm
 
 ### Core Web Push Infrastructure
 
-- [ ] **PUSH-01**: Service worker (`sw.js`) registered at root scope handles `push`, `notificationclick`, and `pushsubscriptionchange`, calling `registration.showNotification()` inside `event.waitUntil()` with short TTL so closed-app/background delivery works on supported platforms (including Web App Manifest support for iOS Home Screen install)
-- [ ] **PUSH-02**: VAPID-authenticated serverless subscription and send pipeline reads VAPID keys from environment variables (never hardcoded) and stores one `public.push_subscriptions` row per browser/device endpoint scoped by `user_id` with strict `auth.uid() = user_id` PostgreSQL RLS
-- [ ] **PUSH-03**: Multi-device fan-out sends notifications to all active subscriptions for a user, isolates per-device failures, reconciles local vs server subscriptions on load/tray open, and automatically prunes expired endpoints returning `404`/`410`
-- [ ] **PUSH-04**: Logout unsubscribes the current browser/device and deletes its server subscription row before clearing local caches; notification payloads remain privacy-safe (project title + generic due/overdue wording, no client contact details or raw financial amounts by default, under 4 KB)
+- [x] **PUSH-01**: Service worker (`sw.js`) registered at root scope handles `push`, `notificationclick`, and `pushsubscriptionchange`, calling `registration.showNotification()` inside `event.waitUntil()` with short TTL so closed-app/background delivery works on supported platforms (including Web App Manifest support for iOS Home Screen install)
+- [x] **PUSH-02**: VAPID-authenticated serverless subscription and send pipeline reads VAPID keys from environment variables (never hardcoded) and stores one `public.push_subscriptions` row per browser/device endpoint scoped by `user_id` with strict `auth.uid() = user_id` PostgreSQL RLS
+- [x] **PUSH-03**: Multi-device fan-out sends notifications to all active subscriptions for a user, isolates per-device failures, reconciles local vs server subscriptions on load/tray open, and automatically prunes expired endpoints returning `404`/`410`
+- [x] **PUSH-04**: Logout unsubscribes the current browser/device and deletes its server subscription row before clearing local caches; notification payloads remain privacy-safe (project title + generic due/overdue wording, no client contact details or raw financial amounts by default, under 4 KB)
 
 ### Reminders Tray Controls & Preferences
 
 - [ ] **PREF-01**: User can enable or disable notifications for the current device via a master toggle in the Reminders bell/tray, requesting browser permission only from a direct user gesture and displaying ON only when permission is granted, an active `PushSubscription` exists, and server registration succeeded
 - [ ] **PREF-02**: Reminders tray accurately renders all permission and availability states (`default`, `granted-not-enabled`, `enabled`, `denied`, `unsupported`, iOS needs Home Screen install, and server/reconnect error) with actionable guidance and never auto-prompts on page load
-- [ ] **PREF-03**: User can independently toggle **Shoot & Delivery Reminders** and **Payment / Invoice Due** alerts (user-level preferences, default ON once enabled, persisted in cloud alongside detected IANA timezone and enforced server-side)
-- [ ] **PREF-04**: User can click **Send Test Notification** in the Reminders tray to trigger a real server push (bypassing type toggles and daily dedupe) and receive accurate feedback on sent device count or clear failure/zero-subscription errors
+- [x] **PREF-03**: User can independently toggle **Shoot & Delivery Reminders** and **Payment / Invoice Due** alerts (user-level preferences, default ON once enabled, persisted in cloud alongside detected IANA timezone and enforced server-side)
+- [x] **PREF-04**: User can click **Send Test Notification** in the Reminders tray to trigger a real server push (bypassing type toggles and daily dedupe) and receive accurate feedback on sent device count or clear failure/zero-subscription errors
 
 ### Daily Scheduled Server Dispatch
 
@@ -71,14 +71,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PUSH-01 | Phase 5 | Gaps Found |
-| PUSH-02 | Phase 5 | Gaps Found |
-| PUSH-03 | Phase 5 | Gaps Found |
-| PUSH-04 | Phase 5 | Gaps Found |
+| PUSH-01 | Phase 5 | Complete |
+| PUSH-02 | Phase 5 | Complete |
+| PUSH-03 | Phase 5 | Complete |
+| PUSH-04 | Phase 5 | Complete |
 | PREF-01 | Phase 6 | Pending |
 | PREF-02 | Phase 6 | Pending |
-| PREF-03 | Phase 6 | Pending |
-| PREF-04 | Phase 6 | Pending |
+| PREF-03 | Phase 6 | Complete |
+| PREF-04 | Phase 6 | Complete |
 | DISP-01 | Phase 7 | Pending |
 | DISP-02 | Phase 7 | Pending |
 | DISP-03 | Phase 7 | Pending |

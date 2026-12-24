@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v0.1.1
 milestone_name: alpha 0.1.1
-current_phase: 6
+current_phase: 06
 current_phase_name: Reminders Tray Opt-In, Preferences & Test Notifications
-status: planning
-stopped_at: Phase 6 context gathered
-last_updated: "2026-12-23T18:46:45.668Z"
+status: verifying
+stopped_at: Completed 06-03-PLAN.md
+last_updated: "2026-12-24T03:40:23.514Z"
 last_activity: 2026-12-24
-last_activity_desc: Phase 05 complete, transitioned to Phase 6
-state_head: 250261d42fcc86d20aa60854090e8699881304f4
+last_activity_desc: Phase 06 execution started
+state_head: 06caa2a99e0ac0fc59fa936e645c0448ed8d2bf4
 progress:
   total_phases: 3
   completed_phases: 1
-  total_plans: 6
-  completed_plans: 6
+  total_plans: 9
+  completed_plans: 9
   percent: 33
 ---
 
@@ -25,14 +25,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-23)
 
 **Core value:** Each studio user can securely log in to manage their own projects, clients, payments, expenses, and invoices reliably across desktop and mobile without data loss, leaks, or sync corruption.
-**Current focus:** Phase 05 — Web Push Foundation, Schema & VAPID Delivery Pipeline
+**Current focus:** Phase 06 — Reminders Tray Opt-In, Preferences & Test Notifications
 
 ## Current Position
 
-Phase: 6 — Reminders Tray Opt-In, Preferences & Test Notifications
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-24 — Phase 05 complete, transitioned to Phase 6
+Phase: 06 (Reminders Tray Opt-In, Preferences & Test Notifications) — EXECUTING
+Plan: 3 of 3
+Status: Phase complete — ready for verification
+Last activity: 2026-12-24 — Phase 06 execution started
 
 
 ## Performance Metrics
@@ -78,6 +78,7 @@ Last activity: 2026-12-24 — Phase 05 complete, transitioned to Phase 6
 | Phase 05 P04 | 4min | 3 tasks | 6 files |
 | Phase 05 P05 | 4min | 3 tasks | 5 files |
 | Phase 05 P06 | 2min | 3 tasks | 7 files |
+| Phase 06 P03 | 2min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -131,6 +132,8 @@ Recent decisions affecting current work:
 - [Phase 05]: Reject parsed.pathname.startsWith('//') and re-verify normalized URL origin against sentinel in sw.js and api/_lib/push.js (CR-01)
 - [Phase 05]: Anchor chk_push_subscriptions_endpoint_https private-host exclusions to host boundaries and reject control/whitespace/empty DNS labels in parity with validateSubscriptionInput() (WR-01, WR-02)
 - [Phase 05]: Validate SUPABASE_SERVICE_ROLE_KEY up front in authenticateRequest() returning HTTP 500 and remove dead post-auth guard in api/push/subscriptions.js (IN-01)
+- [Phase 06]: Sync detected IANA timezone on both initOnBoot() and tray open (deduplicated once per user session) so Phase 7 has timezone data for any user
+- [Phase 06]: Hydrate per-type push preferences on tray open and post-enable, guarding each toggle with per-key in-flight state and revert-on-failure
 
 ### Pending Todos
 
@@ -154,9 +157,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-23T18:46:45.559Z
-Stopped at: Phase 6 context gathered
-Resume file: D:/Codespace/Luminosity/.planning/phases/06-reminders-tray-opt-in-preferences-test-notifications/06-CONTEXT.md
+Last session: 2026-12-24T03:40:23.332Z
+Stopped at: Completed 06-03-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 

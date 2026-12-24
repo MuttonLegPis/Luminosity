@@ -23,7 +23,7 @@ Archive: [v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md) · [v1.0-REQUIREMENTS.md]
 
 **Milestone Goal:** Add real device Web Push notifications for shoot/delivery reminders and overdue project balances, delivered even when Luminosity is closed.
 
-- [ ] **Phase 5: Web Push Foundation, Schema & VAPID Delivery Pipeline** - Root service worker, Web App Manifest, RLS-protected `push_subscriptions` schema, VAPID serverless fan-out with `404`/`410` pruning, and logout/privacy safeguards
+- [x] **Phase 5: Web Push Foundation, Schema & VAPID Delivery Pipeline** - Root service worker, Web App Manifest, RLS-protected `push_subscriptions` schema, VAPID serverless fan-out with `404`/`410` pruning, and logout/privacy safeguards (completed 2026-12-24)
 - [ ] **Phase 6: Reminders Tray Opt-In, Preferences & Test Notifications** - Reminders bell/tray device opt-in state machine, persisted per-type toggles and timezone, and real Send Test Notification workflow
 - [ ] **Phase 7: Daily Scheduled Dispatch & Notification Deep-Linking** - Daily Vercel scheduled dispatcher for shoot/delivery and unpaid overdue alerts with timezone idempotency, plus Tracker notification click deep-linking
 
@@ -39,7 +39,7 @@ Archive: [v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md) · [v1.0-REQUIREMENTS.md]
   2. Authenticated users can register and delete browser push subscriptions via serverless endpoints backed by `public.push_subscriptions` with `auth.uid() = user_id` RLS, reading VAPID keys strictly from environment variables (never hardcoded in client or server source).
   3. Sending a notification to a user fans out across every active browser/device endpoint independently so one failed endpoint never blocks others, while `404`/`410` responses automatically prune stale rows and client boot/tray open reconciles local vs server registration.
   4. Logging out of Luminosity unsubscribes the current browser/device and removes its server subscription row before clearing local caches, and default payloads exclude client PII and raw financial balances while staying well under 4 KB.
-**Plans**: 6/6 plans executed (3 gap-closure plans added)
+**Plans**: 6/6 plans complete (3 gap-closure plans added)
 
 Plans:
 **Wave 1**
@@ -68,7 +68,10 @@ Plans:
   2. The Reminders tray clearly distinguishes and guides users through every state (`default`, `granted-not-enabled`, `enabled`, `denied`, `unsupported`, iOS needs Home Screen install, and server/reconnect error) without ever prompting automatically on page load.
   3. Users can independently toggle **Shoot & Delivery Reminders** and **Payment / Invoice Due** alerts (default ON once enabled), with preferences and detected browser IANA timezone persisted per user in cloud storage and enforced server-side.
   4. Clicking **Send Test Notification** dispatches a real push through the server (bypassing type toggles and daily dedupe), debounces while in flight, and reports accurate sent device count or a clear failure/zero-subscription error.
-**Plans**: TBD
+**Plans**: 3/3 plans executed
+- [x] 06-01-PLAN.md
+- [x] 06-02-PLAN.md
+- [x] 06-03-PLAN.md
 
 **UI hint**: yes
 
@@ -98,6 +101,6 @@ Phases execute in numeric order: 5 → 6 → 7
 | 2. Sync Reliability, Performance & Hardening | v1.0 | 2/2 | Complete | 2026-12-17 |
 | 3. Client Directory & Shoot Reminders | v1.0 | 3/3 | Complete | 2026-12-17 |
 | 4. Mobile Experience, Navigation Flow & Audio Feedback | v1.0 | 3/3 | Complete | 2026-12-18 |
-| 5. Web Push Foundation, Schema & VAPID Delivery Pipeline | v0.1.1 | 6/6 | In Progress | - |
-| 6. Reminders Tray Opt-In, Preferences & Test Notifications | v0.1.1 | 0/TBD | Not started | - |
+| 5. Web Push Foundation, Schema & VAPID Delivery Pipeline | v0.1.1 | 6/6 | Complete    | 2026-12-24 |
+| 6. Reminders Tray Opt-In, Preferences & Test Notifications | v0.1.1 | 3/3 | In Progress | - |
 | 7. Daily Scheduled Dispatch & Notification Deep-Linking | v0.1.1 | 0/TBD | Not started | - |
