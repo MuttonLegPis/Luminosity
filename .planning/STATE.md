@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v0.1.2
 milestone_name: Subfolder Migration, Restructure, Landing Page & Polish
-current_phase: 09
-current_phase_name: Push & KV Tech-Debt Fixes & Legacy SW Cleanup
-status: executing
-stopped_at: Phase 8 complete, ready to plan Phase 9
-last_updated: "2026-12-24T07:34:46.835Z"
+current_phase: 10
+current_phase_name: Root Landing Page & Documentation Rewrite
+status: planning
+stopped_at: Phase 9 complete, ready to plan Phase 10
+last_updated: "2026-12-24T07:47:37.850Z"
 last_activity: 2026-12-24
-last_activity_desc: Phase 8 complete, transitioned to Phase 9
-state_head: 98ef890d7fa8fbeca83e8603f8b4b49e6cde6bbf
+last_activity_desc: Phase 9 complete, transitioned to Phase 10
+state_head: b48ab02901239cb73c468f352c3beffd6b91e345
 progress:
   total_phases: 3
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 5
-  completed_plans: 3
-  percent: 33
+  completed_plans: 5
+  percent: 67
 ---
 
 # Project State
@@ -25,21 +25,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-24)
 
 **Core value:** Each studio user can securely log in to manage their own projects, clients, payments, expenses, and invoices reliably across desktop and mobile without data loss, leaks, or sync corruption.
-**Current focus:** Phase 08 — Subfolder Migration, Domain Restructure & Edge Routing
+**Current focus:** Phase 09 — Push & KV Tech-Debt Fixes & Legacy SW Cleanup
 
 ## Current Position
 
-Phase: 09 (Push & KV Tech-Debt Fixes & Legacy SW Cleanup) — READY TO EXECUTE
+Phase: 10 — Root Landing Page & Documentation Rewrite
 Plan: Not started
-Status: Ready to execute
-Last activity: 2026-12-24 — Phase 8 complete, transitioned to Phase 9
+Status: Ready to plan
+Last activity: 2026-12-24 — Phase 9 complete, transitioned to Phase 10
 
-Progress: [███░░░░░░░] 33% (0/3 v0.1.2 phases complete)
+Progress: [███████░░░] 67% (0/3 v0.1.2 phases complete)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 27
+- Total plans completed: 29
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -55,6 +55,7 @@ Progress: [███░░░░░░░] 33% (0/3 v0.1.2 phases complete)
 | 06 | 5 | - | - |
 | 07 | 2 | - | - |
 | 8 | 3 | - | - |
+| 9 | 2 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -121,7 +122,7 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-24T06:54:13.778Z
-Stopped at: Phase 8 complete, ready to plan Phase 9
+Stopped at: Phase 9 complete, ready to plan Phase 10
 Resume file: .planning/phases/08-subfolder-migration-domain-restructure-edge-routing/08-CONTEXT.md
 
 ## Operator Next Steps

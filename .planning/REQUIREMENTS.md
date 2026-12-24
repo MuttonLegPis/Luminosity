@@ -19,10 +19,10 @@ Requirements for milestone v0.1.2. Each maps to roadmap phases.
 
 ### Push & KV Tech-Debt Fixes
 
-- [ ] **DEBT-01**: Full studio backup restore (`replace_invoice_kv(..., p_replace_existing => true)`) preserves `push:prefs` and `reminders:prefs` across all three persistence layers (`database/schema.sql` RPC, `db.js` localStorage wipe loop, and `db.js` fallback REST delete), verified by automated tests.
-- [ ] **DEBT-02**: Passive `401` refresh-token expiry in `auth.js` preserves `luminosity:pending_project_id` and forwards `?project=<id>` across re-login, while explicit logout and `403` disabled-account revocation continue clearing `luminosity:pending_project_id` to prevent shared-device leakage, verified by automated tests.
-- [ ] **DEBT-03**: Warm-tab `luminosity/sw.js` `notificationclick` focuses the open Tracker tab and delivers `postMessage` without calling `trackerClient.navigate(targetUrl)` when `postMessage` succeeds (keeping the `navigate()` fallback only when `postMessage` fails), verified by automated tests.
-- [ ] **DEBT-04**: Push client initialization queries `getRegistration('/luminosity/')` strictly and performs a one-time cleanup of any legacy root `/sw.js` registration (`scope === origin + '/'`) so existing v0.1.1 users do not carry ghost duplicate Service Workers.
+- [x] **DEBT-01**: Full studio backup restore (`replace_invoice_kv(..., p_replace_existing => true)`) preserves `push:prefs` and `reminders:prefs` across all three persistence layers (`database/schema.sql` RPC, `db.js` localStorage wipe loop, and `db.js` fallback REST delete), verified by automated tests.
+- [x] **DEBT-02**: Passive `401` refresh-token expiry in `auth.js` preserves `luminosity:pending_project_id` and forwards `?project=<id>` across re-login, while explicit logout and `403` disabled-account revocation continue clearing `luminosity:pending_project_id` to prevent shared-device leakage, verified by automated tests.
+- [x] **DEBT-03**: Warm-tab `luminosity/sw.js` `notificationclick` focuses the open Tracker tab and delivers `postMessage` without calling `trackerClient.navigate(targetUrl)` when `postMessage` succeeds (keeping the `navigate()` fallback only when `postMessage` fails), verified by automated tests.
+- [x] **DEBT-04**: Push client initialization queries `getRegistration('/luminosity/')` strictly and performs a one-time cleanup of any legacy root `/sw.js` registration (`scope === origin + '/'`) so existing v0.1.1 users do not carry ghost duplicate Service Workers.
 
 ### Root Landing Page
 
@@ -67,10 +67,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MIGR-04 | Phase 8 | Complete |
 | MIGR-05 | Phase 8 | Complete |
 | MIGR-06 | Phase 8 | Complete |
-| DEBT-01 | Phase 9 | Pending |
-| DEBT-02 | Phase 9 | Pending |
-| DEBT-03 | Phase 9 | Pending |
-| DEBT-04 | Phase 9 | Pending |
+| DEBT-01 | Phase 9 | Complete |
+| DEBT-02 | Phase 9 | Complete |
+| DEBT-03 | Phase 9 | Complete |
+| DEBT-04 | Phase 9 | Complete |
 | LAND-01 | Phase 10 | Pending |
 | LAND-02 | Phase 10 | Pending |
 | DOCS-01 | Phase 8 | Complete |
