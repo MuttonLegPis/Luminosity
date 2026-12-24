@@ -1,11 +1,12 @@
 // Vercel Serverless Function: Authenticated Web Push Reminder Preferences
 //
 // Persists per-user notification preferences in public.studio_kv under
-// (user_id, key = 'reminders:prefs') as a JSON string containing
-// { shoot, payment, timezone, updatedAt } (preserving any existing keys
-// such as dismissed reminder entries written by the tracker client).
-// The Phase 7 scheduled push dispatcher reads this exact same studio_kv key
-// using the Supabase service role to enforce per-type opt-outs and timezones.
+// (user_id, key = 'push:prefs') as a JSON string containing
+// { shoot, payment, timezone, updatedAt }.
+// Intentionally isolated from assets/js/tracker-state.js's 'reminders:prefs'
+// key ({ leadDays, dismissed }) to avoid client full-row overwrites.
+// The Phase 7 scheduled push dispatcher reads 'push:prefs' using the
+// Supabase service role to enforce per-type opt-outs and IANA timezones.
 'use strict';
 
 const {
@@ -15,7 +16,7 @@ const {
   authenticateRequest
 } = require('../_lib/auth');
 
-const PREFS_KV_KEY = 'reminders:prefs';
+const PREFS_KV_KEY = 'push:prefs';
 const MAX_TIMEZONE_LENGTH = 128;
 const MAX_PREFS_VALUE_BYTES = 16384;
 
@@ -133,7 +134,7 @@ async function handlePut(req, res, auth, fetchImpl) {
   const currentPublic = toPublicPrefs(existing);
   const nowIso = new Date().toISOString();
 
-  // Preserve unrelated fields (e.g. dismissed reminders) stored under reminders:prefs
+  // Preserve any existing or forward-compatible fields stored under 'push:prefs'
   const nextStored = Object.assign({}, existing, {
     shoot: Object.prototype.hasOwnProperty.call(validation.patch, 'shoot')
       ? validation.patch.shoot
