@@ -11,6 +11,8 @@
   const SESSION_STORAGE_KEY = 'luminosity:auth_session';
   const LEGACY_SESSION_KEY = 'luminosity:authenticated';
   const ACTIVE_USER_LS_KEY = 'luminosity:active_user_id';
+  const PENDING_PROJECT_KEY = 'luminosity:pending_project_id';
+  const SAFE_PROJECT_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
   const USER_STORAGE_PREFIX = 'luminosity:u:';
   const EXPIRY_SKEW_SECONDS = 30;
   const REFRESH_LEAD_SECONDS = 60;
@@ -448,6 +450,8 @@
     const session = getSession();
     const shouldUnsubscribePush = Boolean(options && options.unsubscribePush === true);
 
+    clearPendingProject();
+
     if (
       shouldUnsubscribePush &&
       window.LuminosityPush &&
@@ -633,6 +637,58 @@
     }
   }
 
+  function sanitizePendingProjectId(raw) {
+    if (typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    return SAFE_PROJECT_ID_RE.test(trimmed) ? trimmed : '';
+  }
+
+  function readPendingProjectFromUrl() {
+    try {
+      const search = (window.location && typeof window.location.search === 'string') ? window.location.search : '';
+      if (!search) return '';
+      const params = new URLSearchParams(search);
+      return sanitizePendingProjectId(params.get('project') || '');
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function getPendingProjectId() {
+    const fromUrl = readPendingProjectFromUrl();
+    if (fromUrl) return fromUrl;
+    try {
+      return sanitizePendingProjectId(window.localStorage ? window.localStorage.getItem(PENDING_PROJECT_KEY) : '');
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function capturePendingProjectFromUrl() {
+    const fromUrl = readPendingProjectFromUrl();
+    if (fromUrl) {
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(PENDING_PROJECT_KEY, fromUrl);
+        }
+      } catch (_) {
+        // Ignore storage failures in restricted contexts
+      }
+      return fromUrl;
+    }
+    return getPendingProjectId();
+  }
+
+  function clearPendingProject() {
+    try {
+      if (window.localStorage) {
+        window.localStorage.removeItem(PENDING_PROJECT_KEY);
+      }
+    } catch (_) {
+      // Ignore storage failures in restricted contexts
+    }
+  }
+
   /**
    * Synchronously enforce an active session before protected workspace content paints,
    * and guard against browser back-forward cache restoration.
@@ -652,15 +708,17 @@
             if (current && current.refresh_token) {
               verifyServerSession().catch(function () {});
             } else {
+              const pendingId = capturePendingProjectFromUrl();
               clearSession();
-              window.location.replace('index.html');
+              window.location.replace(pendingId ? ('index.html?project=' + encodeURIComponent(pendingId)) : 'index.html');
             }
           }
         });
         return true;
       }
+      const pendingId = capturePendingProjectFromUrl();
       clearSession();
-      window.location.replace('index.html');
+      window.location.replace(pendingId ? ('index.html?project=' + encodeURIComponent(pendingId)) : 'index.html');
       return false;
     }
 
@@ -696,6 +754,9 @@
     verifyServerSession: verifyServerSession,
     clearSession: clearSession,
     clearUserCache: clearUserCache,
-    ensureUserCacheIsolation: ensureUserCacheIsolation
+    ensureUserCacheIsolation: ensureUserCacheIsolation,
+    capturePendingProjectFromUrl: capturePendingProjectFromUrl,
+    getPendingProjectId: getPendingProjectId,
+    clearPendingProject: clearPendingProject
   };
 })(window);

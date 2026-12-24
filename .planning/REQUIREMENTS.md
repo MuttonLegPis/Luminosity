@@ -24,14 +24,14 @@ Requirements for the Web Push device notifications milestone. Each maps to roadm
 
 ### Daily Scheduled Server Dispatch
 
-- [ ] **DISP-01**: Scheduled serverless dispatcher (Vercel Cron / Schedule) evaluates **Shoot & Delivery Reminders** matching existing tray classification (non-completed projects, `startDate` if today/future else `endDate`, overdue or within user's lead-time days, skipping `dismissed[projectId] === targetDate`)
-- [ ] **DISP-02**: Scheduled serverless dispatcher evaluates **Payment / Invoice Due** alerts for projects where `endDate <= today` (falling back to `startDate`) and remaining balance `> 0` (`max(0, fee - sum(paymentRecords.amount))`), including completed-but-unpaid projects and excluding undated projects, repeating daily until resolved
-- [ ] **DISP-03**: Dispatcher computes "today" in each user's stored IANA timezone, enforces daily idempotency per `(user_id, project_id, alert_type, local_date)` to prevent duplicate sends across retries, skips disabled accounts (`studio_profiles.is_active = false`), and coalesces repeats using a per-item notification `tag`
+- [x] **DISP-01**: Scheduled serverless dispatcher (Vercel Cron / Schedule) evaluates **Shoot & Delivery Reminders** matching existing tray classification (non-completed projects, `startDate` if today/future else `endDate`, overdue or within user's lead-time days, skipping `dismissed[projectId] === targetDate`)
+- [x] **DISP-02**: Scheduled serverless dispatcher evaluates **Payment / Invoice Due** alerts for projects where `endDate <= today` (falling back to `startDate`) and remaining balance `> 0` (`max(0, fee - sum(paymentRecords.amount))`), including completed-but-unpaid projects and excluding undated projects, repeating daily until resolved
+- [x] **DISP-03**: Dispatcher computes "today" in each user's stored IANA timezone, enforces daily idempotency per `(user_id, project_id, alert_type, local_date)` to prevent duplicate sends across retries, skips disabled accounts (`studio_profiles.is_active = false`), and coalesces repeats using a per-item notification `tag`
 
 ### Notification Deep-Linking
 
-- [ ] **NAV-01**: Clicking a notification closes it and focuses an existing Tracker window or opens `/tracker?project=<id>` focused on the relevant project (clicking a test notification opens Tracker without a specific project)
-- [ ] **NAV-02**: Cold-start notification clicks preserve the target project across login (including iOS Home Screen fallback), display a clear toast if the project was deleted or missing, and never auto-acknowledge reminders on click
+- [x] **NAV-01**: Clicking a notification closes it and focuses an existing Tracker window or opens `/tracker?project=<id>` focused on the relevant project (clicking a test notification opens Tracker without a specific project)
+- [x] **NAV-02**: Cold-start notification clicks preserve the target project across login (including iOS Home Screen fallback), display a clear toast if the project was deleted or missing, and never auto-acknowledge reminders on click
 
 ## Future Requirements
 
@@ -79,11 +79,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PREF-02 | Phase 6 | Complete |
 | PREF-03 | Phase 6 | Complete |
 | PREF-04 | Phase 6 | Complete |
-| DISP-01 | Phase 7 | Pending |
-| DISP-02 | Phase 7 | Pending |
-| DISP-03 | Phase 7 | Pending |
-| NAV-01 | Phase 7 | Pending |
-| NAV-02 | Phase 7 | Pending |
+| DISP-01 | Phase 7 | Complete |
+| DISP-02 | Phase 7 | Complete |
+| DISP-03 | Phase 7 | Complete |
+| NAV-01 | Phase 7 | Complete |
+| NAV-02 | Phase 7 | Complete |
 
 **Coverage:**
 - v0.1.1 requirements: 13 total

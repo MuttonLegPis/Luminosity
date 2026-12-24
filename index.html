@@ -719,7 +719,12 @@
   });
 
   window.addEventListener('pageshow', function() {
-    if (window.LuminosityAuth) window.LuminosityAuth.clearSession();
+    if (window.LuminosityAuth) {
+      window.LuminosityAuth.clearSession();
+      if (typeof window.LuminosityAuth.capturePendingProjectFromUrl === 'function') {
+        window.LuminosityAuth.capturePendingProjectFromUrl();
+      }
+    }
     isNavigating = false;
     setVerifyingState(false);
     loginBtn.classList.remove('authenticating');
@@ -814,7 +819,12 @@
 
     // 6. Seamless Delivery into Project Tracker (1280ms)
     setTimeout(() => {
-      window.location.href = 'tracker.html';
+      const pendingProjectId = (window.LuminosityAuth && typeof window.LuminosityAuth.getPendingProjectId === 'function')
+        ? window.LuminosityAuth.getPendingProjectId()
+        : '';
+      window.location.href = pendingProjectId
+        ? ('tracker.html?project=' + encodeURIComponent(pendingProjectId))
+        : 'tracker.html';
     }, 1280);
   };
 

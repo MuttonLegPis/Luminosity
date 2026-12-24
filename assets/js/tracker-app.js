@@ -816,6 +816,95 @@
     });
   }
 
+  const SAFE_DEEPLINK_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+  const PENDING_PROJECT_LS_KEY = 'luminosity:pending_project_id';
+  let trackerProjectsLoaded = false;
+  let queuedDeepLink = null;
+
+  function sanitizeDeepLinkId(raw) {
+    if (typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    return SAFE_DEEPLINK_ID_RE.test(trimmed) ? trimmed : '';
+  }
+
+  function clearPendingDeepLinkStorage() {
+    try {
+      if (window.LuminosityAuth && typeof window.LuminosityAuth.clearPendingProject === 'function') {
+        window.LuminosityAuth.clearPendingProject();
+      } else if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(PENDING_PROJECT_LS_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function consumePendingDeepLinkProject() {
+    let projectId = '';
+    try {
+      const search = (window.location && typeof window.location.search === 'string') ? window.location.search : '';
+      if (search) {
+        const params = new URLSearchParams(search);
+        const fromUrl = params.get('project');
+        if (fromUrl !== null) {
+          projectId = sanitizeDeepLinkId(fromUrl);
+          params.delete('project');
+          const nextSearch = params.toString();
+          const pathname = (window.location && window.location.pathname) || '/tracker';
+          const hash = (window.location && window.location.hash) || '';
+          const nextUrl = pathname + (nextSearch ? ('?' + nextSearch) : '') + hash;
+          if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState(null, '', nextUrl);
+          }
+        }
+      }
+    } catch (_) {}
+
+    if (!projectId) {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          projectId = sanitizeDeepLinkId(localStorage.getItem(PENDING_PROJECT_LS_KEY) || '');
+        }
+      } catch (_) {}
+    }
+
+    clearPendingDeepLinkStorage();
+    return projectId;
+  }
+
+  function openDeepLinkedProject(projectId, alertType) {
+    if (alertType === 'test') return false;
+    const safeId = sanitizeDeepLinkId(projectId);
+    if (!safeId) return false;
+
+    if (!trackerProjectsLoaded) {
+      queuedDeepLink = { projectId: safeId, alertType: alertType || '' };
+      return false;
+    }
+
+    const found = Array.isArray(state.projects)
+      ? state.projects.find(p => p && p.id === safeId)
+      : null;
+
+    if (!found) {
+      showToast('That project is no longer available.', 'error');
+      return false;
+    }
+
+    if (typeof window.openEditProject === 'function') {
+      window.openEditProject(safeId);
+      return true;
+    }
+    return false;
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.serviceWorker && typeof navigator.serviceWorker.addEventListener === 'function') {
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      const data = event && event.data;
+      if (!data || data.type !== 'luminosity:notification-click') return;
+      clearPendingDeepLinkStorage();
+      openDeepLinkedProject(data.projectId, data.alertType);
+    });
+  }
+
   // Automatic Cloud Fetch & Instant Boot on Login / Page Load
   async function bootTracker() {
     if (window.LuminosityAuth && typeof window.LuminosityAuth.ensureUserCacheIsolation === 'function') {
@@ -891,11 +980,26 @@
     ]);
     renderAll();
 
+    trackerProjectsLoaded = true;
+    const pendingFromQueue = queuedDeepLink;
+    queuedDeepLink = null;
+    if (pendingFromQueue && pendingFromQueue.projectId) {
+      consumePendingDeepLinkProject();
+      openDeepLinkedProject(pendingFromQueue.projectId, pendingFromQueue.alertType);
+    } else {
+      const pendingId = consumePendingDeepLinkProject();
+      if (pendingId) {
+        openDeepLinkedProject(pendingId, '');
+      }
+    }
+
     if (window.LuminosityPush && typeof window.LuminosityPush.initOnBoot === 'function') {
       window.LuminosityPush.initOnBoot().catch(() => {});
     }
   }
 
+  T.consumePendingDeepLinkProject = consumePendingDeepLinkProject;
+  T.openDeepLinkedProject = openDeepLinkedProject;
   T.bootTracker = bootTracker;
 
   if (state.hasManualViewSelection && typeof persistActiveView === 'function') {
