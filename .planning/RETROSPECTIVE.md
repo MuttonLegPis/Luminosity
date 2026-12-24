@@ -39,6 +39,39 @@
 
 ---
 
+## Milestone: v0.1.1 — alpha 0.1.1
+
+**Shipped:** 2026-12-24
+**Phases:** 3 | **Plans:** 13 | **Tasks:** 22
+
+### What Was Built
+- **Phase 5 (Web Push Foundation & VAPID Pipeline):** Added CommonJS `web-push@^3.6.7`, RLS-protected `public.push_subscriptions` schema with host-boundary-anchored HTTPS `CHECK` constraints, `/api/push/subscriptions` CRUD with 20-device cap and cross-user cleanup, `/api/_lib/push.js` multi-device fan-out (`Promise.allSettled`, `TTL: 86400`, `404`/`410` auto-pruning, 3850B plaintext ceiling), root push-only `sw.js`, dark-theme "L" monogram PWA icon set + `manifest.webmanifest`, and `assets/js/push.js` with ordered logout/`403`/shared-device cleanup.
+- **Phase 6 (Reminders Tray Opt-In, Preferences & Test Notifications):** Built the 7-state pure tray mapper (`assets/js/push-tray-state.js`), optimistic master device toggle with inline error/retry and bell dot indicator, isolated `push:prefs` `studio_kv` storage with `/api/push/preferences` (per-type toggles + IANA timezone sync), `/api/push/test` with 5s cooldown, and actionable `PGRST205` schema-missing / Brave guidance.
+- **Phase 7 (Daily Scheduled Dispatch & Notification Deep-Linking):** Added service-role `public.push_dispatch_log` idempotency schema, `api/_lib/push-dispatch.js` (exact Shoot & Delivery parity + overdue unpaid Payment alerts), `CRON_SECRET`-authenticated `/api/push/dispatch` scheduled daily at `0 8 * * *` in `vercel.json`, and warm-tab + cold-start `?project=<id>` deep-linking with iOS Home Screen `localStorage` fallback and deleted-project toast handling.
+
+### What Worked
+- Dedicated Node `node --test` suites (`tests/push-*.test.cjs`, growing to 102/102 passing tests) verified Service Worker VM dispatch, SSRF/open-redirect adversarial URLs, JS/SQL regex parity, RFC 8291 encrypted payload sizes, and UI tray states deterministically.
+- Gap-closure waves (`05-04`–`05-06`, `06-04`–`06-05`) caught and closed subtle edge cases (WHATWG dot-segment open redirects, unowned shared-device subscriptions, iOS tray state priority, `saveReminderPrefs()` clobbering `push:prefs`, and `PGRST205` schema diagnostics) before shipping.
+
+### What Was Inefficient
+- Later phases modifying Phase 5 files (`api/_lib/push.js`, `assets/js/push.js`, `assets/js/auth.js`, `supabase-schema.sql`) invalidated Phase 5's `covered_digest`, requiring a re-verification pass at milestone closeout.
+- Live Supabase schema migration (`public.push_subscriptions`) was initially unapplied during Phase 6 localhost UAT, surfacing as a generic 502 until `06-05` added explicit `PGRST205` -> 503 diagnostics.
+
+### Patterns Established
+- Strict WHATWG same-origin URL sanitization in both `sw.js` and `api/_lib/push.js` (rejecting control chars, backslashes, and dot-segment `//` collapses).
+- Isolated `studio_kv` keys (`push:prefs` separate from `reminders:prefs`) so client-side reminder mutations never clobber server-enforced push settings.
+- Service-role-only idempotency tables (`public.push_dispatch_log`) with composite PKs and transient-only slot release on zero-sent delivery failures.
+
+### Key Lessons
+1. Always surface missing-schema (`PGRST205`) errors distinctly from generic upstream 502s so live deployment setup mistakes are immediately actionable.
+2. Separate `push:prefs` from `reminders:prefs` in KV storage whenever both client UI and server cron jobs mutate/read preferences independently.
+3. Re-verify shared-file phases (`covered_digest`) and keep `.planning/debug/` sessions closed as soon as gap-closure plans resolve them.
+
+### Cost Observations
+- Executed across 3 phases (13 plans, 84 commits, 93 files changed) with automated Node test suites, adversarial code reviews, security audits, and live UAT verification.
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -46,14 +79,17 @@
 | Milestone | Phases | Plans | Key Change |
 |-----------|--------|-------|------------|
 | v1.0 | 4 | 11 | Modularized zero-build IIFE frontend + headless Node VM verification + full review/security/UI gates |
+| v0.1.1 | 3 | 13 | Added `node --test` push regression suite (102 tests), live Supabase/Vercel/iOS UAT, and security-first gap-closure waves |
 
 ### Cumulative Quality
 
 | Milestone | Verification | Zero-Dep Additions | Status |
 |-----------|--------------|-------------------|--------|
-| v1.0 | 25/25 reqs, 38/38 wiring links, 6/6 E2E flows (Node VM + static scans; live Supabase/browser UAT deferred until env setup) | Web Audio synth (`audio.js`), zero runtime npm deps added | Shipped (local git tag `v1.0`) |
+| v1.0 | 25/25 reqs, 38/38 wiring links, 6/6 E2E flows | Web Audio synth (`audio.js`), zero runtime npm deps | Shipped (tag `v0.1.0-alpha`) |
+| v0.1.1 | 13/13 reqs, 102/102 push tests, 3/3 phases verified & UAT passed | `web-push@^3.6.7` (CommonJS serverless) | Shipped (tag `v0.1.1`) |
 
 ### Top Lessons (Verified Across Milestones)
 
-1. Headless Node `vm` harnesses give high-confidence regression testing even in zero-build static vanilla JS repositories.
-2. Pre-boot cache isolation and server-verified JWTs prevent silent cross-user leaks on shared browsers.
+1. Headless Node `vm` and `node --test` harnesses give high-confidence regression testing even in zero-build static vanilla JS repositories.
+2. Pre-boot cache isolation, server-verified JWTs, and shared-device push ownership checks prevent silent cross-user leaks on shared browsers.
+3. Explicit schema/environment diagnostics (`PGRST205`, VAPID config checks) save significant debugging time during live Vercel + Supabase deployments.
