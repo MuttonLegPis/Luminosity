@@ -225,7 +225,7 @@
           img.src = dataUrl;
           img.alt = 'logo';
         } else {
-          img.src = 'assets/images/logo-dark.png';
+          img.src = '/luminosity/images/logo-dark.png';
           img.alt = 'Luminav Logo';
           img.className = 'brand-logo-img';
         }
@@ -1618,7 +1618,7 @@
           flushPromise,
           new Promise(r => setTimeout(r, 380))
         ]);
-        window.location.href = 'tracker.html';
+        window.location.href = '/luminosity/tracker';
       };
 
       async function init() {
@@ -1636,7 +1636,7 @@
               if (window.LuminosityAuth && typeof window.LuminosityAuth.logout === 'function') {
                 await window.LuminosityAuth.logout({ unsubscribePush: true });
               } else {
-                window.location.replace('index.html');
+                window.location.replace('/luminosity/login');
               }
             } finally {
               logoutBtn.disabled = false;
