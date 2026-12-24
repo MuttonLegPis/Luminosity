@@ -341,7 +341,7 @@
       const err = checks[i].error;
       if (err) {
         if (err.code === '42P01' || (err.message && err.message.includes('does not exist'))) {
-          const schemaErr = new Error(`Table "${labels[i]}" not found! Please run supabase-schema.sql in your Supabase SQL Editor.`);
+          const schemaErr = new Error(`Table "${labels[i]}" not found! Please run database/schema.sql in your Supabase SQL Editor.`);
           schemaErr.isSchemaMissing = true;
           throw schemaErr;
         }
@@ -592,7 +592,7 @@
           console.error('Failed to initialize Supabase client:', err);
           state.client = null;
           if (err && err.isSchemaMissing) {
-            setStatus('error', 'Schema missing: run supabase-schema.sql');
+            setStatus('error', 'Schema missing: run database/schema.sql');
           } else {
             setStatus('error', 'Cloud Connection Error: ' + (err?.message || 'Check network/credentials'));
           }

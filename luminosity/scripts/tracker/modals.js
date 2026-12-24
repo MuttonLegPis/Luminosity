@@ -54,7 +54,7 @@
     const curtain = document.getElementById('slideCurtain');
     if (curtain) curtain.classList.add('active');
     setTimeout(() => {
-      window.location.href = 'invoices.html';
+      window.location.href = '/luminosity/invoices';
     }, 360);
   };
 

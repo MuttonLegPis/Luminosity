@@ -4,831 +4,183 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#12100e">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Luminosity">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" sizes="180x180" href="/assets/images/icons/apple-touch-icon-180.png">
-<link rel="icon" type="image/png" sizes="192x192" href="/assets/images/icons/icon-192.png">
-<title>LUMINOSITY — Studio Portal</title>
-<script src="assets/js/auth.js"></script>
-<script src="assets/js/audio.js"></script>
-<script>
-  if (window.LuminosityAuth) window.LuminosityAuth.clearSession();
-</script>
+<meta name="description" content="Luminav Films — Creative &amp; Production Studio. New experience coming soon.">
+<title>Luminav Films — Coming Soon</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&family=Urbanist:wght@400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg-primary: #12100e;
     --bg-surface: #1c1a17;
-    --bg-surface-elevated: #252220;
     --accent: #d9a463;
-    --accent-dark: #b9803c;
     --accent-hover: #e5b47a;
     --accent-dim: rgba(217, 164, 99, 0.16);
-    --accent-glow: rgba(217, 164, 99, 0.45);
     --text-primary: #f5f2eb;
     --text-secondary: #a39c8d;
     --text-muted: #7a7568;
     --border-subtle: rgba(221, 215, 201, 0.12);
-    --border-highlight: #4a453d;
-    --border-accent: rgba(217, 164, 99, 0.5);
-    --font-brand: 'Plus Jakarta Sans', 'Outfit', sans-serif;
-    --font-title: 'Plus Jakarta Sans', 'Outfit', 'Urbanist', sans-serif;
-    --font-mono: 'JetBrains Mono', monospace;
-    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-    --ease-shutter: cubic-bezier(0.76, 0, 0.24, 1);
-    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --border-accent: rgba(217, 164, 99, 0.45);
   }
 
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  
-  html, body {
-    width: 100%;
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html,
+  body {
     min-height: 100dvh;
-    overflow-x: hidden;
-    overflow-y: auto;
     background-color: var(--bg-primary);
     color: var(--text-primary);
-    font-family: var(--font-title);
-    user-select: none;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
 
-  /* ---- BACKGROUND CANVAS & AMBIENT AURA ---- */
-  .ambient-backdrop {
-    position: fixed; inset: 0;
-    pointer-events: none; overflow: hidden;
-    z-index: 1;
-  }
-  #bgCanvas {
-    position: fixed; inset: 0; width: 100vw; height: 100dvh;
-    max-width: 100vw; max-height: 100dvh;
-    z-index: 1; pointer-events: none;
-  }
-  .ambient-glow-1 {
-    position: fixed; top: -20%; left: -10%; width: 70vw; height: 70vw;
-    background: radial-gradient(circle, rgba(217, 164, 99, 0.08) 0%, rgba(0,0,0,0) 65%);
-    z-index: 2; pointer-events: none; filter: blur(60px);
-    animation: driftAura 18s ease-in-out infinite alternate;
-  }
-  .ambient-glow-2 {
-    position: fixed; bottom: -20%; right: -10%; width: 65vw; height: 65vw;
-    background: radial-gradient(circle, rgba(185, 128, 60, 0.07) 0%, rgba(0,0,0,0) 70%);
-    z-index: 2; pointer-events: none; filter: blur(60px);
-    animation: driftAura 14s ease-in-out infinite alternate-reverse;
-  }
-  @keyframes driftAura {
-    0% { transform: translate(0, 0) scale(1); }
-    100% { transform: translate(40px, 30px) scale(1.15); }
-  }
-
-  /* ---- MAIN PORTAL CONTAINER ---- */
-  .portal-wrapper {
-    position: relative; z-index: 10;
-    width: 100%; min-height: 100dvh;
-    display: flex; align-items: center; justify-content: center;
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
     padding: 24px 16px;
+    background-image:
+      radial-gradient(circle at 20% 20%, rgba(217, 164, 99, 0.08), transparent 50%),
+      radial-gradient(circle at 80% 80%, rgba(185, 128, 60, 0.06), transparent 55%);
   }
 
-  .login-card {
-    background: rgba(28, 26, 23, 0.92);
-    backdrop-filter: blur(28px);
-    -webkit-backdrop-filter: blur(28px);
-    border: 1px solid var(--border-highlight);
-    border-radius: 24px;
-    padding: 48px 42px 34px;
+  .card {
     width: 100%;
-    max-width: 440px;
-    display: flex; flex-direction: column; align-items: center; text-align: center;
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.8), 0 0 45px rgba(217, 164, 99, 0.08);
+    max-width: 480px;
+    background: rgba(28, 26, 23, 0.92);
+    border: 1px solid var(--border-subtle);
+    border-radius: 20px;
+    padding: 48px 36px 36px;
+    text-align: center;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
     position: relative;
     overflow: hidden;
-    transition: transform 0.45s var(--ease-out), opacity 0.45s var(--ease-out), filter 0.45s var(--ease-out);
-  }
-  .login-card::before {
-    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
-    background: linear-gradient(90deg, transparent 5%, var(--accent) 50%, transparent 95%);
-    opacity: 0.8;
   }
 
-  .sound-toggle-btn {
-    position: absolute; top: 16px; right: 16px; z-index: 3;
-    min-width: 44px; min-height: 44px;
-    display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 10px;
-    border: 1px solid rgba(217, 164, 99, 0.45);
-    background: rgba(28, 26, 23, 0.85);
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent 10%, var(--accent) 50%, transparent 90%);
+    opacity: 0.75;
+  }
+
+  .brand-mark {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 24px;
+    border-radius: 16px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+  }
+
+  .brand-mark img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
     color: var(--accent);
-    cursor: pointer;
+    margin-bottom: 12px;
+  }
+
+  h1 {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+    margin-bottom: 14px;
+  }
+
+  .lead {
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    margin-bottom: 32px;
+  }
+
+  .footer {
+    padding-top: 20px;
+    border-top: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .portal-link {
+    color: var(--text-secondary);
+    text-decoration: none;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-subtle);
     transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
   }
-  .sound-toggle-btn:hover {
-    background: rgba(217, 164, 99, 0.14);
-    border-color: var(--accent);
-  }
-  .sound-toggle-btn.is-muted {
-    border-color: var(--border-subtle);
-    color: var(--text-muted);
-  }
-  .sound-toggle-btn:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+
+  .portal-link:hover,
+  .portal-link:focus-visible {
+    color: var(--accent-hover);
+    border-color: var(--border-accent);
+    background-color: var(--accent-dim);
+    outline: none;
   }
 
-  /* Brand Icon & Shutter Aura */
-  .brand-aperture-wrap {
-    position: relative; width: 84px; height: 84px; margin-bottom: 22px;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .aperture-ring {
-    position: absolute; inset: 0; border-radius: 50%;
-    border: 1.5px dashed rgba(217, 164, 99, 0.45);
-    animation: rotateAperture 24s linear infinite;
-  }
-  .aperture-ring-outer {
-    position: absolute; inset: -8px; border-radius: 50%;
-    border: 1px solid rgba(217, 164, 99, 0.2);
-    animation: rotateAperture 36s linear infinite reverse;
-  }
-  @keyframes rotateAperture {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-  }
-  .brand-badge {
-    width: 64px; height: 64px; border-radius: 18px;
-    background: #1c1a17;
-    border: 1.5px solid var(--border-accent);
-    display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 0 32px var(--accent-glow), 0 8px 20px rgba(0, 0, 0, 0.5);
-    position: relative; z-index: 2;
-    padding: 8px;
-    overflow: hidden;
-    transition: transform 0.3s var(--ease-spring);
-  }
-  .brand-logo-img {
-    width: 100%; height: 100%; object-fit: contain;
-    filter: drop-shadow(0 0 6px rgba(217, 164, 99, 0.45));
-  }
-  .brand-aperture-wrap:hover .brand-badge {
-    transform: scale(1.08) rotate(3deg);
-  }
-
-  /* Typography */
-  .portal-title {
-    font-family: var(--font-brand);
-    font-size: 30px; font-weight: 700;
-    letter-spacing: 0.06em;
-    color: var(--text-primary);
-    margin-bottom: 4px;
-    text-transform: uppercase;
-  }
-  .portal-subtitle {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--accent);
-    margin-bottom: 20px;
-  }
-  .status-pill {
-    display: inline-flex; align-items: center; gap: 7px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid var(--border-subtle);
-    padding: 5px 12px; border-radius: 99px;
-    font-family: var(--font-mono); font-size: 11px;
-    color: var(--text-secondary);
-    margin-bottom: 26px;
-  }
-  .status-dot {
-    width: 7px; height: 7px; border-radius: 50%;
-    background: #68bb76;
-    box-shadow: 0 0 8px #68bb76;
-    animation: statusPulse 2s infinite ease-in-out alternate;
-  }
-  @keyframes statusPulse {
-    0% { opacity: 0.6; transform: scale(0.9); }
-    100% { opacity: 1; transform: scale(1.2); }
-  }
-
-  /* Studio User ID & Password Input Form */
-  .login-form { width: 100%; display: flex; flex-direction: column; gap: 16px; }
-  .input-wrapper { position: relative; width: 100%; text-align: left; }
-  .input-label {
-    display: block; font-family: var(--font-mono); font-size: 12px; font-weight: 700;
-    line-height: 1.4; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted);
-    margin-bottom: 8px;
-  }
-  .portal-input {
-    width: 100%; background: #141210;
-    border: 1px solid var(--border-highlight);
-    border-radius: 10px; padding: 12px 16px;
-    color: var(--text-primary); font-family: var(--font-mono); font-size: 14px; font-weight: 400;
-    line-height: 1.5; outline: none; transition: all 0.25s var(--ease-out);
-    letter-spacing: 0.02em;
-  }
-  .portal-input--with-toggle {
-    padding-right: 48px;
-    letter-spacing: 0.06em;
-  }
-  .portal-input:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-dim), 0 0 20px rgba(217, 164, 99, 0.2);
-  }
-
-  .input-field-box {
-    position: relative;
-    width: 100%;
-  }
-  .portal-input.is-error {
-    border-color: #ef4444;
-    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18), 0 0 18px rgba(239, 68, 68, 0.22);
-    animation: inputShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-  }
-  @keyframes inputShake {
-    0%, 100% { transform: translateX(0); }
-    20%, 60% { transform: translateX(-6px); }
-    40%, 80% { transform: translateX(6px); }
-  }
-  .toggle-pass-btn {
-    position: absolute; top: 50%; right: 4px;
-    transform: translateY(-50%);
-    min-width: 44px; min-height: 44px;
-    background: transparent; border: none;
-    color: var(--text-muted); cursor: pointer;
-    padding: 4px; border-radius: 8px;
-    display: flex; align-items: center; justify-content: center;
-    transition: color 0.2s ease, background-color 0.2s ease;
-  }
-  .toggle-pass-btn:hover {
-    color: var(--accent);
-    background: rgba(217, 164, 99, 0.08);
-  }
-  .input-error {
-    min-height: 16px;
-    margin-top: 8px;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    line-height: 1.45;
-    color: #f87171;
-    letter-spacing: 0.01em;
-    white-space: normal;
-    word-break: break-word;
-    overflow-wrap: anywhere;
-    opacity: 0;
-    transform: translateY(-2px);
-    transition: opacity 0.2s ease, transform 0.2s ease;
-  }
-  .input-error.visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  .portal-provision-note {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 400;
-    line-height: 1.45;
-    color: var(--text-muted);
-    margin-top: 12px;
-    text-align: center;
-  }
-
-  /* Center Enter Portal Button */
-  .portal-btn {
-    position: relative; width: 100%;
-    padding: 15px 24px;
-    margin-top: 8px;
-    border-radius: 12px;
-    border: 1px solid rgba(217, 164, 99, 0.55);
-    background: radial-gradient(circle at 50% 0%, #f7d29d 0%, #d9a463 60%, #b9803c 100%);
-    color: #12100e;
-    font-family: var(--font-title);
-    font-weight: 800;
-    font-size: 15px;
-    letter-spacing: 0.07em;
-    cursor: pointer;
-    overflow: hidden;
-    box-shadow: 0 10px 28px rgba(217, 164, 99, 0.35), 0 0 40px rgba(217, 164, 99, 0.18);
-    transition: all 0.25s var(--ease-out);
-    display: flex; align-items: center; justify-content: center; gap: 10px;
-  }
-  .portal-btn::before {
-    content: ''; position: absolute; inset: 1px;
-    border-radius: 11px;
-    background: linear-gradient(180deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0) 60%);
-    pointer-events: none;
-  }
-  .portal-btn:hover {
-    transform: translateY(-2px) scale(1.02);
-    box-shadow: 0 14px 38px rgba(217, 164, 99, 0.5), 0 0 60px rgba(217, 164, 99, 0.3);
-  }
-  .portal-btn:active {
-    transform: translateY(1px) scale(0.98);
-  }
-  .portal-btn.authenticating {
-    pointer-events: none;
-    background: radial-gradient(circle at 50% 0%, #86efac 0%, #22c55e 60%, #15803d 100%);
-    color: #0c2010;
-    border-color: #86efac;
-    box-shadow: 0 0 35px rgba(34, 197, 94, 0.5);
-  }
-
-  /* Copyright Footer */
-  .portal-copyright {
-    margin-top: 24px;
-    padding-top: 18px;
-    border-top: 1px solid var(--border-subtle);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--text-muted);
-    letter-spacing: 0.03em;
-    width: 100%;
-  }
-
-  /* =========================================================================
-     SATISFYING PRECISION CINEMA SHUTTER REVEAL SYSTEM
-     ========================================================================= */
-  #shutterStage {
-    position: fixed; inset: 0; width: 100vw; height: 100vh;
-    z-index: 999; pointer-events: none;
-    display: none;
-  }
-  #shutterStage.active { display: block; pointer-events: auto; }
-
-  /* Upper & Lower Film Gate Shutter Panels */
-  .shutter-panel {
-    position: absolute; left: 0; right: 0; width: 100%; height: 50%;
-    background: #141210;
-    z-index: 1002;
-    will-change: transform;
-  }
-  .shutter-top {
-    top: 0;
-    transform: translateY(-101%);
-    border-bottom: 2px solid var(--accent);
-    box-shadow: 0 10px 40px rgba(217, 164, 99, 0.35);
-  }
-  .shutter-bottom {
-    bottom: 0;
-    transform: translateY(101%);
-    border-top: 2px solid var(--accent);
-    box-shadow: 0 -10px 40px rgba(217, 164, 99, 0.35);
-  }
-
-  /* Smooth Shutter Animations */
-  .shutter-top.snap-shut {
-    transform: translateY(0%);
-    transition: transform 0.42s var(--ease-shutter);
-  }
-  .shutter-bottom.snap-shut {
-    transform: translateY(0%);
-    transition: transform 0.42s var(--ease-shutter);
-  }
-  
-  .shutter-top.snap-open {
-    transform: translateY(-101%);
-    transition: transform 0.55s var(--ease-out);
-  }
-  .shutter-bottom.snap-open {
-    transform: translateY(101%);
-    transition: transform 0.55s var(--ease-out);
-  }
-
-  /* Anamorphic Golden Laser Horizon Beam */
-  .horizon-laser {
-    position: absolute; top: 50%; left: 0; right: 0; height: 3px;
-    transform: translateY(-50%) scaleX(0);
-    background: linear-gradient(90deg, transparent 0%, #ffffff 50%, transparent 100%),
-                linear-gradient(90deg, transparent 0%, var(--accent) 50%, transparent 100%);
-    box-shadow: 0 0 35px var(--accent), 0 0 70px #ffffff;
-    z-index: 1005; opacity: 0;
-    transition: transform 0.25s var(--ease-out), opacity 0.2s;
-  }
-  .horizon-laser.flare {
-    transform: translateY(-50%) scaleX(1);
-    opacity: 1;
-  }
-
-  /* Viewfinder HUD Overlay */
-  .viewfinder-hud {
-    position: absolute; inset: 40px;
-    pointer-events: none; opacity: 0;
-    transition: opacity 0.25s ease-out;
-    z-index: 1006;
-  }
-  .hud-bracket {
-    position: absolute; width: 32px; height: 32px;
-    border-color: var(--accent); border-style: solid;
-  }
-  .b-tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
-  .b-tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
-  .b-bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
-  .b-br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
-  
-  .hud-rec-tag {
-    position: absolute; top: 8px; right: 8px;
-    font-family: var(--font-mono); font-size: 11px;
-    color: var(--accent); letter-spacing: 0.08em;
-    display: flex; align-items: center; gap: 6px;
-  }
-  .hud-rec-dot {
-    width: 8px; height: 8px; border-radius: 50%;
-    background: #ef4444; box-shadow: 0 0 10px #ef4444;
-  }
-
-  /* Center Aperture Iris Silhouette */
-  .aperture-core {
-    position: absolute; top: 50%; left: 50%;
-    transform: translate(-50%, -50%) scale(0.4);
-    width: 280px; height: 280px;
-    border-radius: 50%;
-    border: 1px solid rgba(217, 164, 99, 0.35);
-    box-shadow: 0 0 50px rgba(217, 164, 99, 0.15), inset 0 0 40px rgba(217, 164, 99, 0.1);
-    opacity: 0;
-    transition: transform 0.5s var(--ease-out), opacity 0.3s;
-    z-index: 1004;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .aperture-core.visible {
-    opacity: 1; transform: translate(-50%, -50%) scale(1);
-  }
-  .aperture-inner-cross {
-    width: 100%; height: 100%;
-    position: relative;
-  }
-  .aperture-inner-cross::before, .aperture-inner-cross::after {
-    content: ''; position: absolute; background: rgba(217, 164, 99, 0.4);
-  }
-  .aperture-inner-cross::before { top: 50%; left: 15%; right: 15%; height: 1px; }
-  .aperture-inner-cross::after { left: 50%; top: 15%; bottom: 15%; width: 1px; }
-
-  /* Radiant Flash Bloom Finale */
-  .radiant-bloom-flash {
-    position: absolute; inset: 0; width: 100vw; height: 100vh;
-    background: radial-gradient(circle at center, rgba(255,255,255,0.95) 0%, rgba(217,164,99,0.7) 40%, rgba(20,18,16,0.98) 85%);
-    opacity: 0; z-index: 1010; pointer-events: none;
-    transition: opacity 0.35s ease-out;
-  }
-
-  @media (max-width: 520px) {
-    .login-card {
-      padding: 32px 24px 24px;
-      border-radius: 16px;
-    }
-    .portal-title {
-      font-size: 30px;
-      line-height: 1.2;
-    }
-    .portal-btn {
-      min-height: 48px;
+  @media (prefers-reduced-motion: reduce) {
+    .portal-link {
+      transition: none;
     }
   }
 
+  @media (max-width: 480px) {
+    .card {
+      padding: 36px 24px 28px;
+    }
+
+    h1 {
+      font-size: 24px;
+    }
+
+    .footer {
+      justify-content: center;
+    }
+  }
 </style>
 </head>
 <body>
-
-  <!-- Ambient Glowing Backdrops -->
-  <div class="ambient-backdrop" aria-hidden="true">
-    <div class="ambient-glow-1"></div>
-    <div class="ambient-glow-2"></div>
-    <canvas id="bgCanvas"></canvas>
-  </div>
-
-  <!-- Login Card Interface -->
-  <main class="portal-wrapper">
-    <div class="login-card" id="loginCard">
-      <button type="button" class="sound-toggle-btn" id="soundToggleBtn" data-sound-toggle aria-pressed="true" aria-label="Mute UI sounds" title="UI Sounds: On">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-      </button>
-      
-      <!-- Brand Aperture Badge -->
-      <div class="brand-aperture-wrap">
-        <div class="aperture-ring-outer"></div>
-        <div class="aperture-ring"></div>
-        <div class="brand-badge">
-          <img src="assets/images/logo-dark.png" alt="Luminosity Logo" class="brand-logo-img">
-        </div>
-      </div>
-
-      <h1 class="portal-title">LUMINOSITY</h1>
-      <div class="portal-subtitle">Studio &amp; Financial Suite</div>
-
-      <div class="status-pill">
-        <span class="status-dot"></span>
-        <span>Executive Portal &bull; Encrypted</span>
-      </div>
-
-      <form class="login-form" id="loginForm">
-        <div class="input-wrapper">
-          <label class="input-label" for="studioUserId">Studio User ID</label>
-          <div class="input-field-box">
-            <input type="text" id="studioUserId" class="portal-input" placeholder="e.g. alex" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus>
-          </div>
-        </div>
-
-        <div class="input-wrapper">
-          <label class="input-label" for="passKey">Password</label>
-          <div class="input-field-box">
-            <input type="password" id="passKey" class="portal-input portal-input--with-toggle" placeholder="Enter password" autocomplete="current-password">
-            <button type="button" class="toggle-pass-btn" id="togglePassBtn" aria-label="Show password" title="Show password">
-              <svg id="togglePassEye" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-            </button>
-          </div>
-          <div class="input-error" id="loginError" role="alert" aria-live="polite"></div>
-        </div>
-
-        <button type="submit" class="portal-btn" id="loginBtn" title="Launch Luminosity Studio">
-          <span id="loginBtnText">ENTER STUDIO PORTAL</span>
-          <svg id="loginBtnArrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-        </button>
-
-        <p class="portal-provision-note">Accounts are provisioned by your studio administrator.</p>
-      </form>
-
-      <div class="portal-copyright">
-        &copy; 2026 Luminav Films. All rights reserved.
-      </div>
+  <main class="card">
+    <div class="brand-mark">
+      <img src="/luminosity/images/logo-dark.png" alt="Luminav Films">
     </div>
+    <p class="eyebrow">Coming Soon</p>
+    <h1>Luminav Films</h1>
+    <p class="lead">Our new studio home is currently in production. Stay tuned for our upcoming reel and showcase.</p>
+    <footer class="footer">
+      <span>&copy; 2026 Luminav Films</span>
+      <a class="portal-link" href="/luminosity">Studio Portal</a>
+    </footer>
   </main>
-
-  <!-- =========================================================================
-       PRECISION FILM SHUTTER & ANAMORPHIC HORIZON REVEAL SYSTEM
-       ========================================================================= -->
-  <div id="shutterStage">
-    <!-- Viewfinder Focus HUD -->
-    <div class="viewfinder-hud" id="hudOverlay">
-      <div class="hud-bracket b-tl"></div>
-      <div class="hud-bracket b-tr"></div>
-      <div class="hud-bracket b-bl"></div>
-      <div class="hud-bracket b-br"></div>
-      <div class="hud-rec-tag">
-        <div class="hud-rec-dot"></div>
-        <span>LUMINOSITY &bull; 4K PRO</span>
-      </div>
-    </div>
-
-    <!-- Center Aperture Reticle -->
-    <div class="aperture-core" id="apertureReticle">
-      <div class="aperture-inner-cross"></div>
-    </div>
-
-    <!-- Dual Shutter Blades -->
-    <div class="shutter-panel shutter-top" id="shutterTop"></div>
-    <div class="shutter-panel shutter-bottom" id="shutterBottom"></div>
-
-    <!-- Anamorphic Laser Horizon Beam -->
-    <div class="horizon-laser" id="horizonLaser"></div>
-
-    <!-- Radiant Bloom Flash -->
-    <div class="radiant-bloom-flash" id="bloomFlash"></div>
-  </div>
-
-<script>
-(function() {
-  "use strict";
-
-  // ---- 1. AMBIENT BACKGROUND PARTICLES CANVAS ----
-  const bgCanvas = document.getElementById('bgCanvas');
-  const ctx = bgCanvas.getContext('2d');
-  let width, height;
-  let particles = [];
-  let particleSpeedMultiplier = 1;
-
-  function resizeCanvas() {
-    width = bgCanvas.width = window.innerWidth;
-    height = bgCanvas.height = window.innerHeight;
-  }
-  window.addEventListener('resize', resizeCanvas);
-  resizeCanvas();
-
-  class DustParticle {
-    constructor() { this.reset(); }
-    reset() {
-      this.x = Math.random() * width;
-      this.y = Math.random() * height;
-      this.size = Math.random() * 2 + 0.5;
-      this.vx = (Math.random() - 0.5) * 0.4;
-      this.vy = (Math.random() - 0.5) * 0.4;
-      this.alpha = Math.random() * 0.6 + 0.2;
-      this.alphaChange = (Math.random() * 0.01 + 0.005) * (Math.random() > 0.5 ? 1 : -1);
-    }
-    update() {
-      this.x += this.vx * particleSpeedMultiplier;
-      this.y += this.vy * particleSpeedMultiplier;
-      this.alpha += this.alphaChange;
-      if (this.alpha <= 0.1 || this.alpha >= 0.8) this.alphaChange *= -1;
-      if (this.x < 0 || this.x > width || this.y < 0 || this.y > height) this.reset();
-    }
-    draw() {
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(217, 164, 99, ${this.alpha})`;
-      ctx.shadowBlur = 8;
-      ctx.shadowColor = 'rgba(217, 164, 99, 0.4)';
-      ctx.fill();
-    }
-  }
-
-  for (let i = 0; i < 65; i++) particles.push(new DustParticle());
-
-  function animateAmbient() {
-    ctx.clearRect(0, 0, width, height);
-    for (let p of particles) {
-      p.update();
-      p.draw();
-    }
-    requestAnimationFrame(animateAmbient);
-  }
-  animateAmbient();
-
-  // ---- 2. CINEMATIC LUXURY SHUTTER REVEAL ENGINE ----
-  let isNavigating = false;
-  let isVerifying = false;
-  const userIdInput = document.getElementById('studioUserId');
-  const passInput = document.getElementById('passKey');
-  const loginForm = document.getElementById('loginForm');
-  const loginError = document.getElementById('loginError');
-  const togglePassBtn = document.getElementById('togglePassBtn');
-  const togglePassEye = document.getElementById('togglePassEye');
-  const loginBtn = document.getElementById('loginBtn');
-  const loginBtnText = document.getElementById('loginBtnText');
-  const loginBtnArrow = document.getElementById('loginBtnArrow');
-
-  if (window.LuminosityAudio && typeof window.LuminosityAudio.bindToggleButton === 'function') {
-    window.LuminosityAudio.bindToggleButton('#soundToggleBtn');
-  }
-
-  if (loginForm) {
-    loginForm.addEventListener('submit', function(e) {
-      e.preventDefault();
-      window.triggerCinematicLogin();
-    });
-  }
-
-  function setVerifyingState(active) {
-    isVerifying = active;
-    loginBtn.disabled = active;
-    if (active) {
-      loginBtn.style.opacity = '0.85';
-      loginBtn.style.pointerEvents = 'none';
-      loginBtnText.textContent = 'VERIFYING...';
-    } else {
-      loginBtn.style.opacity = '';
-      loginBtn.style.pointerEvents = '';
-      loginBtnText.textContent = 'ENTER STUDIO PORTAL';
-    }
-  }
-
-  function clearLoginError() {
-    userIdInput.classList.remove('is-error');
-    passInput.classList.remove('is-error');
-    userIdInput.removeAttribute('aria-invalid');
-    passInput.removeAttribute('aria-invalid');
-    loginError.classList.remove('visible');
-    loginError.textContent = '';
-  }
-
-  function showLoginError(message, targets) {
-    const inputs = Array.isArray(targets) && targets.length ? targets : [userIdInput, passInput];
-    inputs.forEach(function(el) {
-      el.classList.remove('is-error');
-      void el.offsetWidth; // Force reflow so repeated invalid submits replay shake
-      el.classList.add('is-error');
-      el.setAttribute('aria-invalid', 'true');
-    });
-    loginError.textContent = message;
-    loginError.classList.add('visible');
-    const focusEl = inputs[0];
-    focusEl.focus();
-    if (focusEl === passInput && passInput.value.length > 0) passInput.select();
-  }
-
-  userIdInput.addEventListener('input', clearLoginError);
-  passInput.addEventListener('input', clearLoginError);
-
-  togglePassBtn.addEventListener('click', function() {
-    const showing = passInput.type === 'text';
-    passInput.type = showing ? 'password' : 'text';
-    togglePassBtn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
-    togglePassBtn.title = showing ? 'Show password' : 'Hide password';
-    togglePassEye.innerHTML = showing
-      ? '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'
-      : '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>';
-  });
-
-  window.addEventListener('pageshow', function() {
-    if (window.LuminosityAuth) {
-      window.LuminosityAuth.clearSession();
-      if (typeof window.LuminosityAuth.capturePendingProjectFromUrl === 'function') {
-        window.LuminosityAuth.capturePendingProjectFromUrl();
-      }
-    }
-    isNavigating = false;
-    setVerifyingState(false);
-    loginBtn.classList.remove('authenticating');
-  });
-
-  window.triggerCinematicLogin = async function() {
-    if (isNavigating || isVerifying) return;
-
-    const studioUserId = userIdInput.value.trim().toLowerCase();
-    const enteredPassword = passInput.value;
-
-    if (!studioUserId) {
-      showLoginError('Enter your Studio User ID and password.', [userIdInput]);
-      return;
-    }
-    if (!enteredPassword) {
-      showLoginError('Enter your password to continue.', [passInput]);
-      return;
-    }
-    if (!window.LuminosityAuth || typeof window.LuminosityAuth.login !== 'function') {
-      showLoginError('Unable to reach studio authentication service. Refresh the page or check server configuration.', [userIdInput, passInput]);
-      return;
-    }
-
-    clearLoginError();
-    setVerifyingState(true);
-
-    const authResult = await window.LuminosityAuth.login(studioUserId, enteredPassword);
-    if (!authResult || !authResult.ok) {
-      setVerifyingState(false);
-      showLoginError(
-        (authResult && authResult.error) || 'Invalid Studio User ID or password. Verify your credentials with a studio administrator and try again.',
-        [passInput, userIdInput]
-      );
-      return;
-    }
-
-    setVerifyingState(false);
-    isNavigating = true;
-
-    const loginCard = document.getElementById('loginCard');
-    const shutterStage = document.getElementById('shutterStage');
-    const shutterTop = document.getElementById('shutterTop');
-    const shutterBottom = document.getElementById('shutterBottom');
-    const horizonLaser = document.getElementById('horizonLaser');
-    const hudOverlay = document.getElementById('hudOverlay');
-    const apertureReticle = document.getElementById('apertureReticle');
-    const bloomFlash = document.getElementById('bloomFlash');
-
-    // 1. Tactile Button Confirmation (0ms)
-    loginBtn.classList.add('authenticating');
-    loginBtnText.textContent = 'ACCESS GRANTED';
-    loginBtnArrow.innerHTML = '<polyline points="20 6 9 17 4 12"/>';
-    if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
-      window.LuminosityAudio.play('login');
-    }
-
-    // 2. Card Graceful Recess + HUD Lock-On (140ms)
-    setTimeout(() => {
-      loginCard.style.transform = 'scale(0.92) translateY(16px)';
-      loginCard.style.filter = 'blur(14px)';
-      loginCard.style.opacity = '0';
-      particleSpeedMultiplier = 4;
-
-      shutterStage.classList.add('active');
-      hudOverlay.style.opacity = '1';
-      apertureReticle.classList.add('visible');
-    }, 140);
-
-    // 3. Film Gate Shutter Snaps Shut to Horizon (380ms)
-    setTimeout(() => {
-      shutterTop.classList.add('snap-shut');
-      shutterBottom.classList.add('snap-shut');
-    }, 380);
-
-    // 4. Anamorphic Golden Laser Ignites at Center Line (780ms)
-    setTimeout(() => {
-      horizonLaser.classList.add('flare');
-      bloomFlash.style.opacity = '0.35';
-    }, 780);
-
-    // 5. The Shutter Snaps Wide Open Revealing the Next Page (920ms)
-    setTimeout(() => {
-      horizonLaser.classList.remove('flare');
-      shutterTop.classList.remove('snap-shut');
-      shutterBottom.classList.remove('snap-shut');
-      shutterTop.classList.add('snap-open');
-      shutterBottom.classList.add('snap-open');
-      bloomFlash.style.opacity = '1';
-      hudOverlay.style.opacity = '0';
-    }, 920);
-
-    // 6. Seamless Delivery into Project Tracker (1280ms)
-    setTimeout(() => {
-      const pendingProjectId = (window.LuminosityAuth && typeof window.LuminosityAuth.getPendingProjectId === 'function')
-        ? window.LuminosityAuth.getPendingProjectId()
-        : '';
-      window.location.href = pendingProjectId
-        ? ('tracker.html?project=' + encodeURIComponent(pendingProjectId))
-        : 'tracker.html';
-    }, 1280);
-  };
-
-})();
-</script>
 </body>
 </html>
