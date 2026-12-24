@@ -35,7 +35,7 @@ Archive: [v0.1.1-ROADMAP.md](milestones/v0.1.1-ROADMAP.md) · [v0.1.1-REQUIREMEN
 
 **Milestone Goal:** Relocate the Luminosity studio app under `/luminosity` with a clean domain-organized folder structure, keep `/admin` and `/api/*` at root, close the v0.1.1 push/KV tech-debt items, launch a Luminav Films "Coming Soon" landing page at `/`, remove legacy `builds/`, and rewrite `README.md`.
 
-- [ ] **Phase 8: Subfolder Migration, Domain Restructure & Edge Routing** - Relocate Luminosity frontend under `/luminosity/` with domain-oriented directories, align Vercel routing/PWA/push paths, remove `builds/`, and pass all restructured automated tests.
+- [x] **Phase 8: Subfolder Migration, Domain Restructure & Edge Routing** - Relocate Luminosity frontend under `/luminosity/` with domain-oriented directories, align Vercel routing/PWA/push paths, remove `builds/`, and pass all restructured automated tests. (completed 2026-12-24)
 - [ ] **Phase 9: Push & KV Tech-Debt Fixes & Legacy SW Cleanup** - Preserve push/reminder prefs on backup restore, preserve passive-401 deep-links safely, eliminate warm-tab reload on notification click, and clean up legacy root `/sw.js` registrations.
 - [ ] **Phase 10: Root Landing Page & Documentation Rewrite** - Ship the Luminav Films "Coming Soon" landing page at `/` with a discreet Studio Portal link to `/luminosity` and rewrite `README.md` for the v0.1.2 repository.
 
@@ -50,17 +50,17 @@ Archive: [v0.1.1-ROADMAP.md](milestones/v0.1.1-ROADMAP.md) · [v0.1.1-REQUIREMEN
   2. Visiting legacy `/tracker`, `/tracker.html`, `/invoices`, or `/invoices.html` (including with `?project=<id>`) redirects cleanly to `/luminosity/tracker` or `/luminosity/invoices` while preserving query strings and existing user sessions, `localStorage`, `studio_kv`, and PostgreSQL data without key renames.
   3. Installing or using Luminosity as a desktop or iOS standalone PWA remains strictly scoped to `/luminosity/` with `/luminosity/manifest.webmanifest`, `/luminosity/sw.js` headers (`Service-Worker-Allowed: /luminosity/`, `Cache-Control: no-cache, no-store, must-revalidate`), and all four Web Push payload layers resolving deep-links and icons under `/luminosity/...` with SSRF and open-redirect hardening intact.
   4. The obsolete `builds/` directory is deleted with `.vercelignore` updated, `database/schema.sql` is in place, and running `npm test` and `npm run test:push` against `tests/push/*.test.cjs` passes 100%.
-**Plans:** 3 plans
+**Plans:** 3/3 plans complete
 
 Plans:
 **Wave 1**
-- [ ] 08-01-PLAN.md — Relocate Luminosity frontend under luminosity/, rewrite root-absolute /luminosity/... paths with PORTAL_URL = '/luminosity/login', install interim root index.html, update admin.html, move database/schema.sql, delete builds/, and update .vercelignore
+- [x] 08-01-PLAN.md — Relocate Luminosity frontend under luminosity/, rewrite root-absolute /luminosity/... paths with PORTAL_URL = '/luminosity/login', install interim root index.html, update admin.html, move database/schema.sql, delete builds/, and update .vercelignore
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 08-02-PLAN.md — Align vercel.json rewrites/308 legacy redirects/headers, relocate luminosity/manifest.webmanifest and luminosity/sw.js under /luminosity/ scope, and update all four Web Push payload layers
+- [x] 08-02-PLAN.md — Align vercel.json rewrites/308 legacy redirects/headers, relocate luminosity/manifest.webmanifest and luminosity/sw.js under /luminosity/ scope, and update all four Web Push payload layers
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 08-03-PLAN.md — Reorganize automated test suites into tests/push/*.test.cjs with tests/_paths.cjs, update package.json test scripts, and run full test + static migration audit
+- [x] 08-03-PLAN.md — Reorganize automated test suites into tests/push/*.test.cjs with tests/_paths.cjs, update package.json test scripts, and run full test + static migration audit
 
 ### Phase 9: Push & KV Tech-Debt Fixes & Legacy SW Cleanup
 **Goal**: Studio users' push and reminder preferences survive full backup restores, expired sessions preserve notification deep-links safely without leaking across shared devices, warm notification clicks focus Tracker without reloading, and returning v0.1.1 users automatically shed legacy root Service Workers.
@@ -95,6 +95,6 @@ Plans:
 | 5. Web Push Foundation, Schema & VAPID Delivery Pipeline | v0.1.1 | 6/6 | Complete | 2026-12-24 |
 | 6. Reminders Tray Opt-In, Preferences & Test Notifications | v0.1.1 | 5/5 | Complete | 2026-12-24 |
 | 7. Daily Scheduled Dispatch & Notification Deep-Linking | v0.1.1 | 2/2 | Complete | 2026-12-24 |
-| 8. Subfolder Migration, Domain Restructure & Edge Routing | v0.1.2 | 0/0 | Not started | - |
+| 8. Subfolder Migration, Domain Restructure & Edge Routing | v0.1.2 | 3/3 | Complete    | 2026-12-24 |
 | 9. Push & KV Tech-Debt Fixes & Legacy SW Cleanup | v0.1.2 | 0/0 | Not started | - |
 | 10. Root Landing Page & Documentation Rewrite | v0.1.2 | 0/0 | Not started | - |
