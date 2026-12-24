@@ -2,8 +2,12 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 
 const prefsHandler = require('../api/push/preferences');
+const TRACKER_STATE_JS = fs.readFileSync(path.resolve(__dirname, '../assets/js/tracker-state.js'), 'utf8');
 
 const TEST_USER_A = '11111111-2222-4333-8444-555555555555';
 const TEST_USER_B = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -132,6 +136,7 @@ test('GET/PUT /api/push/preferences returns 401 when unauthenticated and 403 whe
 });
 
 test('GET /api/push/preferences defaults both alerts ON and timezone null when no row exists', async function () {
+  assert.equal(prefsHandler.PREFS_KV_KEY, 'push:prefs');
   const stub = createKvFetch(TEST_USER_A, []);
   const res = createMockRes();
 
@@ -151,19 +156,19 @@ test('GET /api/push/preferences defaults both alerts ON and timezone null when n
 
   const kvGet = stub.calls.find(function (c) { return c.url.includes('/rest/v1/studio_kv'); });
   assert.ok(kvGet.url.includes(`user_id=eq.${encodeURIComponent(TEST_USER_A)}`));
-  assert.ok(kvGet.url.includes('key=eq.reminders%3Aprefs'));
+  assert.ok(kvGet.url.includes('key=eq.push%3Aprefs'));
 });
 
 test('PUT /api/push/preferences merges with stored values, preserves unrelated keys, and ignores client-supplied user_id', async function () {
   const stub = createKvFetch(TEST_USER_A, [
     {
       user_id: TEST_USER_A,
-      key: 'reminders:prefs',
+      key: 'push:prefs',
       value: JSON.stringify({
         shoot: true,
         payment: false,
         timezone: 'Asia/Kolkata',
-        dismissed: { prj_1: '2026-12-24' }
+        customField: 'keep-me'
       })
     }
   ]);
@@ -194,7 +199,7 @@ test('PUT /api/push/preferences merges with stored values, preserves unrelated k
 
   const savedRow = JSON.parse(upsert.body);
   assert.equal(savedRow.user_id, TEST_USER_A);
-  assert.equal(savedRow.key, 'reminders:prefs');
+  assert.equal(savedRow.key, 'push:prefs');
   assert.equal(typeof savedRow.value, 'string');
 
   const savedValue = JSON.parse(savedRow.value);
@@ -202,10 +207,10 @@ test('PUT /api/push/preferences merges with stored values, preserves unrelated k
   assert.equal(savedValue.payment, false);
   assert.equal(savedValue.timezone, 'Asia/Kolkata');
   assert.ok(typeof savedValue.updatedAt === 'string' && savedValue.updatedAt.length > 0);
-  assert.deepEqual(savedValue.dismissed, { prj_1: '2026-12-24' });
+  assert.equal(savedValue.customField, 'keep-me');
 
   // User B store untouched
-  assert.equal(stub.store.has(`${TEST_USER_B}::reminders:prefs`), false);
+  assert.equal(stub.store.has(`${TEST_USER_B}::push:prefs`), false);
 });
 
 test('PUT /api/push/preferences validates booleans and IANA timezone strictly with 400', async function () {
@@ -264,5 +269,137 @@ test('PUT /api/push/preferences validates booleans and IANA timezone strictly wi
     shoot: true,
     payment: false,
     timezone: null
+  });
+});
+
+test('tracker-state.js saveReminderPrefs() never clobbers push:prefs stored by /api/push/preferences', async function () {
+  const stub = createKvFetch(TEST_USER_A, []);
+
+  const windowObj = {
+    StudioDB: {
+      async storeGet(key) {
+        const row = stub.store.get(`${TEST_USER_A}::${key}`);
+        return row ? row.value : null;
+      },
+      async storeSet(key, value) {
+        stub.store.set(`${TEST_USER_A}::${key}`, {
+          user_id: TEST_USER_A,
+          key: key,
+          value: value
+        });
+        return true;
+      }
+    }
+  };
+  windowObj.window = windowObj;
+
+  const ctx = vm.createContext({
+    window: windowObj,
+    document: {
+      getElementById() { return null; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; }
+    },
+    localStorage: {
+      getItem() { return null; },
+      setItem() {},
+      removeItem() {}
+    },
+    sessionStorage: {
+      getItem() { return null; },
+      setItem() {},
+      removeItem() {}
+    },
+    Object,
+    Array,
+    String,
+    Number,
+    Boolean,
+    Promise,
+    Date,
+    Math,
+    JSON,
+    console: { warn() {}, error() {} }
+  });
+
+  vm.runInContext(TRACKER_STATE_JS, ctx, { filename: 'assets/js/tracker-state.js' });
+  const TrackerApp = windowObj.TrackerApp;
+  assert.equal(TrackerApp.REMINDERS_PREFS_KEY, 'reminders:prefs');
+  assert.equal(prefsHandler.PREFS_KV_KEY, 'push:prefs');
+
+  // a. PUT /api/push/preferences with shoot: false, payment: true, timezone: 'Asia/Kolkata'
+  const putRes1 = createMockRes();
+  await prefsHandler({
+    method: 'PUT',
+    headers: { authorization: 'Bearer valid-jwt' },
+    body: { shoot: false, payment: true, timezone: 'Asia/Kolkata' },
+    _env: BASE_ENV,
+    _fetchImpl: stub.fetchImpl
+  }, putRes1);
+  assert.equal(putRes1._status, 200);
+
+  // b. Lead-time switch + reminder acknowledgment via TrackerApp.saveReminderPrefs()
+  const okSave1 = await TrackerApp.saveReminderPrefs({
+    leadDays: 7,
+    dismissed: { prj_1: '2026-12-25' }
+  });
+  assert.equal(okSave1, true);
+  assert.deepEqual(
+    JSON.parse(stub.store.get(`${TEST_USER_A}::reminders:prefs`).value),
+    { leadDays: 7, dismissed: { prj_1: '2026-12-25' } }
+  );
+
+  // c. Restore acknowledged reminders + change lead time via TrackerApp.saveReminderPrefs()
+  const okSave2 = await TrackerApp.saveReminderPrefs({
+    leadDays: 14,
+    dismissed: {}
+  });
+  assert.equal(okSave2, true);
+  assert.deepEqual(
+    JSON.parse(stub.store.get(`${TEST_USER_A}::reminders:prefs`).value),
+    { leadDays: 14, dismissed: {} }
+  );
+
+  // d. GET /api/push/preferences must still return original push preferences unchanged
+  const getRes1 = createMockRes();
+  await prefsHandler({
+    method: 'GET',
+    headers: { authorization: 'Bearer valid-jwt' },
+    _env: BASE_ENV,
+    _fetchImpl: stub.fetchImpl
+  }, getRes1);
+  assert.equal(getRes1._status, 200);
+  assert.deepEqual(getRes1._body, {
+    shoot: false,
+    payment: true,
+    timezone: 'Asia/Kolkata'
+  });
+
+  // e. PUT /api/push/preferences must not clobber tracker reminder prefs either
+  const putRes2 = createMockRes();
+  await prefsHandler({
+    method: 'PUT',
+    headers: { authorization: 'Bearer valid-jwt' },
+    body: { payment: false },
+    _env: BASE_ENV,
+    _fetchImpl: stub.fetchImpl
+  }, putRes2);
+  assert.equal(putRes2._status, 200);
+
+  const loadedReminderPrefs = await TrackerApp.loadReminderPrefs();
+  assert.deepEqual(JSON.parse(JSON.stringify(loadedReminderPrefs)), { leadDays: 14, dismissed: {} });
+
+  const getRes2 = createMockRes();
+  await prefsHandler({
+    method: 'GET',
+    headers: { authorization: 'Bearer valid-jwt' },
+    _env: BASE_ENV,
+    _fetchImpl: stub.fetchImpl
+  }, getRes2);
+  assert.equal(getRes2._status, 200);
+  assert.deepEqual(getRes2._body, {
+    shoot: false,
+    payment: false,
+    timezone: 'Asia/Kolkata'
   });
 });
