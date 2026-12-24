@@ -3,11 +3,16 @@
 
 const {
   readJsonBody,
+  parseJsonSafe,
   serviceHeaders,
   authenticateRequest
 } = require('../_lib/auth');
 const {
   MAX_SUBSCRIPTIONS_PER_USER,
+  PUSH_SCHEMA_MISSING_CODE,
+  PUSH_SCHEMA_MISSING_MESSAGE,
+  isSchemaMissingError,
+  createSupabaseError,
   getVapidConfig,
   validateSubscriptionInput,
   listUserSubscriptions
@@ -83,6 +88,14 @@ async function handlePost(req, res, auth, fetchImpl) {
   );
 
   if (!cleanupRes || !cleanupRes.ok) {
+    const errBody = cleanupRes ? await parseJsonSafe(cleanupRes) : null;
+    const err = createSupabaseError('cleanupStaleSubscription', cleanupRes, errBody);
+    if (isSchemaMissingError(err)) {
+      return res.status(503).json({
+        error: PUSH_SCHEMA_MISSING_MESSAGE,
+        code: PUSH_SCHEMA_MISSING_CODE
+      });
+    }
     return res.status(502).json({ error: 'Failed to clean up stale device subscription.' });
   }
 
@@ -106,6 +119,14 @@ async function handlePost(req, res, auth, fetchImpl) {
   );
 
   if (!upsertRes || !upsertRes.ok) {
+    const errBody = upsertRes ? await parseJsonSafe(upsertRes) : null;
+    const err = createSupabaseError('upsertPushSubscription', upsertRes, errBody);
+    if (isSchemaMissingError(err)) {
+      return res.status(503).json({
+        error: PUSH_SCHEMA_MISSING_MESSAGE,
+        code: PUSH_SCHEMA_MISSING_CODE
+      });
+    }
     return res.status(502).json({ error: 'Failed to save push subscription.' });
   }
 
@@ -143,6 +164,14 @@ async function handleDelete(req, res, auth, fetchImpl) {
   );
 
   if (!deleteRes || !deleteRes.ok) {
+    const errBody = deleteRes ? await parseJsonSafe(deleteRes) : null;
+    const err = createSupabaseError('deletePushSubscription', deleteRes, errBody);
+    if (isSchemaMissingError(err)) {
+      return res.status(503).json({
+        error: PUSH_SCHEMA_MISSING_MESSAGE,
+        code: PUSH_SCHEMA_MISSING_CODE
+      });
+    }
     return res.status(502).json({ error: 'Failed to remove push subscription.' });
   }
 
@@ -185,7 +214,14 @@ module.exports = async function handler(req, res) {
       return await handleDelete(req, res, auth, fetchImpl);
     }
     return res.status(405).json({ error: 'Method not allowed.' });
-  } catch (_) {
+  } catch (err) {
+    console.error('api/push/subscriptions error:', method, (err && err.code) || '', (err && err.message) || err);
+    if (isSchemaMissingError(err)) {
+      return res.status(503).json({
+        error: PUSH_SCHEMA_MISSING_MESSAGE,
+        code: PUSH_SCHEMA_MISSING_CODE
+      });
+    }
     return res.status(502).json({
       error: 'Unable to reach studio push service. Refresh the page or try again.'
     });
