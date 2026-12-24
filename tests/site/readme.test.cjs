@@ -81,3 +81,14 @@ test('README cron matches vercel.json', () => {
   assert.equal(cron.path, '/api/push/dispatch');
   assert.ok(README.includes(cron.schedule), `README missing cron schedule ${cron.schedule}`);
 });
+
+test('README has no stale passcode or builds/ instructions', () => {
+  assert.ok(!/passcode/i.test(README), 'README mentions passcode');
+  assert.ok(!/builds\//.test(README), 'README mentions builds/');
+});
+
+test('README does not claim /admin is linked from the landing page', () => {
+  const landing = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(!/admin/i.test(landing), 'index.html must not reference admin');
+  assert.ok(!/linked from/i.test(README.split('\n').filter((l) => l.includes('/admin')).join('\n')) || /not linked/i.test(README));
+});
