@@ -238,11 +238,11 @@
           }
         }
         if (focused || messaged) {
-          if (typeof trackerClient.navigate === 'function' && hasDifferentQuery(trackerClient.url, targetUrl)) {
+          if (!messaged && typeof trackerClient.navigate === 'function' && hasDifferentQuery(trackerClient.url, targetUrl)) {
             try {
               await trackerClient.navigate(targetUrl);
             } catch (_) {
-              // Focus + postMessage already delivered; tolerate navigate restrictions
+              // Focus already succeeded; tolerate navigate restrictions
             }
           }
           return;
