@@ -69,7 +69,7 @@ async function handler(req, res) {
   const payload = buildNotificationPayload({
     alertType: 'test',
     body: 'Luminosity notifications are working',
-    url: '/tracker',
+    url: '/luminosity/tracker',
     tag: 'luminosity-test',
     renotify: true
   });

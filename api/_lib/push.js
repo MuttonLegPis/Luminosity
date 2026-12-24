@@ -17,7 +17,7 @@ const MAX_ENDPOINT_LENGTH = 2048;
 const BASE64URL_RE = /^[A-Za-z0-9_-]+={0,2}$/;
 const PRIVATE_HOST_SUFFIX_RE = /\.(localhost|local|internal|home\.arpa)$/i;
 const PUSH_SCHEMA_MISSING_CODE = 'PUSH_SCHEMA_MISSING';
-const PUSH_SCHEMA_MISSING_MESSAGE = 'Push notifications database table (push_subscriptions) is missing. Run the supabase-schema.sql migration.';
+const PUSH_SCHEMA_MISSING_MESSAGE = 'Push notifications database table (push_subscriptions) is missing. Run the database/schema.sql migration.';
 const SCHEMA_MISSING_MESSAGE_RE = /push_subscriptions.*schema cache|relation.*push_subscriptions.*does not exist/i;
 
 function isSchemaMissingError(input) {
@@ -155,27 +155,27 @@ function validateSubscriptionInput(body) {
 }
 
 function sanitizeRelativeUrl(rawUrl) {
-  if (typeof rawUrl !== 'string') return '/tracker';
+  if (typeof rawUrl !== 'string') return '/luminosity/tracker';
   const trimmed = rawUrl.trim();
   if (!trimmed || !trimmed.startsWith('/') || /^\/[\/\\]/.test(trimmed)) {
-    return '/tracker';
+    return '/luminosity/tracker';
   }
   if (/[\u0000-\u001f\u007f\\]/.test(trimmed)) {
-    return '/tracker';
+    return '/luminosity/tracker';
   }
   try {
     const sentinel = 'https://luminosity.local';
     const parsed = new URL(trimmed, sentinel);
     if (parsed.origin !== sentinel || !parsed.pathname.startsWith('/') || parsed.pathname.startsWith('//')) {
-      return '/tracker';
+      return '/luminosity/tracker';
     }
     const normalized = (parsed.pathname + parsed.search + parsed.hash).slice(0, 512);
     if (normalized.startsWith('//') || new URL(normalized, sentinel).origin !== sentinel) {
-      return '/tracker';
+      return '/luminosity/tracker';
     }
     return normalized;
   } catch (_) {
-    return '/tracker';
+    return '/luminosity/tracker';
   }
 }
 
@@ -241,8 +241,8 @@ function buildNotificationPayload(input) {
   const payload = {
     title: title,
     body: body,
-    icon: '/assets/images/icons/icon-192.png',
-    badge: '/assets/images/icons/badge-72.png',
+    icon: '/luminosity/images/icons/icon-192.png',
+    badge: '/luminosity/images/icons/badge-72.png',
     tag: tag,
     renotify: Boolean(src.renotify),
     data: {

@@ -1,7 +1,7 @@
 /**
  * LUMINOSITY STUDIO SUITE — CLIENT WEB PUSH LIFECYCLE MANAGER
  *
- * Manages root /sw.js registration on authenticated pages, /api/config VAPID
+ * Manages /luminosity/sw.js registration on authenticated pages, /api/config VAPID
  * discovery, shared-device browser isolation, boot and Reminders tray-open
  * reconciliation, background subscription rotation sync, explicit user-gesture
  * subscribe/unsubscribe, and timeout-guarded logout cleanup.
@@ -13,8 +13,8 @@
   const PUSH_OWNER_USER_KEY = 'luminosity:push_owner_user_id';
   const PUSH_REGISTERED_ENDPOINT_KEY = 'luminosity:push_registered_endpoint';
   const LOGOUT_PUSH_DELETE_TIMEOUT_MS = 3000;
-  const SW_URL = '/sw.js';
-  const SW_SCOPE = '/';
+  const SW_URL = '/luminosity/sw.js';
+  const SW_SCOPE = '/luminosity/';
   const PUSH_EVENT_NAME = 'studio:push-state-change';
   const SW_MESSAGE_SUBSCRIPTION_CHANGED = 'luminosity:push-subscription-changed';
   const TEST_COOLDOWN_MS = 5000;

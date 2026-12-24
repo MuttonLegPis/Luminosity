@@ -3,7 +3,7 @@
 // Persists per-user notification preferences in public.studio_kv under
 // (user_id, key = 'push:prefs') as a JSON string containing
 // { shoot, payment, timezone, updatedAt }.
-// Intentionally isolated from assets/js/tracker-state.js's 'reminders:prefs'
+// Intentionally isolated from luminosity/scripts/tracker/state.js's 'reminders:prefs'
 // key ({ leadDays, dismissed }) to avoid client full-row overwrites.
 // The Phase 7 scheduled push dispatcher reads 'push:prefs' using the
 // Supabase service role to enforce per-type opt-outs and IANA timezones.
