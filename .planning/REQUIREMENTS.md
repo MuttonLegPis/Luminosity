@@ -61,26 +61,26 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| MIGR-01 | Pending | Pending |
-| MIGR-02 | Pending | Pending |
-| MIGR-03 | Pending | Pending |
-| MIGR-04 | Pending | Pending |
-| MIGR-05 | Pending | Pending |
-| MIGR-06 | Pending | Pending |
-| DEBT-01 | Pending | Pending |
-| DEBT-02 | Pending | Pending |
-| DEBT-03 | Pending | Pending |
-| DEBT-04 | Pending | Pending |
-| LAND-01 | Pending | Pending |
-| LAND-02 | Pending | Pending |
-| DOCS-01 | Pending | Pending |
-| DOCS-02 | Pending | Pending |
+| MIGR-01 | Phase 8 | Pending |
+| MIGR-02 | Phase 8 | Pending |
+| MIGR-03 | Phase 8 | Pending |
+| MIGR-04 | Phase 8 | Pending |
+| MIGR-05 | Phase 8 | Pending |
+| MIGR-06 | Phase 8 | Pending |
+| DEBT-01 | Phase 9 | Pending |
+| DEBT-02 | Phase 9 | Pending |
+| DEBT-03 | Phase 9 | Pending |
+| DEBT-04 | Phase 9 | Pending |
+| LAND-01 | Phase 10 | Pending |
+| LAND-02 | Phase 10 | Pending |
+| DOCS-01 | Phase 8 | Pending |
+| DOCS-02 | Phase 10 | Pending |
 
 **Coverage:**
 - v0.1.2 requirements: 14 total
-- Mapped to phases: 0
-- Unmapped: 14 ⚠️
+- Mapped to phases: 14
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-12-24*
-*Last updated: 2026-12-24 after v0.1.2 initial definition*
+*Last updated: 2026-12-24 after v0.1.2 roadmap creation*
