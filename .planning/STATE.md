@@ -1,21 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v0.1.1
-milestone_name: alpha 0.1.1
-status: completed
-stopped_at: Phase 07 complete (all 3 phases of v0.1.1 complete)
-last_updated: "2026-12-24T05:58:18.184Z"
+milestone: v0.1.2
+milestone_name: Subfolder Migration, Restructure, Landing Page & Polish
+status: planning
+last_updated: "2026-12-24T06:08:32.202Z"
 last_activity: 2026-12-24
-last_activity_desc: Milestone v0.1.1 completed and archived
-state_head: 4fae7bba1e15e5a4b97d204d8b733bbca096b7be
 progress:
-  total_phases: 3
-  completed_phases: 3
-  total_plans: 13
-  completed_plans: 13
-  percent: 100
-current_phase: 7
-current_phase_name: Daily Scheduled Dispatch & Notification Deep-Linking
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -29,10 +24,11 @@ See: .planning/PROJECT.md (updated 2026-12-24)
 
 ## Current Position
 
-Phase: Milestone v0.1.1 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-24 — Milestone v0.1.1 completed and archived
+Status: Defining requirements
+Last activity: 2026-12-24 — Milestone v0.1.2 started
+
 
 ## Performance Metrics
 
