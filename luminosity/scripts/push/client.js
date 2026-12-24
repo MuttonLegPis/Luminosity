@@ -26,6 +26,8 @@
   let sendTestInFlightPromise = null;
   let lastTestSentAt = 0;
   let swMessagesBound = false;
+  let legacyRootCleanupDone = false;
+  let legacyRootCleanupPromise = null;
 
   function safeLSGet(key) {
     try {
@@ -189,18 +191,106 @@
     return session && session.user ? session.user : null;
   }
 
+  function isLegacyRootRegistration(reg) {
+    if (!reg || typeof reg.scope !== 'string' || !reg.scope) return false;
+    const origin = (
+      window.location &&
+      typeof window.location.origin === 'string' &&
+      window.location.origin &&
+      window.location.origin !== 'null'
+    ) ? window.location.origin : '';
+    if (origin) {
+      return reg.scope === origin + '/';
+    }
+    return reg.scope === '/';
+  }
+
   async function getExistingRegistration() {
     try {
       if (!window.navigator || !window.navigator.serviceWorker) return null;
       if (typeof window.navigator.serviceWorker.getRegistration === 'function') {
         const scoped = await window.navigator.serviceWorker.getRegistration(SW_SCOPE);
-        if (scoped) return scoped;
-        return await window.navigator.serviceWorker.getRegistration();
+        return (!scoped || isLegacyRootRegistration(scoped)) ? null : scoped;
       }
     } catch (_) {
       // Ignore lookup failures
     }
     return null;
+  }
+
+  async function cleanupLegacyRootServiceWorker() {
+    if (legacyRootCleanupDone) {
+      return { cleaned: 0, skipped: true };
+    }
+    if (legacyRootCleanupPromise) {
+      return legacyRootCleanupPromise;
+    }
+    if (
+      !window.navigator ||
+      !window.navigator.serviceWorker ||
+      typeof window.navigator.serviceWorker.getRegistrations !== 'function'
+    ) {
+      legacyRootCleanupDone = true;
+      return { cleaned: 0, skipped: true };
+    }
+
+    legacyRootCleanupPromise = (async function () {
+      let cleaned = 0;
+      try {
+        const regs = await window.navigator.serviceWorker.getRegistrations();
+        const list = Array.isArray(regs) ? regs : [];
+        const session = getActiveSession();
+        const token = session && session.access_token ? String(session.access_token) : '';
+
+        for (let i = 0; i < list.length; i += 1) {
+          const reg = list[i];
+          if (!isLegacyRootRegistration(reg)) continue;
+
+          const legacySub = await getLocalSubscription(reg);
+          if (legacySub) {
+            const legacyEndpoint = legacySub.endpoint ? String(legacySub.endpoint) : '';
+            if (token && legacyEndpoint) {
+              try {
+                await deleteFromServer(legacyEndpoint, token, LOGOUT_PUSH_DELETE_TIMEOUT_MS);
+              } catch (_) {
+                // Best-effort server cleanup for legacy root endpoint
+              }
+            }
+            try {
+              if (typeof legacySub.unsubscribe === 'function') {
+                await legacySub.unsubscribe();
+              }
+            } catch (_) {
+              // Best-effort browser unsubscribe
+            }
+            if (legacyEndpoint && safeLSGet(PUSH_REGISTERED_ENDPOINT_KEY) === legacyEndpoint) {
+              safeLSRemove(PUSH_REGISTERED_ENDPOINT_KEY);
+              safeLSRemove(PUSH_OWNER_USER_KEY);
+            }
+          }
+
+          if (typeof reg.unregister === 'function') {
+            try {
+              const ok = await reg.unregister();
+              if (ok !== false) {
+                cleaned += 1;
+              }
+            } catch (_) {
+              // Best-effort legacy SW unregister
+            }
+          }
+        }
+      } catch (_) {
+        // Ignore getRegistrations() failures in restricted contexts
+      } finally {
+        legacyRootCleanupDone = true;
+        legacyRootCleanupPromise = null;
+      }
+
+      return { cleaned: cleaned, skipped: false };
+    })();
+
+    return legacyRootCleanupPromise;
   }
 
   async function getLocalSubscription(registration) {
@@ -1265,6 +1355,7 @@
 
   async function initOnBoot() {
     bindServiceWorkerMessages();
+    await cleanupLegacyRootServiceWorker();
     await registerServiceWorker();
     const result = await reconcile({ reason: 'boot' });
     syncTimezone().catch(function () {});
@@ -1273,6 +1364,7 @@
 
   window.LuminosityPush = {
     initOnBoot: initOnBoot,
+    cleanupLegacyRootServiceWorker: cleanupLegacyRootServiceWorker,
     registerServiceWorker: registerServiceWorker,
     loadPushConfig: loadPushConfig,
     reconcile: reconcile,
