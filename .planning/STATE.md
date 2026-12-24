@@ -2,9 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v0.1.2
 milestone_name: Subfolder Migration, Restructure, Landing Page & Polish
+current_phase: 8
+current_phase_name: Subfolder Migration, Domain Restructure & Edge Routing
 status: ready_to_plan
-last_updated: "2026-12-24T06:37:00.000Z"
-last_activity: 2026-12-24 — Roadmap created for v0.1.2 (Phases 8–10)
+stopped_at: Phase 8 context gathered
+last_updated: "2026-12-24T06:54:13.835Z"
+last_activity: 2026-12-24
+last_activity_desc: Roadmap created for v0.1.2 (Phases 8–10)
+state_head: 2ba0694481f0f45920329c6d65c319eed419e62b
 progress:
   total_phases: 3
   completed_phases: 0
@@ -114,9 +119,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-24T06:37:00.000Z
-Stopped at: v0.1.2 roadmap created (Phases 8–10)
-Resume file: None
+Last session: 2026-12-24T06:54:13.778Z
+Stopped at: Phase 8 context gathered
+Resume file: .planning/phases/08-subfolder-migration-domain-restructure-edge-routing/08-CONTEXT.md
 
 ## Operator Next Steps
 
