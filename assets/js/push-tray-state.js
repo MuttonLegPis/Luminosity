@@ -50,10 +50,10 @@
     const errorMsg = typeof s.error === 'string' ? s.error.trim() : '';
 
     let id = 'default';
-    if (!supported) {
-      id = 'unsupported';
-    } else if (iosNeedsInstall) {
+    if (iosNeedsInstall) {
       id = 'ios-install';
+    } else if (!supported) {
+      id = 'unsupported';
     } else if (permission === 'denied' || status === 'denied') {
       id = 'denied';
     } else if (status === 'reconnect-error' || errorMsg.length > 0) {

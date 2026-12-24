@@ -213,7 +213,9 @@ function createRemindersHarness(options) {
 }
 
 test('deriveTrayState enforces priority order and strict enabled condition', () => {
-  assert.equal(deriveTrayState({ supported: false, iosNeedsInstall: true, permission: 'denied', error: 'boom' }).id, 'unsupported');
+  assert.equal(deriveTrayState({ status: 'ios-needs-install', supported: false, iosNeedsInstall: true, permission: 'denied', error: 'boom' }).id, 'ios-install');
+  assert.equal(deriveTrayState({ supported: false, iosNeedsInstall: true }).id, 'ios-install');
+  assert.equal(deriveTrayState({ supported: false, iosNeedsInstall: false, permission: 'denied', error: 'boom' }).id, 'unsupported');
   assert.equal(deriveTrayState({ supported: true, iosNeedsInstall: true, permission: 'denied', error: 'boom' }).id, 'ios-install');
   assert.equal(deriveTrayState({ supported: true, iosNeedsInstall: false, permission: 'denied', error: 'boom' }).id, 'denied');
   assert.equal(deriveTrayState({ supported: true, permission: 'granted', subscribed: true, serverSynced: true, error: 'sync failed' }).id, 'error');
@@ -304,8 +306,8 @@ test('studio:push-state-change event re-renders tray controls from push state', 
 
 test('all seven states have distinct non-empty message/actionHint and correct disabled flags', () => {
   const inputs = {
-    unsupported: { supported: false },
-    'ios-install': { supported: true, iosNeedsInstall: true },
+    unsupported: { status: 'unsupported', supported: false, iosNeedsInstall: false },
+    'ios-install': { status: 'ios-needs-install', supported: false, iosNeedsInstall: true },
     denied: { supported: true, permission: 'denied' },
     error: { supported: true, status: 'reconnect-error', error: 'Server unreachable' },
     enabled: { supported: true, permission: 'granted', subscribed: true, serverSynced: true },
@@ -399,7 +401,7 @@ test('bell dot is shown when derived state is neither enabled nor unsupported', 
   h.window.emitPushState({ status: 'denied', supported: true, permission: 'denied', subscribed: false, serverSynced: false });
   assert.equal(h.els.remindersPushDot.hidden, false);
 
-  h.window.emitPushState({ status: 'ios-needs-install', supported: true, iosNeedsInstall: true, permission: 'default' });
+  h.window.emitPushState({ status: 'ios-needs-install', supported: false, iosNeedsInstall: true, permission: 'default', subscribed: false, serverSynced: false });
   assert.equal(h.els.remindersPushDot.hidden, false);
 
   h.window.emitPushState({ status: 'reconnect-error', supported: true, permission: 'granted', error: 'fail' });
@@ -408,7 +410,7 @@ test('bell dot is shown when derived state is neither enabled nor unsupported', 
   h.window.emitPushState({ status: 'enabled', supported: true, permission: 'granted', subscribed: true, serverSynced: true, error: '' });
   assert.equal(h.els.remindersPushDot.hidden, true);
 
-  h.window.emitPushState({ status: 'unsupported', supported: false, permission: 'default', subscribed: false, serverSynced: false });
+  h.window.emitPushState({ status: 'unsupported', supported: false, iosNeedsInstall: false, permission: 'default', subscribed: false, serverSynced: false });
   assert.equal(h.els.remindersPushDot.hidden, true);
 });
 
