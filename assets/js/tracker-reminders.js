@@ -31,7 +31,10 @@
   const PUSH_STATE_EVENT = 'studio:push-state-change';
 
   let pushBusy = false;
+  let testBusy = false;
   let lastInlinePushError = '';
+  let lastTestResultText = '';
+  let lastTestResultIsError = false;
 
   function getPushEls() {
     if (typeof document === 'undefined' || !document.getElementById) return {};
@@ -44,6 +47,13 @@
       errorRow: document.getElementById('pushErrorRow'),
       errorText: document.getElementById('pushErrorText'),
       retryBtn: document.getElementById('pushRetryBtn'),
+      enabledOptions: document.getElementById('pushEnabledOptions'),
+      sendTestBtn: document.getElementById('pushSendTestBtn'),
+      prefShoot: document.getElementById('pushPrefShoot'),
+      prefPayment: document.getElementById('pushPrefPayment'),
+      prefError: document.getElementById('pushPrefError'),
+      testSpinner: document.getElementById('pushTestSpinner'),
+      testResult: document.getElementById('pushTestResult'),
       bellDot: document.getElementById('remindersPushDot')
     };
   }
@@ -111,6 +121,24 @@
     if (els.bellDot) {
       els.bellDot.hidden = derived.id === 'enabled' || derived.id === 'unsupported';
     }
+
+    const isEnabled = derived.id === 'enabled';
+    if (els.enabledOptions) {
+      els.enabledOptions.hidden = !isEnabled;
+    }
+    if (els.sendTestBtn) {
+      els.sendTestBtn.disabled = testBusy || !isEnabled;
+    }
+    if (els.testSpinner) {
+      els.testSpinner.hidden = !testBusy;
+    }
+    if (els.testResult) {
+      els.testResult.textContent = lastTestResultText;
+      els.testResult.hidden = !isEnabled || !lastTestResultText;
+      if (els.testResult.classList && typeof els.testResult.classList.toggle === 'function') {
+        els.testResult.classList.toggle('is-error', Boolean(lastTestResultIsError));
+      }
+    }
   }
 
   async function handlePushToggleClick() {
@@ -146,6 +174,8 @@
           : { ok: false, error: 'Push notifications unavailable.' };
         if (!res || !res.ok) {
           lastInlinePushError = (res && res.error) ? String(res.error) : 'Could not enable notifications on this device.';
+        } else {
+          loadPrefs().catch(() => {});
         }
       } catch (err) {
         lastInlinePushError = (err && err.message) ? String(err.message) : 'Could not enable notifications on this device.';
@@ -195,6 +225,101 @@
     }
   }
 
+  const prefsState = { shoot: true, payment: true };
+  const prefBusy = { shoot: false, payment: false };
+
+  function renderPrefs() {
+    const els = getPushEls();
+    if (els.prefShoot) {
+      els.prefShoot.setAttribute('aria-checked', String(prefsState.shoot));
+      els.prefShoot.disabled = Boolean(prefBusy.shoot);
+    }
+    if (els.prefPayment) {
+      els.prefPayment.setAttribute('aria-checked', String(prefsState.payment));
+      els.prefPayment.disabled = Boolean(prefBusy.payment);
+    }
+  }
+
+  async function loadPrefs() {
+    if (!window.LuminosityPush || typeof window.LuminosityPush.getPreferences !== 'function') return;
+    const p = await window.LuminosityPush.getPreferences();
+    prefsState.shoot = p.shoot !== false;
+    prefsState.payment = p.payment !== false;
+    renderPrefs();
+  }
+
+  async function handlePrefToggle(key) {
+    if (prefBusy[key]) return;
+    if (!window.LuminosityPush || typeof window.LuminosityPush.savePreferences !== 'function') return;
+    const els = getPushEls();
+    const prev = prefsState[key];
+    prefBusy[key] = true;
+    prefsState[key] = !prev;
+    renderPrefs();
+    if (els.prefError) { els.prefError.textContent = ''; els.prefError.hidden = true; }
+    const patch = {};
+    patch[key] = prefsState[key];
+    let res = null;
+    try {
+      res = await window.LuminosityPush.savePreferences(patch);
+    } catch (err) {
+      res = { ok: false, error: (err && err.message) ? String(err.message) : 'Unable to save preferences.' };
+    } finally {
+      prefBusy[key] = false;
+    }
+    if (!res || !res.ok) {
+      prefsState[key] = prev;
+      renderPrefs();
+      if (els.prefError) {
+        els.prefError.textContent = (res && typeof res.error === 'string' && res.error)
+          ? res.error
+          : 'Unable to save preferences.';
+        els.prefError.hidden = false;
+      }
+      return;
+    }
+    renderPrefs();
+  }
+
+  async function handlePushSendTestClick() {
+    if (testBusy) return;
+    if (!window.LuminosityPush || typeof window.LuminosityPush.sendTest !== 'function') return;
+
+    const els = getPushEls();
+    testBusy = true;
+    lastTestResultText = '';
+    lastTestResultIsError = false;
+    if (els.sendTestBtn) els.sendTestBtn.disabled = true;
+    if (els.testSpinner) els.testSpinner.hidden = false;
+    if (els.testResult) {
+      els.testResult.textContent = '';
+      els.testResult.hidden = true;
+      if (els.testResult.classList && typeof els.testResult.classList.remove === 'function') {
+        els.testResult.classList.remove('is-error');
+      }
+    }
+
+    try {
+      const res = await window.LuminosityPush.sendTest();
+      if (res && res.ok) {
+        const count = Number(res.sent) || 0;
+        lastTestResultText = 'Sent to ' + count + ' device' + (count === 1 ? '' : 's');
+        lastTestResultIsError = false;
+      } else {
+        lastTestResultText = (res && typeof res.error === 'string' && res.error)
+          ? res.error
+          : 'Unable to send test notification.';
+        lastTestResultIsError = true;
+      }
+    } catch (err) {
+      lastTestResultText = (err && err.message) ? String(err.message) : 'Unable to send test notification.';
+      lastTestResultIsError = true;
+    } finally {
+      testBusy = false;
+      renderDeviceNotifications();
+    }
+  }
+
   function bindPushControls() {
     const els = getPushEls();
     if (els.toggle && !els.toggle.dataset.pushBound) {
@@ -207,6 +332,20 @@
       els.retryBtn.dataset.pushBound = '1';
       els.retryBtn.addEventListener('click', () => {
         handlePushRetryClick();
+      });
+    }
+    if (els.prefShoot && !els.prefShoot.dataset.pushBound) {
+      els.prefShoot.dataset.pushBound = '1';
+      els.prefShoot.addEventListener('click', () => { handlePrefToggle('shoot'); });
+    }
+    if (els.prefPayment && !els.prefPayment.dataset.pushBound) {
+      els.prefPayment.dataset.pushBound = '1';
+      els.prefPayment.addEventListener('click', () => { handlePrefToggle('payment'); });
+    }
+    if (els.sendTestBtn && !els.sendTestBtn.dataset.pushBound) {
+      els.sendTestBtn.dataset.pushBound = '1';
+      els.sendTestBtn.addEventListener('click', () => {
+        handlePushSendTestClick();
       });
     }
     if (typeof window.addEventListener === 'function') {
@@ -326,6 +465,10 @@
       }
       renderReminders();
       renderDeviceNotifications();
+      loadPrefs().catch(() => {});
+      if (window.LuminosityPush && typeof window.LuminosityPush.syncTimezone === 'function') {
+        window.LuminosityPush.syncTimezone().catch(() => {});
+      }
       if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
         window.LuminosityAudio.play('reminder');
       }
@@ -421,6 +564,8 @@
     renderReminders,
     renderDeviceNotifications,
     handlePushToggleClick,
+    handlePushSendTestClick,
+    handlePrefToggle,
     toggleRemindersTray,
     closeRemindersTray,
     setLeadDays,
