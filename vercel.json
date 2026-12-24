@@ -11,6 +11,26 @@
       "source": "/special",
       "destination": "/special/",
       "permanent": true
+    },
+    {
+      "source": "/tracker",
+      "destination": "/luminosity/tracker",
+      "permanent": true
+    },
+    {
+      "source": "/tracker.html",
+      "destination": "/luminosity/tracker",
+      "permanent": true
+    },
+    {
+      "source": "/invoices",
+      "destination": "/luminosity/invoices",
+      "permanent": true
+    },
+    {
+      "source": "/invoices.html",
+      "destination": "/luminosity/invoices",
+      "permanent": true
     }
   ],
 
@@ -20,16 +40,28 @@
       "destination": "/index.html"
     },
     {
-      "source": "/tracker",
-      "destination": "/tracker.html"
-    },
-    {
-      "source": "/invoices",
-      "destination": "/invoices.html"
-    },
-    {
       "source": "/admin",
       "destination": "/admin.html"
+    },
+    {
+      "source": "/luminosity",
+      "destination": "/luminosity/index.html"
+    },
+    {
+      "source": "/luminosity/",
+      "destination": "/luminosity/index.html"
+    },
+    {
+      "source": "/luminosity/login",
+      "destination": "/luminosity/index.html"
+    },
+    {
+      "source": "/luminosity/tracker",
+      "destination": "/luminosity/tracker.html"
+    },
+    {
+      "source": "/luminosity/invoices",
+      "destination": "/luminosity/invoices.html"
     },
     {
       "source": "/special/",
@@ -81,7 +113,7 @@
       ]
     },
     {
-      "source": "/sw.js",
+      "source": "/luminosity/sw.js",
       "headers": [
         {
           "key": "Cache-Control",
@@ -89,12 +121,12 @@
         },
         {
           "key": "Service-Worker-Allowed",
-          "value": "/"
+          "value": "/luminosity/"
         }
       ]
     },
     {
-      "source": "/manifest.webmanifest",
+      "source": "/luminosity/manifest.webmanifest",
       "headers": [
         {
           "key": "Content-Type",
