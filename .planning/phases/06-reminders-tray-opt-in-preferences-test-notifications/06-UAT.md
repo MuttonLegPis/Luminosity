@@ -1,9 +1,9 @@
 ---
-status: diagnosed
+status: complete
 phase: 06-reminders-tray-opt-in-preferences-test-notifications
 source: [06-VERIFICATION.md]
 started: 2026-12-24T03:58:00Z
-updated: 2026-12-24T04:07:30Z
+updated: 2026-12-24T04:58:00Z
 ---
 
 ## Current Test
@@ -35,7 +35,9 @@ blocked: 0
 
 - gap_id: G-06-1
   truth: "Log into the same studio account on two devices (e.g., desktop Chrome + mobile PWA), enable \"Device notifications\" in #remindersTray on both, then click \"Send Test Notification\" on one device. Button disables with spinner while in flight, resolves with \"Sent to 2 devices\", and a real OS notification (Test Notification — \"Luminosity notifications are working\") arrives on both devices even if both per-type toggles are OFF."
-  status: failed
+  status: resolved
+  resolved_by: 06-05-PLAN.md
+  resolved_at: 2026-12-24
   reason: "User reported: unable to reach studio push service on chrome and could not subscribe this push notifications on brave browser, using it through local host on vercel dev"
   severity: blocker
   test: 1
