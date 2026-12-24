@@ -50,7 +50,12 @@ Archive: [v0.1.1-ROADMAP.md](milestones/v0.1.1-ROADMAP.md) · [v0.1.1-REQUIREMEN
   2. Visiting legacy `/tracker`, `/tracker.html`, `/invoices`, or `/invoices.html` (including with `?project=<id>`) redirects cleanly to `/luminosity/tracker` or `/luminosity/invoices` while preserving query strings and existing user sessions, `localStorage`, `studio_kv`, and PostgreSQL data without key renames.
   3. Installing or using Luminosity as a desktop or iOS standalone PWA remains strictly scoped to `/luminosity/` with `/luminosity/manifest.webmanifest`, `/luminosity/sw.js` headers (`Service-Worker-Allowed: /luminosity/`, `Cache-Control: no-cache, no-store, must-revalidate`), and all four Web Push payload layers resolving deep-links and icons under `/luminosity/...` with SSRF and open-redirect hardening intact.
   4. The obsolete `builds/` directory is deleted with `.vercelignore` updated, `database/schema.sql` is in place, and running `npm test` and `npm run test:push` against `tests/push/*.test.cjs` passes 100%.
-**Plans**: TBD
+**Plans:** 3 plans
+
+Plans:
+- [ ] 08-01-PLAN.md — Relocate Luminosity frontend under luminosity/, rewrite root-absolute /luminosity/... paths with PORTAL_URL = '/luminosity/login', install interim root index.html, update admin.html, move database/schema.sql, delete builds/, and update .vercelignore
+- [ ] 08-02-PLAN.md — Align vercel.json rewrites/308 legacy redirects/headers, relocate luminosity/manifest.webmanifest and luminosity/sw.js under /luminosity/ scope, and update all four Web Push payload layers
+- [ ] 08-03-PLAN.md — Reorganize automated test suites into tests/push/*.test.cjs with tests/_paths.cjs, update package.json test scripts, and run full test + static migration audit
 
 ### Phase 9: Push & KV Tech-Debt Fixes & Legacy SW Cleanup
 **Goal**: Studio users' push and reminder preferences survive full backup restores, expired sessions preserve notification deep-links safely without leaking across shared devices, warm notification clicks focus Tracker without reloading, and returning v0.1.1 users automatically shed legacy root Service Workers.
