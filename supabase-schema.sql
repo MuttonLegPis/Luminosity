@@ -831,3 +831,33 @@ grant execute on function public.replace_all_projects(jsonb) to authenticated, s
 grant execute on function public.replace_invoice_kv(jsonb, jsonb, boolean) to authenticated, service_role;
 grant execute on function public.upsert_invoice_kv(text, text, jsonb) to authenticated, service_role;
 grant execute on function public.delete_invoice_kv(text, text) to authenticated, service_role;
+
+-- =========================================================================
+-- 10. WEB PUSH DAILY DISPATCH IDEMPOTENCY LOG (Service-role only)
+-- =========================================================================
+create table if not exists public.push_dispatch_log (
+    user_id uuid not null references auth.users(id) on delete cascade,
+    project_id text not null,
+    alert_type text not null,
+    local_date text not null,
+    created_at timestamptz not null default now(),
+    primary key (user_id, project_id, alert_type, local_date)
+);
+
+alter table public.push_dispatch_log
+    drop constraint if exists chk_push_dispatch_log_alert_type,
+    add constraint chk_push_dispatch_log_alert_type
+        check (alert_type in ('shoot', 'payment'));
+
+alter table public.push_dispatch_log
+    drop constraint if exists chk_push_dispatch_log_local_date,
+    add constraint chk_push_dispatch_log_local_date
+        check (local_date ~ '^\d{4}-\d{2}-\d{2}$');
+
+create index if not exists idx_push_dispatch_log_user_date
+    on public.push_dispatch_log(user_id, local_date);
+
+revoke all on table public.push_dispatch_log from anon, public, authenticated;
+grant all privileges on table public.push_dispatch_log to service_role;
+
+alter table public.push_dispatch_log enable row level security;
