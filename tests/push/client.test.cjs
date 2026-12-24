@@ -78,14 +78,19 @@ function createBrowserEnv(options) {
   const dispatchedEvents = [];
   const locationRedirects = [];
   const swRegistrations = [];
+  const getRegistrationCalls = [];
   let permissionRequestCount = 0;
   let indexedDbAccessed = false;
 
   let currentSub = opts.subscription || null;
   let subscribedCalls = [];
 
+  const origin = Object.prototype.hasOwnProperty.call(opts, 'origin')
+    ? opts.origin
+    : 'https://luminavfilms.com';
+
   const registration = {
-    scope: '/',
+    scope: opts.registrationScope || (origin ? origin + '/luminosity/' : '/luminosity/'),
     active: Object.prototype.hasOwnProperty.call(opts, 'registrationActive')
       ? opts.registrationActive
       : { state: 'activated' },
@@ -115,7 +120,11 @@ function createBrowserEnv(options) {
       swRegistrations.push({ url: url, opts: regOpts });
       return registration;
     },
-    async getRegistration() {
+    async getRegistration(scopeArg) {
+      getRegistrationCalls.push(scopeArg);
+      if (typeof opts.getRegistrationImpl === 'function') {
+        return await opts.getRegistrationImpl(scopeArg);
+      }
       return opts.noExistingRegistration ? null : registration;
     },
     addEventListener(type, fn) {
@@ -129,6 +138,12 @@ function createBrowserEnv(options) {
       }
     }
   };
+
+  if (Object.prototype.hasOwnProperty.call(opts, 'getRegistrations')) {
+    if (opts.getRegistrations !== undefined) {
+      serviceWorker.getRegistrations = opts.getRegistrations;
+    }
+  }
 
   let permissionValue = opts.permission || 'default';
   const NotificationMock = {
@@ -184,6 +199,7 @@ function createBrowserEnv(options) {
     CustomEvent: CustomEventMock,
     AbortController: AbortController,
     location: {
+      origin: origin,
       replace(url) {
         locationRedirects.push(String(url));
       }
@@ -259,6 +275,7 @@ function createBrowserEnv(options) {
     dispatchedEvents: dispatchedEvents,
     locationRedirects: locationRedirects,
     swRegistrations: swRegistrations,
+    getRegistrationCalls: getRegistrationCalls,
     serviceWorker: serviceWorker,
     subscribedCalls: subscribedCalls,
     get currentSub() {
@@ -889,7 +906,7 @@ test('first-visit subscribe() awaits navigator.serviceWorker.ready when registra
   });
 
   const readyReg = {
-    scope: '/',
+    scope: 'https://luminavfilms.com/luminosity/',
     active: { state: 'activated' },
     pushManager: {
       async getSubscription() {
@@ -1165,5 +1182,233 @@ test('G-06-1: subscribe() surfaces actionable guidance for Brave, AbortError, No
     assert.equal(res.state.error, res.error, tc.label);
     tc.check(res.error);
   }
+});
+
+test('DEBT-04: getExistingRegistration strictly queries /luminosity/ without unscoped fallback and ignores legacy root scope', async () => {
+  // Case A: no /luminosity/ registration exists -> must NOT call unscoped getRegistration()
+  const envA = createBrowserEnv({
+    permission: 'granted',
+    noExistingRegistration: true,
+    sessionStorage: {
+      'luminosity:auth_session': makeSessionJson({ userId: 'user-A', access_token: 'tok-A' })
+    }
+  });
+
+  await envA.window.LuminosityPush.cleanupOnLogout({ accessToken: 'tok-A' });
+  assert.deepEqual(envA.getRegistrationCalls, ['/luminosity/']);
+
+  // Case B: getRegistration('/luminosity/') returns a legacy root scope registration (origin + '/') -> ignored
+  let legacyUnsubscribeCalled = false;
+  const legacyRootReg = {
+    scope: 'https://luminavfilms.com/',
+    pushManager: {
+      async getSubscription() {
+        return {
+          endpoint: 'https://push.example.com/sub/legacy-root',
+          async unsubscribe() {
+            legacyUnsubscribeCalled = true;
+            return true;
+          }
+        };
+      }
+    }
+  };
+  const envB = createBrowserEnv({
+    permission: 'granted',
+    getRegistrationImpl: async () => legacyRootReg,
+    sessionStorage: {
+      'luminosity:auth_session': makeSessionJson({ userId: 'user-A', access_token: 'tok-A' })
+    }
+  });
+
+  const resB = await envB.window.LuminosityPush.unsubscribe();
+  assert.equal(resB.ok, true);
+  assert.deepEqual(envB.getRegistrationCalls, ['/luminosity/']);
+  assert.equal(legacyUnsubscribeCalled, false, 'legacy root registration must be ignored by getExistingRegistration');
+});
+
+test('DEBT-04: initOnBoot performs one-time cleanup of legacy root /sw.js without touching /luminosity/ or /special/ registrations', async () => {
+  const legacyEndpoint = 'https://push.example.com/sub/legacy-v011';
+  const legacySub = createSubscriptionMock(legacyEndpoint);
+  let legacyUnregistered = 0;
+  let lumUnregistered = 0;
+  let specialUnregistered = 0;
+  let getRegistrationsCount = 0;
+
+  const legacyRootReg = {
+    scope: 'https://luminavfilms.com/',
+    pushManager: {
+      async getSubscription() {
+        return legacySub;
+      }
+    },
+    async unregister() {
+      legacyUnregistered += 1;
+      return true;
+    }
+  };
+  const lumReg = {
+    scope: 'https://luminavfilms.com/luminosity/',
+    pushManager: {
+      async getSubscription() {
+        return null;
+      }
+    },
+    async unregister() {
+      lumUnregistered += 1;
+      return true;
+    }
+  };
+  const specialReg = {
+    scope: 'https://luminavfilms.com/special/',
+    pushManager: {
+      async getSubscription() {
+        return null;
+      }
+    },
+    async unregister() {
+      specialUnregistered += 1;
+      return true;
+    }
+  };
+
+  const env = createBrowserEnv({
+    permission: 'default',
+    subscription: null,
+    localStorage: {
+      'luminosity:push_owner_user_id': 'user-A',
+      'luminosity:push_registered_endpoint': legacyEndpoint
+    },
+    sessionStorage: {
+      'luminosity:auth_session': makeSessionJson({ userId: 'user-A', access_token: 'tok-A' })
+    },
+    getRegistrations: async () => {
+      getRegistrationsCount += 1;
+      return [legacyRootReg, lumReg, specialReg];
+    },
+    fetchHandler: async (call) => {
+      if (call.url === '/api/config') {
+        return {
+          ok: true,
+          status: 200,
+          async json() {
+            return { pushConfigured: true, vapidPublicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' };
+          }
+        };
+      }
+      return { ok: true, status: 200, async json() { return { deleted: true }; } };
+    }
+  });
+
+  await env.window.LuminosityPush.initOnBoot();
+
+  assert.equal(getRegistrationsCount, 1);
+  assert.equal(legacySub.wasUnsubscribed, true, 'legacy root push subscription must be unsubscribed');
+  assert.equal(legacyUnregistered, 1, 'legacy root SW must be unregistered');
+  assert.equal(lumUnregistered, 0, '/luminosity/ SW must NOT be unregistered');
+  assert.equal(specialUnregistered, 0, '/special/ SW must NOT be unregistered');
+
+  // Legacy endpoint delete was attempted on server and matching localStorage markers cleared
+  const deleteCall = env.fetchCalls.find((c) => c.method === 'DELETE' && c.url === '/api/push/subscriptions');
+  assert.ok(deleteCall, 'best-effort DELETE /api/push/subscriptions expected for legacy root endpoint');
+  assert.equal(JSON.parse(deleteCall.body).endpoint, legacyEndpoint);
+  assert.equal(env.localStorage.getItem('luminosity:push_registered_endpoint'), null);
+  assert.equal(env.localStorage.getItem('luminosity:push_owner_user_id'), null);
+
+  // /luminosity/sw.js was registered after cleanup
+  assert.equal(env.swRegistrations.length, 1);
+  assert.equal(env.swRegistrations[0].url, '/luminosity/sw.js');
+  assert.equal(env.swRegistrations[0].opts.scope, '/luminosity/');
+
+  // One-time idempotency: second call does not re-query getRegistrations() or re-unregister
+  const second = await env.window.LuminosityPush.cleanupLegacyRootServiceWorker();
+  assert.equal(second.cleaned, 0);
+  assert.equal(second.skipped, true);
+  assert.equal(getRegistrationsCount, 1);
+  assert.equal(legacyUnregistered, 1);
+});
+
+test('DEBT-04: legacy root cleanup preserves localStorage markers belonging to an active /luminosity/ endpoint', async () => {
+  const legacySub = createSubscriptionMock('https://push.example.com/sub/old-root');
+  const activeLumEndpoint = 'https://push.example.com/sub/active-luminosity';
+  let legacyUnregistered = 0;
+
+  const env = createBrowserEnv({
+    permission: 'granted',
+    subscription: createSubscriptionMock(activeLumEndpoint),
+    localStorage: {
+      'luminosity:push_owner_user_id': 'user-A',
+      'luminosity:push_registered_endpoint': activeLumEndpoint
+    },
+    sessionStorage: {
+      'luminosity:auth_session': makeSessionJson({ userId: 'user-A', access_token: 'tok-A' })
+    },
+    getRegistrations: async () => [{
+      scope: 'https://luminavfilms.com/',
+      pushManager: { async getSubscription() { return legacySub; } },
+      async unregister() {
+        legacyUnregistered += 1;
+        return true;
+      }
+    }]
+  });
+
+  const res = await env.window.LuminosityPush.cleanupLegacyRootServiceWorker();
+  assert.equal(res.cleaned, 1);
+  assert.equal(res.skipped, false);
+  assert.equal(legacyUnregistered, 1);
+  assert.equal(env.localStorage.getItem('luminosity:push_registered_endpoint'), activeLumEndpoint);
+  assert.equal(env.localStorage.getItem('luminosity:push_owner_user_id'), 'user-A');
+});
+
+test('DEBT-04: initOnBoot degrades gracefully when getRegistrations is missing, rejects, or unregister rejects', async () => {
+  const configFetch = async (call) => {
+    if (call.url === '/api/config') {
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { pushConfigured: true, vapidPublicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' };
+        }
+      };
+    }
+    return { ok: true, status: 200, async json() { return {}; } };
+  };
+
+  // Case 1: getRegistrations is absent
+  const env1 = createBrowserEnv({
+    permission: 'default',
+    sessionStorage: { 'luminosity:auth_session': makeSessionJson({ userId: 'user-A', access_token: 'tok-A' }) },
+    fetchHandler: configFetch
+  });
+  const state1 = await env1.window.LuminosityPush.initOnBoot();
+  assert.equal(state1.status, 'default');
+  assert.equal(env1.swRegistrations.length, 1);
+
+  // Case 2: getRegistrations rejects
+  const env2 = createBrowserEnv({
+    permission: 'default',
+    sessionStorage: { 'luminosity:auth_session': makeSessionJson({ userId: 'user-A', access_token: 'tok-A' }) },
+    getRegistrations: async () => { throw new Error('SecurityError'); },
+    fetchHandler: configFetch
+  });
+  const state2 = await env2.window.LuminosityPush.initOnBoot();
+  assert.equal(state2.status, 'default');
+  assert.equal(env2.swRegistrations.length, 1);
+
+  // Case 3: legacy reg.unregister() rejects
+  const env3 = createBrowserEnv({
+    permission: 'default',
+    sessionStorage: { 'luminosity:auth_session': makeSessionJson({ userId: 'user-A', access_token: 'tok-A' }) },
+    getRegistrations: async () => [{
+      scope: 'https://luminavfilms.com/',
+      pushManager: { async getSubscription() { return null; } },
+      async unregister() { throw new Error('Unregister failed'); }
+    }],
+    fetchHandler: configFetch
+  });
+  const state3 = await env3.window.LuminosityPush.initOnBoot();
+  assert.equal(state3.status, 'default');
+  assert.equal(env3.swRegistrations.length, 1);
 });
 
