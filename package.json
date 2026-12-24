@@ -6,8 +6,9 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "npm run test:push",
-    "test:push": "node --test tests/push/*.test.cjs"
+    "test": "npm run test:push && npm run test:site",
+    "test:push": "node --test tests/push/*.test.cjs",
+    "test:site": "node --test tests/site/*.test.cjs"
   },
   "dependencies": {
     "web-push": "^3.6.7"
