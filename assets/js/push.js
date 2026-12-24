@@ -711,6 +711,35 @@
     }
   }
 
+  async function isBraveBrowser(nav) {
+    try {
+      if (nav && nav.brave && typeof nav.brave.isBrave === 'function') {
+        return Boolean(await nav.brave.isBrave());
+      }
+    } catch (_) {
+      // Ignore Brave detection failures
+    }
+    return false;
+  }
+
+  function formatSubscribeError(err, isBrave) {
+    const name = err && typeof err.name === 'string' ? err.name : '';
+    const msg = err && typeof err.message === 'string' ? err.message : '';
+    if (isBrave || /brave/i.test(msg)) {
+      return 'Brave blocked push notifications. Enable "Use Google services for push messaging" in brave://settings/privacy, then reload and try again.';
+    }
+    if (
+      name === 'AbortError' ||
+      /push service error|registration failed|push service not available/i.test(msg)
+    ) {
+      return 'Browser push service could not register this device (AbortError). Ensure push messaging is enabled in your browser settings and try again.';
+    }
+    if (name === 'NotAllowedError') {
+      return 'Notification permission is blocked in your browser settings.';
+    }
+    return 'Could not subscribe this browser to push notifications.';
+  }
+
   async function subscribe() {
     const iosNeedsInstall = isIosNeedsInstall();
     const supported = isSupported();
@@ -851,6 +880,8 @@
         createdLocally = true;
       } catch (err) {
         console.warn('LuminosityPush pushManager.subscribe error:', err);
+        const brave = await isBraveBrowser(window.navigator);
+        const message = formatSubscribeError(err, brave);
         const nextState = updateState({
           status: 'reconnect-error',
           supported: true,
@@ -859,10 +890,10 @@
           subscribed: false,
           serverSynced: false,
           endpoint: '',
-          error: 'Could not subscribe this browser to push notifications.',
+          error: message,
           iosNeedsInstall: false
         });
-        return { ok: false, error: nextState.error, state: nextState };
+        return { ok: false, error: message, state: nextState };
       }
     }
 

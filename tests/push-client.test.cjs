@@ -1076,3 +1076,81 @@ test('pushsubscriptionchange with empty oldEndpoint deletes fallback previousEnd
   assert.equal(env.localStorage.getItem('luminosity:push_registered_endpoint'), newEndpoint);
 });
 
+test('G-06-1: subscribe() surfaces actionable guidance for Brave, AbortError, NotAllowedError, and generic errors', async () => {
+  const cases = [
+    {
+      label: 'Brave AbortError',
+      isBrave: true,
+      err: Object.assign(new Error('Registration failed - push service error'), { name: 'AbortError' }),
+      check(msg) {
+        assert.ok(msg.includes('brave://settings/privacy'), msg);
+        assert.ok(msg.includes('Use Google services for push messaging'), msg);
+      }
+    },
+    {
+      label: 'non-Brave AbortError',
+      isBrave: false,
+      err: Object.assign(new Error('Registration failed - push service error'), { name: 'AbortError' }),
+      check(msg) {
+        assert.ok(msg.includes('AbortError'), msg);
+        assert.ok(msg.includes('browser settings'), msg);
+      }
+    },
+    {
+      label: 'NotAllowedError',
+      isBrave: false,
+      err: Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' }),
+      check(msg) {
+        assert.equal(msg, 'Notification permission is blocked in your browser settings.');
+      }
+    },
+    {
+      label: 'generic error',
+      isBrave: false,
+      err: new Error('boom'),
+      check(msg) {
+        assert.equal(msg, 'Could not subscribe this browser to push notifications.');
+      }
+    }
+  ];
+
+  for (const tc of cases) {
+    const env = createBrowserEnv({
+      permission: 'granted',
+      subscription: null,
+      onSubscribe: async () => {
+        throw tc.err;
+      },
+      sessionStorage: {
+        'luminosity:auth_session': makeSessionJson({ userId: 'user-A', access_token: 'tok-A' })
+      },
+      fetchHandler: async (call) => {
+        if (call.url === '/api/config') {
+          return {
+            ok: true,
+            status: 200,
+            async json() {
+              return { pushConfigured: true, vapidPublicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' };
+            }
+          };
+        }
+        return { ok: true, status: 200, async json() { return {}; } };
+      }
+    });
+
+    if (tc.isBrave) {
+      env.window.navigator.brave = {
+        async isBrave() {
+          return true;
+        }
+      };
+    }
+
+    const res = await env.window.LuminosityPush.subscribe();
+    assert.equal(res.ok, false, tc.label);
+    assert.equal(res.state.status, 'reconnect-error', tc.label);
+    assert.equal(res.state.error, res.error, tc.label);
+    tc.check(res.error);
+  }
+});
+
