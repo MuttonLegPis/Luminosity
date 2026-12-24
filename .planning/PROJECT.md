@@ -11,7 +11,18 @@ Each studio user can securely log in to manage their own projects, clients, paym
 ## Current State
 
 - **Latest Shipped Milestone:** `v0.1.1 alpha 0.1.1` (2026-12-24) — Real device Web Push notifications for Shoot & Delivery Reminders and Payment / Invoice Due alerts across desktop, mobile, and iOS Home Screen PWAs.
-- **Next Milestone:** Not yet defined — run `/gsd-new-milestone` to plan the next release.
+
+## Current Milestone: v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish
+
+**Goal:** Relocate the Luminosity studio app under `/luminosity` (`luminavfilms.com/luminosity`) with a cleaner, domain-organized folder and naming structure, keep `/admin` at root, launch a Luminav Films "Coming Soon" landing page at `/`, remove legacy `builds/`, close the 3 remaining v0.1.1 push/KV tech-debt items, and rewrite `README.md` to accurately document the full project.
+
+**Target features:**
+- Relocate Luminosity frontend (`index.html`, `tracker.html`, `invoices.html`, `manifest.webmanifest`, `sw.js`, styles, images, scripts) under `luminosity/` while keeping `admin.html` at `/admin` and Vercel Serverless Functions at root `api/`
+- Reorganize frontend scripts, styles, and supporting project folders into clear, domain-oriented directories and intuitive names
+- Update `vercel.json` routing/headers, PWA manifest/SW scope, and push deep-links (`/luminosity/tracker?project=<id>`), with redirects from legacy `/tracker` and `/invoices` to `/luminosity/tracker` and `/luminosity/invoices`
+- Replace root `index.html` (`luminavfilms.com/`) with a Luminav Films "Coming Soon" landing page styled with Luminosity's colors and fonts, featuring a subtle Studio Portal link to `/luminosity`
+- Fix the 3 v0.1.1 push/KV tech-debt items (`replace_invoice_kv` preserving `push:prefs`/`reminders:prefs`, passive `401` preserving `luminosity:pending_project_id`, and `sw.js` avoiding unnecessary Tracker tab reloads on warm `notificationclick`)
+- Remove obsolete `builds/` directory and rewrite `README.md` to comprehensively document the restructured project
 
 ## Requirements
 
@@ -39,7 +50,11 @@ Each studio user can securely log in to manage their own projects, clients, paym
 
 ### Active
 
-*(None yet — define next milestone requirements via `/gsd-new-milestone`.)*
+- [ ] Relocate Luminosity frontend under `/luminosity` (`luminavfilms.com/luminosity`) while keeping `/admin` at root and `/api/*` in root `api/`, with legacy `/tracker` & `/invoices` redirects
+- [ ] Restructure folder hierarchy and file naming across frontend scripts, styles, and supporting directories for clarity and maintainability
+- [ ] Replace root `index.html` with a "Luminav Films — Coming Soon" landing page using Luminosity's obsidian/gold palette and fonts, plus a discreet Studio Portal link to `/luminosity`
+- [ ] Close the 3 v0.1.1 push/KV tech-debt items (`replace_invoice_kv` key preservation, passive `401` pending deep-link preservation, warm-tab `sw.js` `notificationclick` no-reload)
+- [ ] Remove obsolete `builds/` directory and update `README.md` to accurately document the entire restructured project
 
 ### Out of Scope
 
@@ -98,4 +113,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-24 after v0.1.1 milestone*
+*Last updated: 2026-12-24 after v0.1.2 milestone start*
