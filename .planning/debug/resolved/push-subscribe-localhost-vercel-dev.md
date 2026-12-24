@@ -1,8 +1,8 @@
 ---
-status: diagnosed
+status: resolved
 trigger: "Investigate issue: push-subscribe-localhost-vercel-dev — Enabling 'Device notifications' fails on localhost via `vercel dev` ('unable to reach studio push service' on Chrome, and 'could not subscribe this push notifications' on Brave)."
 created: 2026-12-24T04:05:41Z
-updated: 2026-12-24T04:08:00Z
+updated: 2026-12-24T05:56:30Z
 ---
 
 ## Current Focus
