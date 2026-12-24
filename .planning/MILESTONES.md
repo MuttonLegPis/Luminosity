@@ -1,5 +1,23 @@
 # Milestones
 
+## v0.1.1 alpha 0.1.1 (Shipped: 2026-12-24)
+
+**Phases completed:** 3 phases, 13 plans, 22 tasks
+
+**Key accomplishments:**
+- RLS-protected `public.push_subscriptions` schema, authenticated `/api/push/subscriptions` CRUD with cross-user stale-endpoint cleanup, VAPID multi-device fan-out (`web-push@^3.6.7`, TTL 86400s, `404`/`410` auto-pruning, `< 4 KB` privacy-safe payloads), graceful `/api/config` VAPID exposure, and 16 passing Node unit tests
+- Standalone dark-theme PWA manifest, dedicated "L" monogram PNG icon/badge set, and root push-only `sw.js` with strict URL sanitization and automated Node VM test coverage.
+- Client Web Push manager (`window.LuminosityPush`), ordered logout/`403` subscription cleanup with `401` preservation, shared-device browser isolation, deduplicated boot/tray reconciliation, PWA manifest/Apple Home Screen HTML wiring, and 36/36 passing Phase 5 automated tests
+- Fail-closed `studio_profiles` authorization (502), disabled-account `DELETE` cleanup, SSRF/DB-layer endpoint hardening with 20-device cap, WHATWG same-origin URL sanitization, 3850-byte RFC 8291 plaintext ceiling, and accurate `404`/`410` prune failure accounting
+- WHATWG same-origin `sw.js` URL sanitizer blocking control-character/backslash open redirects, resilient `notificationclick` focus/openWindow fallback, strict unowned shared-device `PushSubscription` isolation, active-SW wait before `subscribe()`, non-blocking `bootTracker()` hydration, offline `/api/config` `reconnect-error` recovery, and fallback rotation `previousEndpoint` server cleanup
+- Closed the CR-01 WHATWG dot-segment open-redirect bypass across `sw.js` and `api/_lib/push.js`, aligned JS/SQL Web Push endpoint validation rules (`WR-01`/`WR-02`), and moved missing `SUPABASE_SERVICE_ROLE_KEY` fail-closed handling to `authenticateRequest()` (`IN-01`) with 54 passing automated tests.
+- Pure seven-state push tray mapper, optimistic master device toggle with inline error/retry, and unobtrusive bell dot indicator wired into the Reminders tray.
+- Per-type push alert toggles (Shoot & Delivery, Payment / Invoice Due), once-per-load IANA timezone sync, and a debounced Send Test Notification control wired into `#remindersTray` with full unit, UI, and static tests.
+- Implemented the daily Vercel Cron Web Push dispatcher with exact Shoot & Delivery parity, Payment Due overdue alerts, IANA timezone rollover, service-role idempotency logging, and privacy-safe deep-link payloads.
+- Implemented warm-tab and cold-start Web Push notification deep-linking into Tracker projects with iOS Home Screen fallback, deleted-project toast handling, and zero auto-acknowledgement.
+
+---
+
 ## v1.0 MVP (Shipped: 2026-12-18)
 
 **Delivered:** Hardened multi-user Luminosity studio platform with admin-provisioned authentication, per-user PostgreSQL RLS & local cache isolation, transactional sync & XSS/CSV security fixes, a user-scoped Client Directory, Shoot & Delivery Reminders, responsive mobile layouts, reload-safe invoice handoff, and configurable Web Audio UI feedback.
