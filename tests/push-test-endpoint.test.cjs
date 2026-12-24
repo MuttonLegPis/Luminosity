@@ -314,3 +314,58 @@ test('POST /api/push/test enforces 5s per-user cooldown with 429 and Retry-After
   }, res3);
   assert.equal(res3._status, 200);
 });
+
+test('G-06-1: POST /api/push/test returns HTTP 503 PUSH_SCHEMA_MISSING on PGRST205 and HTTP 502 on generic 500', async function () {
+  testPushHandler._resetCooldowns();
+  const originalError = console.error;
+  console.error = function () {};
+
+  try {
+    const resMissing = createMockRes();
+    await testPushHandler({
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-jwt' },
+      _env: FULL_VAPID_ENV,
+      _now: 600000,
+      _fetchImpl: async function (url) {
+        if (url.includes('/auth/v1/user')) {
+          return makeJsonResponse(200, { id: TEST_USER_A, user_metadata: { studio_user_id: 'maya' } });
+        }
+        if (url.includes('/rest/v1/studio_profiles')) {
+          return makeJsonResponse(200, [{ studio_user_id: 'maya', is_active: true }]);
+        }
+        return makeJsonResponse(404, {
+          code: 'PGRST205',
+          message: "Could not find the table 'public.push_subscriptions' in the schema cache"
+        });
+      }
+    }, resMissing);
+
+    assert.equal(resMissing._status, 503);
+    assert.equal(resMissing._body.code, 'PUSH_SCHEMA_MISSING');
+    assert.ok(resMissing._body.error.includes('push_subscriptions'));
+    assert.ok(resMissing._body.error.includes('supabase-schema.sql'));
+
+    const res500 = createMockRes();
+    await testPushHandler({
+      method: 'POST',
+      headers: { authorization: 'Bearer valid-jwt-b' },
+      _env: FULL_VAPID_ENV,
+      _now: 600000,
+      _fetchImpl: async function (url) {
+        if (url.includes('/auth/v1/user')) {
+          return makeJsonResponse(200, { id: TEST_USER_B, user_metadata: { studio_user_id: 'maya' } });
+        }
+        if (url.includes('/rest/v1/studio_profiles')) {
+          return makeJsonResponse(200, [{ studio_user_id: 'maya', is_active: true }]);
+        }
+        return makeJsonResponse(500, { code: 'XX000', message: 'Internal error' });
+      }
+    }, res500);
+
+    assert.equal(res500._status, 502);
+    assert.equal(res500._body.error, 'Unable to reach studio push service. Refresh the page or try again.');
+  } finally {
+    console.error = originalError;
+  }
+});

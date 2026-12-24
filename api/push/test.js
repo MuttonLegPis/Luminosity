@@ -3,6 +3,9 @@
 
 const { authenticateRequest } = require('../_lib/auth');
 const {
+  PUSH_SCHEMA_MISSING_CODE,
+  PUSH_SCHEMA_MISSING_MESSAGE,
+  isSchemaMissingError,
   getVapidConfig,
   buildNotificationPayload,
   sendPushToUser
@@ -118,7 +121,14 @@ async function handler(req, res) {
       failed: result.failed,
       pruned: result.pruned
     });
-  } catch (_) {
+  } catch (err) {
+    console.error('api/push/test error:', (err && err.code) || '', (err && err.message) || err);
+    if (isSchemaMissingError(err)) {
+      return res.status(503).json({
+        error: PUSH_SCHEMA_MISSING_MESSAGE,
+        code: PUSH_SCHEMA_MISSING_CODE
+      });
+    }
     return res.status(502).json({
       error: 'Unable to reach studio push service. Refresh the page or try again.'
     });

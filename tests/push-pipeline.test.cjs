@@ -1386,3 +1386,190 @@ test('IN-01: missing SUPABASE_SERVICE_ROLE_KEY returns 500 immediately without c
     'api/push/subscriptions.js must not retain unreachable !auth.supabaseConfig.serviceRoleKey branch'
   );
 });
+
+// =========================================================================
+// 6. Phase 06-05 Gap-Closure: PGRST205 Missing Table -> 503 vs Generic 502
+// =========================================================================
+
+test('G-06-1: PGRST205 missing push_subscriptions returns HTTP 503 PUSH_SCHEMA_MISSING on GET and POST without leaking secrets', async function () {
+  await withEnv(FULL_VAPID_ENV, async function () {
+    const originalError = console.error;
+    const errorLogs = [];
+    console.error = function () {
+      errorLogs.push(Array.from(arguments).join(' '));
+    };
+
+    const pgrst205Fetch = async function (url) {
+      if (url.includes('/auth/v1/user')) {
+        return makeJsonResponse(200, { id: TEST_USER_ID, user_metadata: { studio_user_id: 'maya' } });
+      }
+      if (url.includes('/rest/v1/studio_profiles')) {
+        return makeJsonResponse(200, [{ studio_user_id: 'maya', is_active: true }]);
+      }
+      if (url.includes('/rest/v1/push_subscriptions')) {
+        return makeJsonResponse(404, {
+          code: 'PGRST205',
+          message: "Could not find the table 'public.push_subscriptions' in the schema cache"
+        });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    };
+
+    try {
+      const getRes = createMockRes();
+      await subscriptionsHandler({
+        method: 'GET',
+        url: '/api/push/subscriptions',
+        headers: { authorization: 'Bearer valid-jwt' },
+        _fetchImpl: pgrst205Fetch
+      }, getRes);
+
+      assert.equal(getRes._status, 503);
+      assert.equal(getRes._body.code, 'PUSH_SCHEMA_MISSING');
+      assert.ok(getRes._body.error.includes('push_subscriptions'));
+      assert.ok(getRes._body.error.includes('supabase-schema.sql'));
+
+      const postRes = createMockRes();
+      await subscriptionsHandler({
+        method: 'POST',
+        url: '/api/push/subscriptions',
+        headers: { authorization: 'Bearer valid-jwt' },
+        body: {
+          endpoint: SAMPLE_ENDPOINT,
+          keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+        },
+        _fetchImpl: pgrst205Fetch
+      }, postRes);
+
+      assert.equal(postRes._status, 503);
+      assert.equal(postRes._body.code, 'PUSH_SCHEMA_MISSING');
+      assert.ok(postRes._body.error.includes('push_subscriptions'));
+      assert.ok(postRes._body.error.includes('supabase-schema.sql'));
+
+      const combinedLogs = errorLogs.join('\n');
+      assert.ok(combinedLogs.includes('PGRST205'));
+      assert.equal(combinedLogs.includes(FULL_VAPID_ENV.SUPABASE_SERVICE_ROLE_KEY), false);
+      assert.equal(combinedLogs.includes(SAMPLE_P256DH), false);
+      assert.equal(combinedLogs.includes(SAMPLE_AUTH), false);
+    } finally {
+      console.error = originalError;
+    }
+  });
+});
+
+test('G-06-1: POST/DELETE direct write PGRST205 returns HTTP 503 PUSH_SCHEMA_MISSING', async function () {
+  await withEnv(FULL_VAPID_ENV, async function () {
+    const originalError = console.error;
+    console.error = function () {};
+
+    try {
+      const writeRes = createMockRes();
+      await subscriptionsHandler({
+        method: 'POST',
+        url: '/api/push/subscriptions',
+        headers: { authorization: 'Bearer valid-jwt' },
+        body: {
+          endpoint: SAMPLE_ENDPOINT,
+          keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH }
+        },
+        _fetchImpl: async function (url, opts) {
+          if (url.includes('/auth/v1/user')) {
+            return makeJsonResponse(200, { id: TEST_USER_ID, user_metadata: { studio_user_id: 'maya' } });
+          }
+          if (url.includes('/rest/v1/studio_profiles')) {
+            return makeJsonResponse(200, [{ studio_user_id: 'maya', is_active: true }]);
+          }
+          if (url.includes('/rest/v1/push_subscriptions')) {
+            if (!opts || opts.method === 'GET') {
+              return makeJsonResponse(200, []);
+            }
+            return makeJsonResponse(404, {
+              code: 'PGRST205',
+              message: "Could not find the table 'public.push_subscriptions' in the schema cache"
+            });
+          }
+          throw new Error(`Unexpected fetch: ${url}`);
+        }
+      }, writeRes);
+
+      assert.equal(writeRes._status, 503);
+      assert.equal(writeRes._body.code, 'PUSH_SCHEMA_MISSING');
+
+      const delRes = createMockRes();
+      await subscriptionsHandler({
+        method: 'DELETE',
+        url: `/api/push/subscriptions?endpoint=${encodeURIComponent(SAMPLE_ENDPOINT)}`,
+        headers: { authorization: 'Bearer valid-jwt' },
+        _fetchImpl: async function (url) {
+          if (url.includes('/auth/v1/user')) {
+            return makeJsonResponse(200, { id: TEST_USER_ID, user_metadata: { studio_user_id: 'maya' } });
+          }
+          if (url.includes('/rest/v1/studio_profiles')) {
+            return makeJsonResponse(200, [{ studio_user_id: 'maya', is_active: true }]);
+          }
+          if (url.includes('/rest/v1/push_subscriptions')) {
+            return makeJsonResponse(404, {
+              code: '42P01',
+              message: 'relation "public.push_subscriptions" does not exist'
+            });
+          }
+          throw new Error(`Unexpected fetch: ${url}`);
+        }
+      }, delRes);
+
+      assert.equal(delRes._status, 503);
+      assert.equal(delRes._body.code, 'PUSH_SCHEMA_MISSING');
+    } finally {
+      console.error = originalError;
+    }
+  });
+});
+
+test('G-06-1: non-schema HTTP 500 and fetch rejections still return HTTP 502 with generic message', async function () {
+  await withEnv(FULL_VAPID_ENV, async function () {
+    const originalError = console.error;
+    console.error = function () {};
+
+    try {
+      const res500 = createMockRes();
+      await subscriptionsHandler({
+        method: 'GET',
+        url: '/api/push/subscriptions',
+        headers: { authorization: 'Bearer valid-jwt' },
+        _fetchImpl: async function (url) {
+          if (url.includes('/auth/v1/user')) {
+            return makeJsonResponse(200, { id: TEST_USER_ID, user_metadata: { studio_user_id: 'maya' } });
+          }
+          if (url.includes('/rest/v1/studio_profiles')) {
+            return makeJsonResponse(200, [{ studio_user_id: 'maya', is_active: true }]);
+          }
+          return makeJsonResponse(500, { code: 'XX000', message: 'Internal error' });
+        }
+      }, res500);
+
+      assert.equal(res500._status, 502);
+      assert.equal(res500._body.error, 'Unable to reach studio push service. Refresh the page or try again.');
+
+      const resNet = createMockRes();
+      await subscriptionsHandler({
+        method: 'GET',
+        url: '/api/push/subscriptions',
+        headers: { authorization: 'Bearer valid-jwt' },
+        _fetchImpl: async function (url) {
+          if (url.includes('/auth/v1/user')) {
+            return makeJsonResponse(200, { id: TEST_USER_ID, user_metadata: { studio_user_id: 'maya' } });
+          }
+          if (url.includes('/rest/v1/studio_profiles')) {
+            return makeJsonResponse(200, [{ studio_user_id: 'maya', is_active: true }]);
+          }
+          throw new Error('ECONNRESET');
+        }
+      }, resNet);
+
+      assert.equal(resNet._status, 502);
+      assert.equal(resNet._body.error, 'Unable to reach studio push service. Refresh the page or try again.');
+    } finally {
+      console.error = originalError;
+    }
+  });
+});

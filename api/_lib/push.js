@@ -16,6 +16,38 @@ const MAX_SUBSCRIPTIONS_PER_USER = 20;
 const MAX_ENDPOINT_LENGTH = 2048;
 const BASE64URL_RE = /^[A-Za-z0-9_-]+={0,2}$/;
 const PRIVATE_HOST_SUFFIX_RE = /\.(localhost|local|internal|home\.arpa)$/i;
+const PUSH_SCHEMA_MISSING_CODE = 'PUSH_SCHEMA_MISSING';
+const PUSH_SCHEMA_MISSING_MESSAGE = 'Push notifications database table (push_subscriptions) is missing. Run the supabase-schema.sql migration.';
+const SCHEMA_MISSING_MESSAGE_RE = /push_subscriptions.*schema cache|relation.*push_subscriptions.*does not exist/i;
+
+function isSchemaMissingError(input) {
+  if (!input || typeof input !== 'object') return false;
+  if (input.isSchemaMissing === true) return true;
+  const code = typeof input.code === 'string' ? input.code.trim().toUpperCase() : '';
+  if (code === 'PGRST205' || code === '42P01') return true;
+  const message = typeof input.message === 'string' ? input.message : '';
+  return SCHEMA_MISSING_MESSAGE_RE.test(message);
+}
+
+function createSupabaseError(operation, res, parsedBody) {
+  const status = res && typeof res.status === 'number' ? res.status : 0;
+  const code = parsedBody && typeof parsedBody.code === 'string' ? parsedBody.code.trim() : '';
+  const message = parsedBody && typeof parsedBody.message === 'string'
+    ? parsedBody.message.trim()
+    : (parsedBody && typeof parsedBody.error === 'string' ? parsedBody.error.trim() : '');
+
+  console.error('Supabase ' + operation + ' error:', status, code, message);
+
+  const err = new Error('Supabase ' + operation + ' failed (' + (status || 'network error') + ').');
+  err.statusCode = status;
+  err.code = code;
+  err.isSchemaMissing = isSchemaMissingError({
+    statusCode: status,
+    code: code,
+    message: message
+  });
+  return err;
+}
 
 const ALERT_TITLES = {
   shoot: 'Shoot Reminder',
@@ -262,7 +294,8 @@ async function listUserSubscriptions(userId, options) {
   );
 
   if (!res || !res.ok) {
-    throw new Error(`Failed to list push subscriptions (${res ? res.status : 'network error'}).`);
+    const errBody = res ? await parseJsonSafe(res) : null;
+    throw createSupabaseError('listUserSubscriptions', res, errBody);
   }
 
   const rows = await parseJsonSafe(res);
@@ -469,6 +502,10 @@ module.exports = {
   MAX_PUSH_PAYLOAD_BYTES: MAX_PUSH_PAYLOAD_BYTES,
   MAX_PLAINTEXT_PAYLOAD_BYTES: MAX_PLAINTEXT_PAYLOAD_BYTES,
   MAX_SUBSCRIPTIONS_PER_USER: MAX_SUBSCRIPTIONS_PER_USER,
+  PUSH_SCHEMA_MISSING_CODE: PUSH_SCHEMA_MISSING_CODE,
+  PUSH_SCHEMA_MISSING_MESSAGE: PUSH_SCHEMA_MISSING_MESSAGE,
+  isSchemaMissingError: isSchemaMissingError,
+  createSupabaseError: createSupabaseError,
   getVapidConfig: getVapidConfig,
   validateSubscriptionInput: validateSubscriptionInput,
   sanitizeRelativeUrl: sanitizeRelativeUrl,
