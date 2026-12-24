@@ -24,7 +24,7 @@ Archive: [v1.0-ROADMAP.md](milestones/v1.0-ROADMAP.md) · [v1.0-REQUIREMENTS.md]
 **Milestone Goal:** Add real device Web Push notifications for shoot/delivery reminders and overdue project balances, delivered even when Luminosity is closed.
 
 - [x] **Phase 5: Web Push Foundation, Schema & VAPID Delivery Pipeline** - Root service worker, Web App Manifest, RLS-protected `push_subscriptions` schema, VAPID serverless fan-out with `404`/`410` pruning, and logout/privacy safeguards (completed 2026-12-24)
-- [ ] **Phase 6: Reminders Tray Opt-In, Preferences & Test Notifications** - Reminders bell/tray device opt-in state machine, persisted per-type toggles and timezone, and real Send Test Notification workflow
+- [x] **Phase 6: Reminders Tray Opt-In, Preferences & Test Notifications** - Reminders bell/tray device opt-in state machine, persisted per-type toggles and timezone, and real Send Test Notification workflow (completed 2026-12-24)
 - [ ] **Phase 7: Daily Scheduled Dispatch & Notification Deep-Linking** - Daily Vercel scheduled dispatcher for shoot/delivery and unpaid overdue alerts with timezone idempotency, plus Tracker notification click deep-linking
 
 ## Phase Details
@@ -68,12 +68,12 @@ Plans:
   2. The Reminders tray clearly distinguishes and guides users through every state (`default`, `granted-not-enabled`, `enabled`, `denied`, `unsupported`, iOS needs Home Screen install, and server/reconnect error) without ever prompting automatically on page load.
   3. Users can independently toggle **Shoot & Delivery Reminders** and **Payment / Invoice Due** alerts (default ON once enabled), with preferences and detected browser IANA timezone persisted per user in cloud storage and enforced server-side.
   4. Clicking **Send Test Notification** dispatches a real push through the server (bypassing type toggles and daily dedupe), debounces while in flight, and reports accurate sent device count or a clear failure/zero-subscription error.
-**Plans**: 4/5 plans executed (2 gap-closure plans added)
+**Plans**: 5/5 plans complete (2 gap-closure plans added)
 **Wave 1**
 - [x] 06-01-PLAN.md
 - [x] 06-02-PLAN.md
 - [x] 06-04-PLAN.md — Gap closure: iOS Safari tray state priority (`PREF-02`) and isolated `push:prefs` `studio_kv` key (`PREF-03`)
-- [ ] 06-05-PLAN.md — Gap closure (`G-06-1`): `PGRST205` schema-missing 503 diagnostics & logging, Brave/`AbortError` subscribe guidance, and live `public.push_subscriptions` migration checkpoint
+- [x] 06-05-PLAN.md — Gap closure (`G-06-1`): `PGRST205` schema-missing 503 diagnostics & logging, Brave/`AbortError` subscribe guidance, and live `public.push_subscriptions` migration checkpoint
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [x] 06-03-PLAN.md
@@ -107,5 +107,5 @@ Phases execute in numeric order: 5 → 6 → 7
 | 3. Client Directory & Shoot Reminders | v1.0 | 3/3 | Complete | 2026-12-17 |
 | 4. Mobile Experience, Navigation Flow & Audio Feedback | v1.0 | 3/3 | Complete | 2026-12-18 |
 | 5. Web Push Foundation, Schema & VAPID Delivery Pipeline | v0.1.1 | 6/6 | Complete    | 2026-12-24 |
-| 6. Reminders Tray Opt-In, Preferences & Test Notifications | v0.1.1 | 4/4 | In Progress | - |
+| 6. Reminders Tray Opt-In, Preferences & Test Notifications | v0.1.1 | 5/5 | Complete    | 2026-12-24 |
 | 7. Daily Scheduled Dispatch & Notification Deep-Linking | v0.1.1 | 0/TBD | Not started | - |
