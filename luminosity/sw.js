@@ -1,10 +1,10 @@
 /**
- * Luminosity Root Push-Only Service Worker
+ * Luminosity Push-Only Service Worker (/luminosity/ scope)
  *
  * Strictly handles Web Push lifecycle & notification events:
  * - install / activate (immediate activation via skipWaiting + clients.claim)
  * - push (privacy-safe notification display inside event.waitUntil)
- * - notificationclick (focus existing Tracker tab or open relative /tracker URL)
+ * - notificationclick (focus existing Tracker tab or open relative /luminosity/tracker URL)
  * - pushsubscriptionchange (local re-subscribe + postMessage to open windows)
  *
  * Intentionally registers zero fetch listeners, performs zero Cache API static
@@ -13,9 +13,9 @@
 (function (sw) {
   'use strict';
 
-  const DEFAULT_ICON = '/assets/images/icons/icon-192.png';
-  const DEFAULT_BADGE = '/assets/images/icons/badge-72.png';
-  const DEFAULT_URL = '/tracker';
+  const DEFAULT_ICON = '/luminosity/images/icons/icon-192.png';
+  const DEFAULT_BADGE = '/luminosity/images/icons/badge-72.png';
+  const DEFAULT_URL = '/luminosity/tracker';
   const DEFAULT_TITLE = 'Luminosity';
   const DEFAULT_BODY = 'You have a studio update';
   const DEFAULT_TAG = 'luminosity-push';
@@ -64,7 +64,7 @@
   function sanitizeIconUrl(rawIcon) {
     if (typeof rawIcon !== 'string') return DEFAULT_ICON;
     const trimmed = rawIcon.trim();
-    if (/^\/assets\/images\/icons\/[A-Za-z0-9._-]+\.(png|svg|webp)$/i.test(trimmed)) {
+    if (/^\/luminosity\/images\/icons\/[A-Za-z0-9._-]+\.(png|svg|webp)$/i.test(trimmed)) {
       return trimmed;
     }
     return DEFAULT_ICON;
@@ -118,7 +118,7 @@
       if (sw.location && sw.location.origin && parsed.origin !== sw.location.origin) {
         return false;
       }
-      return parsed.pathname === '/tracker' || parsed.pathname === '/tracker.html';
+      return parsed.pathname === '/luminosity/tracker' || parsed.pathname === '/luminosity/tracker.html';
     } catch (_) {
       return false;
     }

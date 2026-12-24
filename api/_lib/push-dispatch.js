@@ -218,8 +218,8 @@ function buildAlertPayload(alertType, entry) {
   const projectId = String(src.projectId || '').trim();
   const safeIdForTag = projectId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80) || 'item';
   const url = SAFE_PROJECT_ID_RE.test(projectId)
-    ? `/tracker?project=${encodeURIComponent(projectId)}`
-    : '/tracker';
+    ? `/luminosity/tracker?project=${encodeURIComponent(projectId)}`
+    : '/luminosity/tracker';
 
   return buildNotificationPayload({
     alertType: type,
