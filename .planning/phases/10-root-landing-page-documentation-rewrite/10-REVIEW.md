@@ -1,95 +1,94 @@
 ---
 phase: 10-root-landing-page-documentation-rewrite
-reviewed: 2026-12-25T14:06:07Z
+reviewed: 2026-12-25T15:11:27Z
 depth: standard
-files_reviewed: 5
+files_reviewed: 2
 files_reviewed_list:
-  - README.md
-  - index.html
   - package.json
-  - tests/site/landing.test.cjs
   - tests/site/readme.test.cjs
 findings:
   critical: 0
   warning: 2
-  info: 1
-  total: 3
+  info: 2
+  total: 4
   necessity: 0
 status: issues_found
 ---
 
 # Phase 10: Code Review Report
 
-**Reviewed:** 2026-12-25T14:06:07Z
+**Reviewed:** 2026-12-25T15:11:27Z
 **Depth:** standard
-**Files Reviewed:** 5
+**Files Reviewed:** 2
 **Status:** issues_found
 
 ## Summary
 
-Reviewed the committed Phase 10 changes (`3ccc4e7~1..451d029`): the rewritten `README.md` (v0.1.2), the modified root `index.html` landing page, the `package.json` test-script change, and the two new site test suites. Two planning `*-SUMMARY.md` artifacts were excluded per scope rules.
+Reviewed `package.json` and `tests/site/readme.test.cjs` at standard depth, cross-referencing `README.md`, `vercel.json`, `package-lock.json`, `tests/_paths.cjs`, and all 11 serverless modules under `api/`. Both fixes applied since `c1c2725f` are sound: `package.json` aligns `engines.node` (`>=22`) with quoted cross-shell `node --test` globs (verified via `npm test`: 118/118 push tests and 15/15 site tests pass on Node v24.15.0/win32), and the `/admin` link-claim guard in `tests/site/readme.test.cjs:90-98` now evaluates each `/admin` line individually.
 
-Assessment: the phase is fundamentally sound. No security issues were found — the landing page is fully static (no scripts, no user input, no inline handlers), its only external origins (`fonts.googleapis.com`, `fonts.gstatic.com`) match the `vercel.json` CSP, no secrets appear in any changed file, and `/admin` disclosure on the landing page is correctly avoided and enforced by tests. Every factual claim in the rewritten README was independently verified against the repo: the route table matches `vercel.json` rewrites/redirects (including `/luminosity/login` → `luminosity/index.html`), the `api/` file tree matches exactly, all 10 env vars in the table are actually read in `api/` (`SUPABASE_*`/`NEXT_PUBLIC_*` in `config.js`/`session.js`/`admin/users.js`, `VAPID_*` in `api/_lib/push.js:60-62`, `CRON_SECRET` bearer auth in `api/push/dispatch.js:142-148`), the cron `0 8 * * *`, `Service-Worker-Allowed` header, `.vercelignore` exclusions, `replace_invoice_kv`, and RLS claims all check out. The `index.html` diff was traced end-to-end: the new `prefers-reduced-motion` block (`*`, `*::before`, `*::after` with `!important`) fully covers both new animations including the `body::before` glow, and the fixed glow overlay correctly paints behind `.card` (positioned elements in tree order). `npm test` was run read-only: test:push passes, test:site 15/15 passes on Node v24.15.0 (win32).
+No critical issues were found. Two test-reliability warnings remain in `tests/site/readme.test.cjs` where substring matching (`API_SOURCE.includes(tok)` and `README.includes(n)`) allows false-negative passes on truncated/invented or omitted environment variable names, along with two informational maintainability items. Necessity was evaluated per `necessity-review.md`: no provably impossible guards or phantom requirements were found (`necessity: 0`).
 
-No blockers. The findings below are two warnings (one test-reliability gap in the README guard test, one test-script portability gap against the declared `engines` floor) and one info item. Necessity was assessed at standard depth: no unreachable guards or phantom requirements found (all new test guards protect realistically reachable regressions), so `necessity: 0`.
+## Narrative Findings (AI reviewer)
 
 ## Warnings
 
-### WR-01: README `/admin`-claim guard test is bypassable — passes even if the README makes a false claim
+### WR-01: Substring check against full `API_SOURCE` lets invented or truncated env vars pass silently
 
-**File:** `tests/site/readme.test.cjs:90-93`
-**Issue:** The test titled "README does not claim /admin is linked from the landing page" asserts:
-
+**File:** `tests/site/readme.test.cjs:46-56`
+**Severity:** WARNING
+**Issue:** Line 54 verifies tokens extracted from the `## Environment Variables` table with `API_SOURCE.includes(tok)` rather than checking membership in `apiEnvNames()`. Because `API_SOURCE` is the concatenated text of every file under `api/` (including comments, error messages, and internal constants), any invented or truncated env var name that happens to be a substring of a real env var or any uppercase identifier in `api/` passes undetected. Concretely, adding or substituting `ADMIN_SECRET` (substring of `ADMIN_SECRET_KEY`), `SUPABASE_SERVICE_ROLE` (substring of `SUPABASE_SERVICE_ROLE_KEY`), `VAPID_PUBLIC` (substring of `VAPID_PUBLIC_KEY`), or an internal error code like `PUSH_SCHEMA_MISSING` in the README table passes both env-var tests without error. Additionally, the `{5,}` quantifier on line 52 requires 6+ characters, so shorter invented env vars (e.g., `PORT`, `DEBUG`, `TOKEN`) are skipped completely.
+**Fix:** Validate against the `apiEnvNames()` set and match backticked uppercase env tokens in the table so short names are checked without flagging English words in descriptions:
 ```js
-assert.ok(!/linked from/i.test(README.split('\n').filter((l) => l.includes('/admin')).join('\n')) || /not linked/i.test(README));
-```
-
-The guard's substring check cannot distinguish negation from affirmation, and its two clauses scan inconsistent scopes. `/linked from/i` matches inside "not linked from", so the *correct* negated claim on README line 13 ("It is not linked from the landing page") already trips the first clause today — the assertion passes only via the second clause's whole-document `/not linked/i` escape hatch, while the first clause scans `/admin`-only lines and the second scans the whole document. Consequence: if the README were later edited to an affirmative false claim on an `/admin` line (e.g. "The `/admin` console is linked from the landing page for convenience"), the test would still pass as long as "not linked" appears anywhere else in the document (e.g. about the tracker or invoices) — the guard does not enforce its stated property. This weakens the one test protecting the phase's security-adjacent documentation rule (no admin disclosure claims).
-**Fix:** Require the negation to live on the same `/admin` line as the claim:
-
-```js
-test('README does not claim /admin is linked from the landing page', () => {
-  const landing = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(!/admin/i.test(landing), 'index.html must not reference admin');
-  for (const line of README.split('\n').filter((l) => l.includes('/admin'))) {
-    if (/linked from/i.test(line)) {
-      assert.ok(/not linked|never linked/i.test(line), `affirmative /admin link claim: ${line}`);
+test('README env var table contains no invented variables', () => {
+  const m = README.match(/## Environment Variables([\s\S]*?)(?=\n## |$)/);
+  assert.ok(m, 'README missing "## Environment Variables" section');
+  const rows = m[1].split('\n').filter((l) => l.trim().startsWith('|'));
+  assert.ok(rows.length > 2, 'env table has no rows');
+  const valid = apiEnvNames();
+  for (const row of rows) {
+    const tokens = row.match(/`([A-Z][A-Z0-9_]+)`/g) || [];
+    for (const raw of tokens) {
+      const tok = raw.slice(1, -1);
+      assert.ok(valid.has(tok), `README env var not read in api/: ${tok}`);
     }
   }
 });
 ```
 
-### WR-02: Test scripts' unquoted globs require the runner's internal globbing (Node ≥ 21), contradicting the declared `engines.node: ">=18"` floor
+### WR-02: `README.includes(n)` masks omission of `SUPABASE_URL` and `SUPABASE_ANON_KEY` via their `NEXT_PUBLIC_*` aliases
 
-**File:** `package.json:5-11`
-**Issue:** This phase wired `test` to chain `test:push` and the new `test:site` (line 9) and added `"test:site": "node --test tests/site/*.test.cjs"` (line 11); `test:push` (line 10) uses the same unquoted-glob pattern inherited from commit c861f65. On Windows, npm executes scripts through cmd.exe, which performs no glob expansion, so the pattern reaches `node --test` literally and resolves only if the test runner globs internally. Verified against the official `doc/api/test.md` on each release branch (nodejs/node): the v18.x and v20.x documents contain no glob support for the test runner; glob-pattern arguments were introduced in v21.x and are documented from v22.x on (v22.x/v24.x also advise quoting them). Meanwhile `engines.node` declares `>=18`. Consequence: on a supported engine (Node 18/20) on Windows, `npm test` / `npm run test:site` cannot resolve the intended test files — a runner with no globbing treats the literal pattern as a path. (The exact failure mode — hard error vs. silently running zero tests — could not be tested locally: only Node v24.15.0 is installed, with no version manager. On this win32 box the suite passes — test:site 15/15; a full `tests/**/*.test.cjs` run discovers 133 tests — solely because Node v24.15.0 globs internally; cmd.exe never expanded the pattern.) The glob-in-script pattern predates this phase (`test:push`, c861f65), but this phase extends it to `test:site` and wires both into the default `test` script, so the mismatch now also covers the phase's new suite.
-**Fix:** Align the declared floor with what the scripts actually require — raise `engines.node` to `>=22` (internal globbing exists from v21; `>=22` is the maintained LTS line, and both Node 18 and 20 are EOL as of this review, April 2025 and April 2026 respectively). The existing scripts then hold on every supported engine; verified on Node v24.15.0/win32:
-
-```json
-"engines": {
-  "node": ">=22"
-}
+**File:** `tests/site/readme.test.cjs:40-44`
+**Severity:** WARNING
+**Issue:** Line 43 checks `README.includes(n)` for each env var discovered by `apiEnvNames()`. Because `SUPABASE_URL` is a substring of `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_ANON_KEY` is a substring of `NEXT_PUBLIC_SUPABASE_ANON_KEY`, deleting `SUPABASE_URL` and `SUPABASE_ANON_KEY` from `README.md` while leaving their `NEXT_PUBLIC_*` aliases still passes `README.includes('SUPABASE_URL')` and `README.includes('SUPABASE_ANON_KEY')`.
+**Fix:** Use word-boundary matching (where `_` is a word character, so `\bSUPABASE_URL\b` does not match inside `NEXT_PUBLIC_SUPABASE_URL`):
+```js
+test('every env var read in api/ is documented in README', () => {
+  const names = apiEnvNames();
+  assert.ok(names.size >= 8, 'expected to discover env vars in api/');
+  for (const n of names) {
+    assert.ok(new RegExp(`\\b${n}\\b`).test(README), `README missing env var: ${n}`);
+  }
+});
 ```
-
-Optionally also quote the patterns, per the Node docs' portability guidance — verified to survive the cmd.exe path on Node 24 (15/15) — but quoting alone does not fix the floor mismatch:
-
-```json
-"test:push": "node --test \"tests/push/*.test.cjs\"",
-"test:site": "node --test \"tests/site/*.test.cjs\""
-```
-
-Two tempting alternatives are ruled out by evidence: (a) passing directories (`node --test tests/site/`) is empirically broken on modern Node — on v24.15.0/win32 every variant tried (`tests/site`, `tests/site/`, `./tests/site`, `tests`) fails with `MODULE_NOT_FOUND` ("Cannot find module '…\\tests\\site'"), despite v18.x docs describing recursive directory searching; (b) plain no-argument `node --test` works on all versions (v18's default patterns match `*.test.cjs`) but scans the entire CWD and currently also loads `api/push/test.js` — a production serverless handler (the `/api/push/test` endpoint) matching the runner's default `test.js` pattern — as a test file (134 vs. 133 tests). It passes only because that module has no import-time side effects; the coupling is fragile and outside the scripts' intended scope.
 
 ## Info
 
-### IN-01: Magic count thresholds couple test validity to the current repo shape
+### IN-01: Secondary bare-token regex `re2` in `apiEnvNames()` duplicates `re` and risks false positives on constants/comments
 
-**File:** `tests/site/readme.test.cjs:42,50,70`
-**Issue:** Three bare numeric thresholds — `names.size >= 8` (line 42), `rows.length > 2` (line 50), `checked > 10` (line 70) — hard-code expectations about how many env vars / table rows / backticked paths the repo currently contains. They serve a real purpose (an empty discovery set would make the surrounding `for` loops pass vacuously), but they will fail for the wrong reason on legitimate refactors (e.g. consolidating env vars below 8, or reformatting the README), and the magic numbers are unexplained.
-**Fix:** Keep a vacuous-pass guard but derive it from known-stable facts instead of counts — e.g. assert specific anchor vars are discovered (`assert.ok(names.has('SUPABASE_URL') && names.has('CRON_SECRET'))`) and assert `checked` exceeds a named constant with a comment explaining the floor, or assert on the presence of specific required paths rather than a total.
+**File:** `tests/site/readme.test.cjs:23-31`
+**Severity:** INFO
+**Issue:** Lines 28-29 run a second regex (`re2`) matching bare `VAPID_*`, `SUPABASE_*`, `NEXT_PUBLIC_*`, `CRON_SECRET`, and `ADMIN_SECRET_KEY` tokens anywhere in `api/**/*.js` (including comments, error strings, and constants). All 10 env vars currently read in `api/` are already matched by `re` on line 25 (`re2` contributes 0 additional names today). If any future module under `api/` introduces an error code or constant matching those prefixes (e.g., `SUPABASE_CONFIG_ERROR` or `VAPID_NOT_CONFIGURED`), `re2` will misclassify it as an undocumented env var and cause spurious test failures.
+**Fix:** Remove `re2` and, if bracket/destructured env reads need coverage, extend `re` to match `(?:process\.env|env|source)\[['"]([A-Z][A-Z0-9_]+)['"]\]` instead of scanning bare tokens across raw source.
+
+### IN-02: `package-lock.json` root `version` and `engines.node` are out of sync with `package.json`
+
+**File:** `package.json:3,5-7`
+**Severity:** INFO
+**Issue:** `package.json` declares `"version": "0.1.2"` and `"engines": { "node": ">=22" }`, while `package-lock.json` (lines 3, 9, and 14) still records `"version": "0.1.1"` and `"engines": { "node": ">=18" }`. This does not break `npm ci` today because dependency resolutions are unchanged, but leaves lockfile metadata stale relative to `package.json`.
+**Fix:** Refresh the lockfile metadata with `npm install --package-lock-only` when updating `package.json`.
 
 ---
 
-_Reviewed: 2026-12-25T14:06:07Z_
+_Reviewed: 2026-12-25T15:11:27Z_
 _Reviewer: the agent (gsd-code-reviewer)_
 _Depth: standard_
