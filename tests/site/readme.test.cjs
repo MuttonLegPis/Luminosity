@@ -48,10 +48,12 @@ test('README env var table contains no invented variables', () => {
   assert.ok(m, 'README missing "## Environment Variables" section');
   const rows = m[1].split('\n').filter((l) => l.trim().startsWith('|'));
   assert.ok(rows.length > 2, 'env table has no rows');
+  const valid = apiEnvNames();
   for (const row of rows) {
-    const tokens = row.match(/\b[A-Z][A-Z0-9_]{5,}\b/g) || [];
-    for (const tok of tokens) {
-      assert.ok(API_SOURCE.includes(tok), `README env var not read in api/: ${tok}`);
+    const tokens = row.match(/`([A-Z][A-Z0-9_]+)`/g) || [];
+    for (const raw of tokens) {
+      const tok = raw.slice(1, -1);
+      assert.ok(valid.has(tok), `README env var not read in api/: ${tok}`);
     }
   }
 });
