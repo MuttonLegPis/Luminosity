@@ -22,11 +22,9 @@ const API_SOURCE = walk(path.join(ROOT, 'api')).map((f) => fs.readFileSync(f, 'u
 
 function apiEnvNames() {
   const names = new Set();
-  const re = /\b(?:process\.env|env|source)\.([A-Z][A-Z0-9_]+)/g;
+  const re = /\b(?:process\.env|env|source)(?:\.([A-Z][A-Z0-9_]+)|\[['"]([A-Z][A-Z0-9_]+)['"]\])/g;
   let m;
-  while ((m = re.exec(API_SOURCE))) names.add(m[1]);
-  const re2 = /\b(VAPID_[A-Z_]+|CRON_SECRET|ADMIN_SECRET_KEY|SUPABASE_[A-Z_]+|NEXT_PUBLIC_[A-Z_]+)\b/g;
-  while ((m = re2.exec(API_SOURCE))) names.add(m[1]);
+  while ((m = re.exec(API_SOURCE))) names.add(m[1] || m[2]);
   return names;
 }
 
