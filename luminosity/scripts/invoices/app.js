@@ -1424,8 +1424,19 @@
             sheetWrap.style.height = Math.ceil(sheetHeight * scale) + 'px';
           }
         } else {
-          if (sheet.style && typeof sheet.style.removeProperty === 'function') {
-            sheet.style.removeProperty('--sheet-scale');
+          const wrapStyle = typeof window !== 'undefined' && typeof window.getComputedStyle === 'function'
+            ? window.getComputedStyle(sheetWrap)
+            : null;
+          const padX = wrapStyle ? (parseFloat(wrapStyle.paddingLeft) || 0) + (parseFloat(wrapStyle.paddingRight) || 0) : 0;
+          const padY = wrapStyle ? (parseFloat(wrapStyle.paddingTop) || 0) + (parseFloat(wrapStyle.paddingBottom) || 0) : 0;
+          const availWidth = Math.max(240, (sheetWrap.clientWidth || Math.max(240, vw - 466)) - padX);
+          const vh = typeof window !== 'undefined' && typeof window.innerHeight === 'number' ? window.innerHeight : 800;
+          const availHeight = Math.max(240, (sheetWrap.clientHeight || Math.max(400, vh - 110)) - padY);
+          const sheetWidth = sheet.offsetWidth || 900;
+          const sheetHeight = sheet.offsetHeight || 1273;
+          const scale = Math.max(0.25, Math.min(1, availWidth / sheetWidth, availHeight / sheetHeight));
+          if (sheet.style && typeof sheet.style.setProperty === 'function') {
+            sheet.style.setProperty('--sheet-scale', String(scale));
           }
           if (sheetWrap.style) {
             sheetWrap.style.height = '';
@@ -1483,6 +1494,9 @@
           setMobileMode('preview', true, { allowDatabaseStage: true });
         });
         window.addEventListener('resize', updateMobileSheetScale);
+        if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+          document.fonts.ready.then(updateMobileSheetScale);
+        }
         document.getElementById('btnNewInvoiceTop')?.addEventListener('click', startNewInvoice);
         document.getElementById('btnNewInvoiceMain')?.addEventListener('click', startNewInvoice);
         document.getElementById('btnPrint')?.addEventListener('click', async () => {
@@ -1508,7 +1522,14 @@
         if (invView) invView.style.display = showDb ? 'none' : '';
         const dbView = document.getElementById('stageDatabaseView');
         if (dbView) dbView.style.display = showDb ? 'block' : 'none';
-        if (showDb) renderDatabaseView();
+        if (showDb) {
+          renderDatabaseView();
+        } else {
+          updateMobileSheetScale();
+          if (typeof window.requestAnimationFrame === 'function') {
+            window.requestAnimationFrame(updateMobileSheetScale);
+          }
+        }
         if (shouldPlayNav && window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
           window.LuminosityAudio.play('nav');
         }
