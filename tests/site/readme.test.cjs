@@ -90,5 +90,9 @@ test('README has no stale passcode or builds/ instructions', () => {
 test('README does not claim /admin is linked from the landing page', () => {
   const landing = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(!/admin/i.test(landing), 'index.html must not reference admin');
-  assert.ok(!/linked from/i.test(README.split('\n').filter((l) => l.includes('/admin')).join('\n')) || /not linked/i.test(README));
+  for (const line of README.split('\n').filter((l) => l.includes('/admin'))) {
+    if (/linked from/i.test(line)) {
+      assert.ok(/not linked|never linked/i.test(line), `affirmative /admin link claim: ${line}`);
+    }
+  }
 });
