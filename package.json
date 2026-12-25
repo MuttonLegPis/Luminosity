@@ -3,12 +3,12 @@
   "version": "0.1.2",
   "private": true,
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "scripts": {
     "test": "npm run test:push && npm run test:site",
-    "test:push": "node --test tests/push/*.test.cjs",
-    "test:site": "node --test tests/site/*.test.cjs"
+    "test:push": "node --test \"tests/push/*.test.cjs\"",
+    "test:site": "node --test \"tests/site/*.test.cjs\""
   },
   "dependencies": {
     "web-push": "^3.6.7"
