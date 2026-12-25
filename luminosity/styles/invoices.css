@@ -25,19 +25,22 @@
     body {
       margin: 0;
       padding: 0;
+      height: 100%;
+      overflow: hidden;
     }
 
     body {
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       background: var(--app-bg);
       color: var(--ink);
-      min-height: 100vh;
     }
 
     .shell {
       display: grid;
-      grid-template-columns: 1fr 410px;
-      min-height: 100vh;
+      grid-template-columns: minmax(0, 1fr) 410px;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
     }
 
     /* =========================================================================
@@ -180,8 +183,8 @@
     .slide-curtain-left {
       position: fixed;
       inset: 0;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: 100%;
       background: #141210;
       border-right: 3px solid var(--accent);
       box-shadow: 20px 0 80px rgba(217, 164, 99, 0.5);
@@ -263,7 +266,9 @@
       color: var(--sidebar-text);
       display: flex;
       flex-direction: column;
-      height: 100vh;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
       position: sticky;
       top: 0;
     }
@@ -341,8 +346,20 @@
 
     .tab-panels {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
+      overflow-x: hidden;
       padding: 20px 22px 100px;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    .tab-panels::-webkit-scrollbar,
+    .stage::-webkit-scrollbar,
+    .db-table-wrap::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
     }
 
     .panel {
@@ -671,15 +688,28 @@
 
     /* ---------- Stage / Preview ---------- */
     .stage {
-      padding: 28px 28px 60px;
+      padding: 20px 28px 24px;
       overflow-y: auto;
-      height: 100vh;
+      overflow-x: hidden;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+
+    #stageInvoiceView {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
     }
 
     .stage-toolbar {
+      flex-shrink: 0;
       width: 100%;
       max-width: 900px;
-      margin: 0 auto 22px;
+      margin: 0 auto 16px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -737,17 +767,25 @@
 
     .sheet-wrap {
       width: 100%;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      padding: 4px 16px 24px;
       display: flex;
       justify-content: center;
+      align-items: flex-start;
     }
 
     .sheet {
       width: 900px;
-      max-width: 100%;
+      max-width: none;
+      flex-shrink: 0;
       background: var(--paper);
       box-shadow: 0 20px 50px rgba(30, 25, 15, 0.18), 0 2px 8px rgba(30, 25, 15, 0.06);
       color: #232323;
       font-family: 'Urbanist', sans-serif;
+      transform: scale(var(--sheet-scale, 1));
+      transform-origin: top center;
     }
 
     .bar {
@@ -1148,7 +1186,9 @@
     @media (max-width: 900px) {
       html,
       body {
+        height: auto;
         overflow-x: hidden;
+        overflow-y: auto;
         max-width: 100%;
       }
 
@@ -1158,9 +1198,16 @@
 
       .shell {
         grid-template-columns: 1fr;
+        height: auto;
         min-height: 100dvh;
+        overflow: visible;
         background: #12100e;
         align-content: start;
+      }
+
+      #stageInvoiceView {
+        display: block;
+        height: auto;
       }
 
       .mobile-mode-bar {
@@ -1218,6 +1265,7 @@
         position: static;
         height: auto;
         max-height: none;
+        overflow: visible;
       }
 
       body[data-mobile-mode="preview"] .sidebar {
@@ -1279,6 +1327,8 @@
 
       .sheet-wrap {
         width: 100%;
+        flex: none;
+        padding: 0;
         overflow: hidden;
         display: flex;
         justify-content: center;
@@ -1313,6 +1363,8 @@
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
         max-width: 100%;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
       }
 
       .db-project,
@@ -1368,7 +1420,9 @@
         padding: 0 !important;
         background: #fff !important;
         width: 100% !important;
+        height: auto !important;
         min-height: 100% !important;
+        overflow: visible !important;
       }
 
       .left-edge-strip,
@@ -1399,8 +1453,15 @@
 
       .shell {
         display: block !important;
+        height: auto !important;
+        overflow: visible !important;
         padding: 0 !important;
         margin: 0 !important;
+      }
+
+      #stageInvoiceView {
+        display: block !important;
+        height: auto !important;
       }
 
       .sheet-wrap {
