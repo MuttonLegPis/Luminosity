@@ -5,27 +5,27 @@ titles: json
 findings:
   - id: WR-01
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "README `/admin`-claim guard test is bypassable — passes even if the README makes a false claim"
   - id: WR-02
     severity: warning
-    disposition: open
+    disposition: fixed
     title: "Test scripts' unquoted globs require the runner's internal globbing (Node ≥ 21), contradicting the declared `engines.node: \">=18\"` floor"
   - id: IN-01
     severity: info
     disposition: open
     title: "Magic count thresholds couple test validity to the current repo shape"
-open: 3
+open: 1
 total: 3
-recorded: 2026-12-25T14:14:46.044Z
+recorded: 2026-12-25T15:07:28.723Z
 ---
 
 # Phase 10: Code Review Disposition
 
 | Finding | Severity | Disposition | Source |
 |---------|----------|-------------|--------|
-| WR-01 | warning | open | - |
-| WR-02 | warning | open | - |
+| WR-01 | warning | fixed | 10-REVIEW-FIX.md |
+| WR-02 | warning | fixed | 10-REVIEW-FIX.md |
 | IN-01 | info | open | - |
 
 Dispositions: `open` (recorded, not yet triaged), `fixed`, `skipped`, `deferred`.
