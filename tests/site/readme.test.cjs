@@ -40,7 +40,9 @@ test('README documents required topics', () => {
 test('every env var read in api/ is documented in README', () => {
   const names = apiEnvNames();
   assert.ok(names.size >= 8, 'expected to discover env vars in api/');
-  for (const n of names) assert.ok(README.includes(n), `README missing env var: ${n}`);
+  for (const n of names) {
+    assert.ok(new RegExp(`\\b${n}\\b`).test(README), `README missing env var: ${n}`);
+  }
 });
 
 test('README env var table contains no invented variables', () => {
