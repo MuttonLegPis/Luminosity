@@ -1,5 +1,31 @@
 {
   "model_profile": "inherit",
+  "models": {
+    "discuss": "inherit",
+    "planning": "inherit",
+    "execution": "inherit",
+    "verification": "inherit"
+  },
+  "model_overrides": {
+    "gsd-assumptions-analyzer": {
+      "antigravity": "Gemini Helium (Medium)"
+    },
+    "gsd-advisor-researcher": {
+      "antigravity": "Gemini Helium (Medium)"
+    },
+    "gsd-planner": {
+      "antigravity": "Gemini Neon (High)"
+    },
+    "gsd-plan-checker": {
+      "antigravity": "Gemini Neon (High)"
+    },
+    "gsd-executor": {
+      "antigravity": "Gemini Neon (Medium)"
+    },
+    "gsd-verifier": {
+      "antigravity": "Gemini Neon (Low)"
+    }
+  },
   "commit_docs": true,
   "parallelization": false,
   "search_gitignored": false,
@@ -20,6 +46,11 @@
     "milestone_branch_template": "gsd/{milestone}-{slug}",
     "quick_branch_template": null
   },
+  
+  "graphify": {
+    "enabled": true
+  }
+,
   "workflow": {
     "research": false,
     "plan_check": false,
