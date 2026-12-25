@@ -1,5 +1,19 @@
 # Milestones
 
+## v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish (Shipped: 2026-12-25)
+
+**Phases completed:** 3 phases (8–10), 7 plans
+
+**Key accomplishments:**
+- Relocated Luminosity frontend under `luminosity/` with domain-oriented directories (`styles/`, `images/`, `scripts/{core,push,tracker,invoices,vendor}/`), kept `/admin` and `/api/*` at root, moved `database/schema.sql`, removed `builds/`, and updated `.vercelignore`.
+- Aligned `vercel.json` rewrites/308 legacy redirects/headers, scoped PWA manifest and `sw.js` strictly to `/luminosity/`, and updated all four Web Push payload layers.
+- Reorganized automated tests into `tests/push/*.test.cjs` and `tests/site/*.test.cjs` with `npm test` passing 133/133 (`118` push + `15` site).
+- Closed all v0.1.1 push/KV tech-debt items: `replace_invoice_kv` preserves `push:prefs` & `reminders:prefs`, passive `401` preserves `luminosity:pending_project_id`, warm-tab `sw.js` `notificationclick` avoids reloading when `postMessage` succeeds, and push client enforces strict `getRegistration('/luminosity/')` with one-time legacy root `/sw.js` cleanup.
+- Shipped the standalone Luminav Films "Coming Soon" landing page at `/` with a discreet Studio Portal link to `/luminosity` and zero `/admin` exposure, verified by 4/4 passed human UAT checks.
+- Rewrote `README.md` for v0.1.2 with automated accuracy tests.
+
+---
+
 ## v0.1.1 alpha 0.1.1 (Shipped: 2026-12-24)
 
 **Phases completed:** 3 phases, 13 plans, 22 tasks
