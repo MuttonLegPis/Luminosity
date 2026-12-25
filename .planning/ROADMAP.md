@@ -4,7 +4,7 @@
 
 - ✅ **v1.0 MVP** — Phases 1–4 (shipped 2026-12-18)
 - ✅ **v0.1.1 alpha 0.1.1** — Phases 5–7 (shipped 2026-12-24)
-- 🚧 **v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish** — Phases 8–10 (in progress)
+- ✅ **v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish** — Phases 8–10 (shipped 2026-12-25)
 
 ## Phases
 
@@ -37,7 +37,7 @@ Archive: [v0.1.1-ROADMAP.md](milestones/v0.1.1-ROADMAP.md) · [v0.1.1-REQUIREMEN
 
 - [x] **Phase 8: Subfolder Migration, Domain Restructure & Edge Routing** - Relocate Luminosity frontend under `/luminosity/` with domain-oriented directories, align Vercel routing/PWA/push paths, remove `builds/`, and pass all restructured automated tests. (completed 2026-12-24)
 - [x] **Phase 9: Push & KV Tech-Debt Fixes & Legacy SW Cleanup** - Preserve push/reminder prefs on backup restore, preserve passive-401 deep-links safely, eliminate warm-tab reload on notification click, and clean up legacy root `/sw.js` registrations. (completed 2026-12-24)
-- [ ] **Phase 10: Root Landing Page & Documentation Rewrite** - Ship the Luminav Films "Coming Soon" landing page at `/` with a discreet Studio Portal link to `/luminosity` and rewrite `README.md` for the v0.1.2 repository.
+- [x] **Phase 10: Root Landing Page & Documentation Rewrite** - Ship the Luminav Films "Coming Soon" landing page at `/` with a discreet Studio Portal link to `/luminosity` and rewrite `README.md` for the v0.1.2 repository. (completed 2026-12-25)
 
 ## Phase Details
 
