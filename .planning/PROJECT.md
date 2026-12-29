@@ -10,10 +10,9 @@ Each studio user can securely log in to manage their own projects, clients, paym
 
 ## Current State
 
-- **Latest Shipped Milestone:** `v0.1.1 alpha 0.1.1` (2026-12-24) — Real device Web Push notifications for Shoot & Delivery Reminders and Payment / Invoice Due alerts across desktop, mobile, and iOS Home Screen PWAs.
-- **In Progress:** `v0.1.2` (Phase 10 complete — milestone ready to close)
+- **Latest Shipped Milestone:** `v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish` (2026-12-25) — Studio app relocated under `/luminosity` with domain-organized structure, push/KV tech debt closed, Luminav Films "Coming Soon" landing page at `/`, and rewritten `README.md`.
 
-## Current Milestone: v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish
+## Last Milestone: v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish (shipped 2026-12-25)
 
 **Goal:** Relocate the Luminosity studio app under `/luminosity` (`luminavfilms.com/luminosity`) with a cleaner, domain-organized folder and naming structure, keep `/admin` at root, launch a Luminav Films "Coming Soon" landing page at `/`, remove legacy `builds/`, close the 3 remaining v0.1.1 push/KV tech-debt items, and rewrite `README.md` to accurately document the full project.
 
@@ -119,4 +118,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-30 after Phase 10*
+*Last updated: 2026-12-30 at v0.1.2 milestone closeout*

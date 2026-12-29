@@ -1,7 +1,7 @@
 ---
 gsd_state_version: "1.0"
 milestone: v0.1.2
-milestone_name: Subfolder Migration, Restructure, Landing Page & Polish (In Progress)
+milestone_name: Subfolder Migration, Restructure, Landing Page & Polish
 current_phase: 10
 status: completed
 stopped_at: Phase 10 complete — all phases complete
@@ -24,7 +24,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-30)
 
 **Core value:** Each studio user can securely log in to manage their own projects, clients, payments, expenses, and invoices reliably across desktop and mobile without data loss, leaks, or sync corruption.
-**Current focus:** All v0.1.2 phases complete — milestone ready to close (`/gsd-complete-milestone v0.1.2`)
+**Current focus:** v0.1.2 milestone closed — no active milestone; run `/gsd-new-milestone` to start the next cycle
 
 ## Current Position
 
@@ -121,10 +121,9 @@ None.
 ## Session Continuity
 
 Last session: 2026-12-30T01:55:00.000Z
-Stopped at: Phase 10 complete — all v0.1.2 phases finished; milestone ready to close
+Stopped at: v0.1.2 milestone closed — closeout committed and tagged
 Resume file: None
 
 ## Operator Next Steps
 
-- Run `/gsd-complete-milestone v0.1.2` to close the milestone (after `/clear`)
-- Triage untracked working-tree files: `.gitattributes`, `.planning/debug/resolved/web-push-not-configured-prod.md`, `Bugs and Issues.txt`, `Master-plan.md`
+- Run `/gsd-new-milestone` to start the next milestone cycle

@@ -72,6 +72,40 @@
 
 ---
 
+## Milestone: v0.1.2 — Subfolder Migration, Restructure, Landing Page & Polish
+
+**Shipped:** 2026-12-25
+**Phases:** 3 | **Plans:** 7 | **Tasks:** 19
+
+### What Was Built
+- **Phase 8 (Subfolder Migration, Domain Restructure & Edge Routing):** Relocated the entire Luminosity frontend under `luminosity/` with domain-organized `scripts/{core,push,tracker,invoices,vendor}`, `styles/`, and `images/` directories; kept `admin.html` at root `/admin` and Vercel Functions at root `api/`; query-string-preserving 308 legacy redirects (`/tracker`, `/invoices` → `/luminosity/...`); subfolder-scoped manifest/`sw.js` with `Service-Worker-Allowed: /luminosity/`; four-layer Web Push alignment; removed obsolete `builds/`; relocated `database/schema.sql`; restructured test suites into `tests/push/*.test.cjs` with shared `tests/_paths.cjs` contract registry.
+- **Phase 9 (Push & KV Tech-Debt Fixes & Legacy SW Cleanup):** Closed all v0.1.1 tech debt — `PROTECTED_KV_KEYS` guarding `push:prefs`/`reminders:prefs` across SQL RPC, localStorage, and PostgREST restore layers (DEBT-01); passive-401-only `preservePendingProject` with clear-on-logout/403 (DEBT-02); warm-tab `notificationclick` focus-via-`postMessage` with `!messaged` navigate fallback, no reload (DEBT-03); strict `getRegistration('/luminosity/')` + one-time legacy root `/sw.js` unregistration (DEBT-04).
+- **Phase 10 (Root Landing Page & Documentation Rewrite):** CSS-only Luminav Films "Coming Soon" landing page at `/` (obsidian `#12100e` / warm gold `#d9a463` palette, `prefers-reduced-motion` support, discreet Studio Portal link, zero Luminosity JS); full `README.md` rewrite with automated doc guards (`tests/site/landing.test.cjs`, `tests/site/readme.test.cjs`, `npm run test:site`).
+
+### What Worked
+- The shared `tests/_paths.cjs` path registry let contract tests survive the large-scale file relocation in one pass — 103/103 tests green immediately after the move, then 118/118 push + 15/15 site tests at ship.
+- Treating the subfolder migration as three sequential vertical slices (portal/tracker → invoices/vendor → test restructure + audit) kept each wave reviewable and prevented a single unreviewable mega-commit.
+- Closing all v0.1.1 push/KV tech debt (Phase 9) before shipping new surface area meant the landing page and migration had no known debt hanging over them.
+
+### What Was Inefficient
+- Milestone closeout was split across two passes: an initial partial closeout (`4784085`, archive + MILESTONES entry, tagged `v0.1.2`) landed before Phases 10's final commits, leaving the tag pointing at a pre-final commit and requiring a local + origin tag delete/recreate/force-push at true closeout.
+- The unconfigured production Web Push environment surfaced as a debug session (`web-push-not-configured-prod`) that only got resolved near the end; environment checks should run before, not during, closeout.
+
+### Patterns Established
+- Domain-organized subfolder structure with a single `PORTAL_URL = '/luminosity/login'` constant as the root-absolute path contract.
+- `PROTECTED_KV_KEYS` as the single guard list for KV keys that must survive every backup-restore layer.
+- CSS-only pages with automated a11y + doc-accuracy guards (`npm run test:site`) so static marketing/docs surfaces can't silently drift.
+
+### Key Lessons
+1. Query-string-preserving 308 redirects are mandatory when relocating entry points that carry deep-links (`?project=<id>`); stripping query params breaks bookmarks and notification deep-links alike.
+2. Confine Service Worker scope strictly (`/luminosity/`) and migrate registrations explicitly — legacy root workers must be unregistered once, not left to ghost around.
+3. Complete milestone closeout in a single pass and tag only at the final closeout commit; a split closeout leaves stale tags and half-updated planning docs.
+
+### Cost Observations
+- Executed sequentially across 3 phases (7 plans, 19 tasks) with automated Node test suites and phase verification gates; no live-env UAT blockers remained at ship.
+
+---
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -80,6 +114,7 @@
 |-----------|--------|-------|------------|
 | v1.0 | 4 | 11 | Modularized zero-build IIFE frontend + headless Node VM verification + full review/security/UI gates |
 | v0.1.1 | 3 | 13 | Added `node --test` push regression suite (102 tests), live Supabase/Vercel/iOS UAT, and security-first gap-closure waves |
+| v0.1.2 | 3 | 7 | Subfolder migration with query-preserving 308 redirects, shared `tests/_paths.cjs` contract registry, tech-debt closure phase, and CSS-only landing + doc-guard tests |
 
 ### Cumulative Quality
 
@@ -87,9 +122,11 @@
 |-----------|--------------|-------------------|--------|
 | v1.0 | 25/25 reqs, 38/38 wiring links, 6/6 E2E flows | Web Audio synth (`audio.js`), zero runtime npm deps | Shipped (tag `v0.1.0-alpha`) |
 | v0.1.1 | 13/13 reqs, 102/102 push tests, 3/3 phases verified & UAT passed | `web-push@^3.6.7` (CommonJS serverless) | Shipped (tag `v0.1.1`) |
+| v0.1.2 | 14/14 reqs, 118/118 push + 15/15 site tests, 3/3 phases verified | Zero new runtime deps (reused `web-push@^3.6.7`) | Shipped (tag `v0.1.2`) |
 
 ### Top Lessons (Verified Across Milestones)
 
 1. Headless Node `vm` and `node --test` harnesses give high-confidence regression testing even in zero-build static vanilla JS repositories.
 2. Pre-boot cache isolation, server-verified JWTs, and shared-device push ownership checks prevent silent cross-user leaks on shared browsers.
 3. Explicit schema/environment diagnostics (`PGRST205`, VAPID config checks) save significant debugging time during live Vercel + Supabase deployments.
+4. Finish milestone closeout in one pass and tag only at the final closeout commit — split closeouts leave stale tags and half-updated planning docs (v0.1.2).
