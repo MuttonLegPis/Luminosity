@@ -8,6 +8,17 @@ Luminosity is a static multi-page web application for creative/production studio
 
 Each studio user can securely log in to manage their own projects, clients, payments, expenses, and invoices reliably across desktop and mobile without data loss, leaks, or sync corruption.
 
+## Current Milestone: v0.1.3 Hardening, Mobile Redesign & Debt Paydown
+
+**Goal:** Resolve every open bug, security item, tech debt, fragile contract and test gap in `.planning/codebase/CONCERNS.md`.
+
+**Target features:**
+- Invoice date from the day a project became Pending; "L" box as the empty logo; invoice ID `MONXYYX`
+- App-like mobile redesign (<= 768px) for Tracker, Invoices, Admin and Portal
+- Untrack and purge backups, admin cookie session, auth rate limiting, no inline scripts, vendored supabase-js
+- Split `db.js`, `invoices/app.js`, `push/client.js`; extract `admin.html`
+- Hardened handoff and offline numbering; critical-path tests written before refactors
+
 ## Current State
 
 - **Latest Shipped Milestone:** `v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish` (2026-12-25) — Studio app relocated under `/luminosity` with domain-organized structure, push/KV tech debt closed, Luminav Films "Coming Soon" landing page at `/`, and rewritten `README.md`.
@@ -56,7 +67,7 @@ Each studio user can securely log in to manage their own projects, clients, paym
 
 ### Active
 
-None — all v0.1.2 requirements validated.
+v0.1.3 scope — see `.planning/REQUIREMENTS.md`.
 
 ### Out of Scope
 
@@ -118,4 +129,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-30 at v0.1.2 milestone closeout*
+*Last updated: 2026-12-30 — v0.1.3 milestone started*

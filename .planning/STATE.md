@@ -1,20 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v0.1.2
-milestone_name: Subfolder Migration, Restructure, Landing Page & Polish
-current_phase: 10
-status: completed
-stopped_at: Phase 10 complete — all phases complete
-last_updated: "2026-12-29T20:20:37.132Z"
+milestone: v0.1.3
+milestone_name: Hardening, Mobile Redesign & Debt Paydown
+status: planning
+last_updated: "2026-12-29T21:25:09.659Z"
 last_activity: 2026-12-30
-last_activity_desc: Phase 10 complete
-state_head: 1f274485c096b86fd8fd46246521fc73f9e89acd
 progress:
-  total_phases: 3
-  completed_phases: 3
-  total_plans: 7
-  completed_plans: 7
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -28,12 +24,10 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 
 ## Current Position
 
-Phase: 10
-Plan: Not started
-Status: All phases complete
-Last activity: 2026-12-30 — Phase 10 complete
-
-Progress: [████████████████████] 100% (3/3 v0.1.2 phases complete)
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-12-30 — Milestone v0.1.3 started
 
 ## Performance Metrics
 
