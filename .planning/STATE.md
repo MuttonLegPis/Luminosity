@@ -6,7 +6,7 @@ status: planning
 last_updated: "2026-12-29T21:25:09.659Z"
 last_activity: 2026-12-30
 progress:
-  total_phases: 0
+  total_phases: 4
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,14 +20,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-30)
 
 **Core value:** Each studio user can securely log in to manage their own projects, clients, payments, expenses, and invoices reliably across desktop and mobile without data loss, leaks, or sync corruption.
-**Current focus:** v0.1.2 milestone closed — no active milestone; run `/gsd-new-milestone` to start the next cycle
+**Current focus:** Phase 11 — Backup Purge, Test Safety Net & Module Splits
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 11 of 14 (Backup Purge, Test Safety Net & Module Splits)
 Plan: —
-Status: Defining requirements
-Last activity: 2026-12-30 — Milestone v0.1.3 started
+Status: Ready to plan
+Last activity: 2026-12-30 — v0.1.3 roadmap created (Phases 11–14, 25/25 requirements mapped)
+
+Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
@@ -86,6 +88,7 @@ Last activity: 2026-12-30 — Milestone v0.1.3 started
 Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
 
+- [v0.1.3 Roadmap]: Coarse 4-phase structure (11 purge + tests + splits → 12 invoicing and 13 security → 14 mobile); tests precede splits, admin and inline scripts are externalized before `'unsafe-inline'` is removed
 - [v0.1.2 Roadmap]: Coarse 3-phase structure starting at Phase 8 (Phase 8: Subfolder Migration, Domain Restructure & Edge Routing → Phase 9: Push & KV Tech-Debt Fixes & Legacy SW Cleanup → Phase 10: Root Landing Page & Documentation Rewrite)
 - [Phase 08]: Standalone root `index.html` + `/luminosity` portal with `PORTAL_URL = '/luminosity/login'`; storage/table names untouched; 308 legacy redirects preserve `?project=<id>`
 - [Phase 08]: SW scope confined to `/luminosity/` with four-layer Web Push alignment and shared `tests/_paths.cjs` contract registry (103/103)
@@ -98,7 +101,10 @@ None yet.
 
 ### Blockers/Concerns
 
-None.
+- [Phase 11]: History purge rewrites every commit and tag. Copy `backups/` outside the repo first; force-push only after explicit user confirmation; other clones must re-clone; commit hashes quoted in `.planning/` go stale; GitHub may still serve old commits by hash until GitHub Support clears them
+- [Phase 12]: Old and new invoice ID shapes are ambiguous when reading sequences; `#` prefix (keep or drop) is unconfirmed
+- [Phase 13]: User must re-run `database/schema.sql` on the live Supabase project for the lockout table
+- `CONCERNS.md` is stale on html2pdf (already vendored, with SRI-pinned CDN fallback) and on line counts (`db.js` 2103, `invoices/app.js` 1872, `push/client.js` 1390, `admin.html` 1268)
 
 ### Quick Tasks Completed
 
@@ -114,10 +120,10 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-12-30T01:55:00.000Z
-Stopped at: v0.1.2 milestone closed — closeout committed and tagged
+Last session: 2026-12-30
+Stopped at: v0.1.3 roadmap created — not committed
 Resume file: None
 
 ## Operator Next Steps
 
-- Run `/gsd-new-milestone` to start the next milestone cycle
+- Review `.planning/ROADMAP.md`, then run `/gsd-plan-phase 11`

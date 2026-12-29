@@ -65,6 +65,33 @@ No build step; public globals such as `window.StudioDB` keep the same surface.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| TEST-01 | Phase 11 | Pending |
+| TEST-02 | Phase 11 | Pending |
+| TEST-03 | Phase 11 | Pending |
+| TEST-04 | Phase 11 | Pending |
+| INV-01 | Phase 12 | Pending |
+| INV-02 | Phase 12 | Pending |
+| INV-03 | Phase 12 | Pending |
+| INV-04 | Phase 12 | Pending |
+| INV-05 | Phase 12 | Pending |
+| SECR-01 | Phase 11 | Pending |
+| SECR-02 | Phase 13 | Pending |
+| SECR-03 | Phase 13 | Pending |
+| SECR-04 | Phase 13 | Pending |
+| SECR-05 | Phase 13 | Pending |
+| SECR-06 | Phase 11 | Pending |
+| DEBT-05 | Phase 11 | Pending |
+| DEBT-06 | Phase 11 | Pending |
+| DEBT-07 | Phase 11 | Pending |
+| DEBT-08 | Phase 11 | Pending |
+| DEBT-09 | Phase 11 | Pending |
+| MOB-01 | Phase 14 | Pending |
+| MOB-02 | Phase 14 | Pending |
+| MOB-03 | Phase 14 | Pending |
+| MOB-04 | Phase 14 | Pending |
+| MOB-05 | Phase 14 | Pending |
+
+Coverage: 25/25 requirements mapped, none unmapped or duplicated.
 
 ---
 *Requirements defined: 2026-12-30*

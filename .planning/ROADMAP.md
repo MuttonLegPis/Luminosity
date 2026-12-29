@@ -5,6 +5,7 @@
 - ✅ **v1.0 MVP** — Phases 1–4 (shipped 2026-12-18)
 - ✅ **v0.1.1 alpha 0.1.1** — Phases 5–7 (shipped 2026-12-24)
 - ✅ **v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish** — Phases 8–10 (shipped 2026-12-25)
+- 🚧 **v0.1.3 Hardening, Mobile Redesign & Debt Paydown** — Phases 11–14 (in progress)
 
 ## Phases
 
@@ -42,6 +43,66 @@ Archive: [v0.1.2-ROADMAP.md](milestones/v0.1.2-ROADMAP.md) · [v0.1.2-REQUIREMEN
 
 </details>
 
+- [ ] **Phase 11: Backup Purge, Test Safety Net & Module Splits** - Client data leaves git history; tests are written, then the large files are split with no behaviour change
+- [ ] **Phase 12: Invoicing Fixes** - Pending-day invoice date, "L" logo box, `MONXYYX` IDs, no silent handoff failure
+- [ ] **Phase 13: Security Hardening** - Admin cookie session, login throttling, no inline or CDN scripts
+- [ ] **Phase 14: App-Like Mobile Redesign** - Approved design contract, then phone layouts for all four screens
+
+## Phase Details
+
+### Phase 11: Backup Purge, Test Safety Net & Module Splits
+**Goal**: Client data is gone from the repository and its history, and the oversized files are split into smaller ones with the app behaving as before
+**Depends on**: Nothing
+**Requirements**: SECR-01, SECR-06, TEST-01, TEST-02, TEST-03, TEST-04, DEBT-05, DEBT-06, DEBT-07, DEBT-08, DEBT-09
+**Success Criteria** (what must be TRUE):
+  1. A fresh clone from GitHub has no backup JSON on any branch or tag, the local backup files are still there, and the force-push ran only after the user explicitly confirmed it
+  2. `npm test` passes with new tests for `db.js` sync, pending deletes, migration and RPC errors, invoice math, IDs and settings, tracker state, render and handoff, and the admin console, `api/admin/users.js` and `api/auth/*`
+  3. User can sign in, manage projects and clients, create and export an invoice, change push alerts and use `/admin` exactly as before, with no new console errors
+  4. `db.js`, `invoices/app.js` and `push/client.js` are each split by responsibility, `admin.html` loads its CSS and JS from external files, and public globals such as `window.StudioDB` are unchanged
+  5. A test fails if a secret or backup file stops being git-ignored or excluded from deploys, or if `sw.js` gains a fetch handler or cache
+**Plan order**: (1) Purge first, as a standalone gated plan: copy `backups/` outside the repo, untrack, ignore, rewrite history, confirm, force-push. (2) Characterization tests, passing against the unsplit code and resolving source paths through `tests/_paths.cjs`. (3) Admin extraction and module splits, with no behaviour changes
+**Plans**: TBD
+
+### Phase 12: Invoicing Fixes
+**Goal**: Invoices carry the right date, logo and ID, and a broken handoff is never silent
+**Depends on**: Phase 11
+**Requirements**: INV-01, INV-02, INV-03, INV-04, INV-05
+**Success Criteria** (what must be TRUE):
+  1. "Official Invoice" dates the invoice to the day the project last became Pending, or to the start date if no day was recorded, and saved invoices keep their dates
+  2. With no uploaded logo, or after "Remove logo", the preview, settings preview and exported PDF show the "L" box
+  3. The 7th invoice of December gets an ID shaped like `DEC4072` and the 100th like `DEC481002`; existing IDs are unchanged
+  4. Numbering continues from the highest number found in cloud or history, and saving an ID already in history produces a new one
+  5. If a project cannot be staged, the user stays on the Tracker with an error; a malformed payload is reported on the invoice page
+**Notes**: Old IDs (`MON` + sequence + 2 random characters) can look identical to new ones, so the "highest number" logic must not read an old ID with the new digit positions. Current IDs start with `#` and the requirement examples do not: confirm which to keep when discussing the phase
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 13: Security Hardening
+**Goal**: Password guessing is throttled, the admin secret is not kept in the browser, and pages run only script files served by the app
+**Depends on**: Phase 11
+**Requirements**: SECR-02, SECR-03, SECR-04, SECR-05
+**Success Criteria** (what must be TRUE):
+  1. Admin enters the secret once and stays signed in through reloads until the short-lived httpOnly, SameSite=Strict cookie expires; browser storage holds no secret
+  2. After 5 failed logins or admin secret checks for the same ID + IP, further attempts are refused for 15 minutes
+  3. Portal, Tracker, Invoice Studio and Admin work with `script-src` free of `'unsafe-inline'`, with no inline scripts and no CSP violations in the console
+  4. All scripts, including supabase-js and the PDF library, load from the app's own domain; the CSP names no CDN script host and PDF export still works
+**Notes**: Inline scripts remain in the Portal, Tracker and Invoice Studio pages as well as Admin; move them all out before tightening the CSP. The lockout table needs `database/schema.sql` re-run on the live Supabase project
+**Plans**: TBD
+
+### Phase 14: App-Like Mobile Redesign
+**Goal**: On a phone, Portal, Tracker, Invoice Studio and Admin work like an app, and desktop looks as it does today
+**Depends on**: Phase 12, Phase 13
+**Requirements**: MOB-01, MOB-02, MOB-03, MOB-04, MOB-05
+**Success Criteria** (what must be TRUE):
+  1. User approves a UI design contract with mockups before any mobile code is written
+  2. At 768px and below, Tracker has a bottom tab bar, card lists and full-screen forms
+  3. At 768px and below, Invoice Studio, Admin and Portal have the app-like layout, with a tab bar only where there is more than one view
+  4. Above 768px, every screen looks and behaves as it did before this phase
+  5. Screens pass emulation at 360, 390 and 768px and the user's check on a real Android phone
+**Notes**: Existing 860px and 900px rules also apply above 768px, so they must keep working between 769px and 900px
+**Plans**: TBD
+**UI hint**: yes
+
 ## Progress
 
 | Phase | Milestone | Plans Complete | Status | Completed |
@@ -56,3 +117,7 @@ Archive: [v0.1.2-ROADMAP.md](milestones/v0.1.2-ROADMAP.md) · [v0.1.2-REQUIREMEN
 | 8. Subfolder Migration, Domain Restructure & Edge Routing | v0.1.2 | 3/3 | Complete    | 2026-12-24 |
 | 9. Push & KV Tech-Debt Fixes & Legacy SW Cleanup | v0.1.2 | 2/2 | Complete    | 2026-12-24 |
 | 10. Root Landing Page & Documentation Rewrite | v0.1.2 | 2/2 | Complete    | 2026-12-30 |
+| 11. Backup Purge, Test Safety Net & Module Splits | v0.1.3 | 0/TBD | Not started | - |
+| 12. Invoicing Fixes | v0.1.3 | 0/TBD | Not started | - |
+| 13. Security Hardening | v0.1.3 | 0/TBD | Not started | - |
+| 14. App-Like Mobile Redesign | v0.1.3 | 0/TBD | Not started | - |
