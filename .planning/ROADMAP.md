@@ -88,12 +88,12 @@ Plans:
   1. Visiting `/` (`luminavfilms.com/`) renders a standalone, responsive "Luminav Films — Coming Soon" page styled with Luminosity's obsidian (`#12100e`) and warm gold (`#d9a463`) palette, `Plus Jakarta Sans` / `JetBrains Mono` typography, shared `/luminosity/images/logo-dark.png`, and `prefers-reduced-motion` support, with zero Luminosity JS or manifest includes.
   2. The root landing page displays a subtle, discreet Studio Portal link to `/luminosity`, does not expose `/admin`, and loads cleanly under `vercel.json` CSP and security headers with zero console errors.
   3. `README.md` accurately documents the full v0.1.2 project: `/` landing page, `/luminosity` studio app, `/admin` console, restructured directory tree, multi-user auth & RLS, Web Push & Vercel Cron setup, required environment variables, `database/schema.sql` deployment instructions, local development, Vercel deployment, and `npm test` / `npm run test:push`.
-**Plans:** 2 plans
+**Plans:** 2/2 plans complete
 **Wave 1**
-- [ ] 10-01-PLAN.md — Finalize landing page + landing test (LAND-01, LAND-02)
+- [x] 10-01-PLAN.md — Finalize landing page + landing test (LAND-01, LAND-02)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 10-02-PLAN.md — Rewrite README.md + readme accuracy test (DOCS-02)
+- [x] 10-02-PLAN.md — Rewrite README.md + readme accuracy test (DOCS-02)
 **UI hint**: yes
 
 ## Progress
@@ -109,4 +109,4 @@ Plans:
 | 7. Daily Scheduled Dispatch & Notification Deep-Linking | v0.1.1 | 2/2 | Complete | 2026-12-24 |
 | 8. Subfolder Migration, Domain Restructure & Edge Routing | v0.1.2 | 3/3 | Complete    | 2026-12-24 |
 | 9. Push & KV Tech-Debt Fixes & Legacy SW Cleanup | v0.1.2 | 2/2 | Complete    | 2026-12-24 |
-| 10. Root Landing Page & Documentation Rewrite | v0.1.2 | 0/0 | Not started | - |
+| 10. Root Landing Page & Documentation Rewrite | v0.1.2 | 2/2 | Complete    | 2026-12-30 |
