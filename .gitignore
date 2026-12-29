@@ -31,3 +31,6 @@ env variables.txt
 # Generated knowledge graphs
 graphify-out/
 .planning/graphs/
+# Client data exports, never commit
+backups/
+Exported JSONs/
