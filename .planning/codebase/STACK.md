@@ -1,97 +1,90 @@
 ---
-last_mapped_commit: 45e831adcc7ec352c375e6a95f8e3f5fdadc0564
-last_mapped_at: 2026-12-23
+last_mapped_commit: 08a23cf8f92dd44ab079713fb5b58a1f9c78a68b
+last_mapped_at: 2026-12-30
 ---
 # Technology Stack
 
-**Analysis Date:** 2026-12-23
+**Analysis Date:** 2026-12-30
 
 ## Languages
 
 **Primary:**
-- JavaScript (ES6+ / ES2017+) — Browser application logic in `assets/js/auth.js`, `assets/js/audio.js`, `assets/js/db.js`, `assets/js/invoices.js`, `assets/js/tracker-*.js`, and inline `<script>` blocks in `index.html`, `tracker.html`, `invoices.html`, and `admin.html`
-- JavaScript (CommonJS / Node.js) — Vercel Serverless Functions in `api/config.js`, `api/auth/login.js`, `api/auth/logout.js`, `api/auth/session.js`, and `api/admin/users.js` (uses global `fetch` and Node built-in `crypto`)
-- HTML5 — Multi-page application entry points `index.html`, `tracker.html`, `invoices.html`, `admin.html`
-- CSS3 — `assets/css/tracker.css`, `assets/css/invoices.css`, plus inline `<style>` blocks in `index.html`, `tracker.html`, `invoices.html`, and `admin.html` (custom properties, Grid/Flexbox, animations, `@media print`)
-- SQL (PostgreSQL / PL/pgSQL) — Schema, RLS, grants, Realtime publication, and RPCs in `supabase-schema.sql`
+- JavaScript (modern ES, no transpilation) — browser front end as IIFE modules under `luminosity/scripts/`, and CommonJS (`'use strict'`, `module.exports = function handler(req, res)`) Vercel serverless functions under `api/`
+- SQL (PostgreSQL / PLpgSQL) — idempotent schema, RLS policies, and transactional RPCs in `database/schema.sql`
 
 **Secondary:**
-- JSON — `vercel.json` deployment config and studio backup exports in `backups/`
-- SVG — Inline icons and interface graphics embedded in HTML/JS
+- HTML5 + vanilla CSS — static pages (`index.html`, `admin.html`, `luminosity/index.html`, `luminosity/tracker.html`, `luminosity/invoices.html`) with styles in `luminosity/styles/`
+- JSON — test fixtures, backup snapshots in `backups/studio-backup-*.json`
+- Markdown — `README.md`, GSD planning docs in `.planning/`
 
 ## Runtime
 
 **Environment:**
-- Modern evergreen browser (ES6+, `fetch`, `localStorage`/`sessionStorage`, Web Audio API, Canvas 2D, WebSocket via Supabase Realtime, `Blob`/`FileReader`)
-- Vercel Serverless Node.js runtime for `api/*.js` (uses built-in `crypto` and global `fetch`; no npm dependencies or bundling)
-- No frontend build step or bundler; files are served as-is
+- Node.js >= 22 (declared in `package.json` `engines`) for serverless functions and the test runner
+- Any evergreen browser for the front end (no framework, no build step)
 
 **Package Manager:**
-- None (no `package.json`, lockfile, or `node_modules` in repository)
-- Third-party browser libraries are loaded from CDN or vendored under `assets/js/vendor/`
+- npm
+- Lockfile: present (`package-lock.json`)
 
 ## Frameworks
 
 **Core:**
-- Vanilla Web Platform — No frontend UI framework; IIFE modules exposing globals (`window.LuminosityAuth`, `window.StudioDB`, `window.LuminosityAudio`, `window.TrackerApp`) and `CustomEvent` messaging (`studio:db-status`, `studio:remote-project-change`, `studio:remote-client-change`, `studio:remote-kv-change`, `luminosity:session-updated`)
-- Vercel Serverless Functions — CommonJS `module.exports = function handler(req, res)` handlers under `api/`
-- Supabase — PostgreSQL + PostgREST + Supabase Auth + Realtime backend accessed directly from the browser and serverless functions
+- None — deliberately zero-build, zero-framework. The site is static HTML/CSS/JS served directly by Vercel (`vercel.json` sets no framework and no build command; `outputDirectory` is `.`)
+- Supabase JS client v2.120.1 loaded from CDN (`@supabase/supabase-js@2.120.1` UMD build, referenced with SRI in `luminosity/tracker.html` and `luminosity/invoices.html`) for PostgREST data access and Realtime sync
+- `web-push` ^3.6.7 — the ONLY npm dependency; VAPID-signed Web Push delivery in `api/_lib/push.js`
 
 **Testing:**
-- Not detected — no test runner, test files, or test configuration in the repository
+- Node native test runner (`node --test`) with CommonJS `.test.cjs` files — no Jest/Vitest/Mocha
+- Suites: `tests/push/*.test.cjs` (Web Push logic) and `tests/site/*.test.cjs` (landing page and README accuracy), path helper `tests/_paths.cjs`
 
 **Build/Dev:**
-- Vercel static hosting + serverless functions via `vercel.json` (`framework: null`, `buildCommand: null`, `installCommand: null`, `outputDirectory: "."`, `cleanUrls: true`)
-- Local static servers for development (`python3 -m http.server 8000`, `npx serve .`, `php -S localhost:8000`, VS Code Live Server — documented in `README.md`)
-- No linter or formatter configured (no ESLint, Prettier, Biome, or `.editorconfig`)
+- No build step. Local dev: `npm install` then `npx serve .` for static pages; `vercel dev` to exercise `api/` routes locally (per `README.md`)
 
 ## Key Dependencies
 
 **Critical:**
-- `@supabase/supabase-js@2.120.1` — Pinned UMD build loaded from `https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js` with SRI in `tracker.html` and `invoices.html`; used by `assets/js/db.js` for PostgREST queries, Auth session sync, and Realtime subscriptions
-- `html2pdf.bundle.min.js` — Vendored at `assets/js/vendor/html2pdf.bundle.min.js` (bundles `html2canvas` and `jsPDF`); loaded in `invoices.html` with CDN fallback to `https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js` (SRI-protected); used for A4 PDF export in `assets/js/invoices.js`
-- Supabase PostgreSQL schema — `supabase-schema.sql` defines tables, indexes, grants, RLS policies, Realtime publication, and RPCs; must be applied manually in the Supabase SQL Editor
+- `web-push` ^3.6.7 — VAPID payload signing and delivery for daily reminder notifications (`api/_lib/push.js`, `api/_lib/push-dispatch.js`)
 
-**Infrastructure:**
-- Google Fonts — `Plus Jakarta Sans`, `Outfit`, `Inter`, `Urbanist`, `JetBrains Mono` loaded from `fonts.googleapis.com` in `index.html`, `tracker.html`, `invoices.html`, and `admin.html`
-- Node.js built-ins in serverless functions — `crypto` (`api/admin/users.js`), global `fetch` (all `api/*.js`)
+**Infrastructure (loaded via CDN, not npm):**
+- `@supabase/supabase-js@2.120.1` — browser Supabase client (data + realtime); pinned exact version with `integrity` SRI hash
+- `html2pdf.js` 0.10.1 — PDF invoice export; primary copy vendored at `luminosity/scripts/vendor/html2pdf.bundle.min.js`, with a cdnjs.cloudflare.com fallback loader in `luminosity/invoices.html`
+- Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`) — Plus Jakarta Sans, Outfit, Inter, Urbanist, JetBrains Mono
+
+**Browser APIs (no library):**
+- Service Worker + Push Manager + Notification API — `luminosity/sw.js` (push receive, notificationclick routing, pushsubscriptionchange re-subscribe)
+- localStorage / sessionStorage — offline-first data cache with tombstone-safe reconciliation in `luminosity/scripts/core/db.js`; auth session in `luminosity/scripts/core/auth.js`
+- Native `fetch` — all server calls (`/api/*`) and Supabase REST calls
+- Web App Manifest — `luminosity/manifest.webmanifest` (PWA installability)
 
 ## Configuration
 
 **Environment:**
-- No `.env*` files present in the repository
-- Serverless environment variables (read via `process.env` in `api/*.js`):
-  - `SUPABASE_URL` (fallback `NEXT_PUBLIC_SUPABASE_URL`) — read by `api/config.js`, `api/auth/login.js`, `api/auth/logout.js`, `api/auth/session.js`, `api/admin/users.js`
-  - `SUPABASE_ANON_KEY` (fallback `NEXT_PUBLIC_SUPABASE_ANON_KEY`) — read by the same files
-  - `SUPABASE_SERVICE_ROLE_KEY` — server-only; used for profile/active checks and admin user management in `api/auth/login.js`, `api/auth/session.js`, `api/admin/users.js`
-  - `ADMIN_SECRET_KEY` — server-only; required by `api/admin/users.js` and validated against the `x-admin-secret` request header
-- Client configuration is fetched at runtime from `GET /api/config` by `assets/js/db.js`; no hardcoded Supabase credentials exist in source files
-- Browser storage controls:
-  - Auth session JWT stored in `sessionStorage` key `luminosity:auth_session` (`assets/js/auth.js`)
-  - Admin secret stored in `sessionStorage` key `luminosity:admin_secret` (`admin.html`)
-  - Per-user `localStorage` namespace `luminosity:u:<supabase-user-uuid>:<baseKey>` (`assets/js/auth.js`, `assets/js/db.js`)
-  - Cloud kill switch `luminosity_cloud_disabled` (`assets/js/db.js`)
-- `vercel.json` — clean URLs, rewrites for `/`, `/tracker`, `/invoices`, `/admin`, redirect/rewrite for `/special` to an external GitHub Pages site, and security headers (CSP restricting scripts/styles/fonts/connect-src to self, jsDelivr, cdnjs, Google Fonts, and `*.supabase.co`; HSTS; X-Frame-Options; nosniff; Referrer-Policy)
-- `.vercelignore` — excludes `.git`, `.planning`, `backups`, `builds`, `README.md`, `LICENSE`, and `supabase-schema.sql` from deployment
-- `.gitignore` — excludes macOS metadata, IDE folders, and log files
+- Server env vars read via `process.env` in `api/` only (never in browser code). Names observed in source:
+  - `SUPABASE_URL` (alias `NEXT_PUBLIC_SUPABASE_URL`) — `api/config.js`, `api/auth/*.js`, `api/admin/users.js`
+  - `SUPABASE_ANON_KEY` (alias `NEXT_PUBLIC_SUPABASE_ANON_KEY`) — same files
+  - `SUPABASE_SERVICE_ROLE_KEY` — server-only; `api/auth/login.js`, `api/auth/session.js`, `api/_lib/auth.js`, `api/admin/users.js`
+  - `ADMIN_SECRET_KEY` — `api/admin/users.js` (`x-admin-secret` header)
+  - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` — `api/_lib/push.js`
+  - `CRON_SECRET` — `api/push/dispatch.js` (timing-safe Bearer check)
+- Local `.env` and `.env.local` files exist at repo root (environment configuration only — contents never inspected); a stray `env variables.txt` also exists and should be treated as sensitive
+- Public client config (Supabase URL/anon key, VAPID public key) is served to the browser at runtime by `api/config.js`
 
 **Build:**
-- No build command or output transformation; deployment root is repository root
-- `supabase-schema.sql` is executed manually in Supabase SQL Editor (not part of an automated migration runner)
+- `vercel.json` — routing, redirects (`/tracker`, `/invoices`), external `/special` rewrite, security headers (CSP allowing cdn.jsdelivr.net, cdnjs.cloudflare.com, fonts.googleapis.com, `*.supabase.co`), cron schedule, SW/manifest cache headers
+- `.vercelignore` — excludes `.planning`, `database`, `tests`, `backups`, `README.md`, `LICENSE`, local env files from deployment
 
 ## Platform Requirements
 
 **Development:**
-- Any modern browser
-- Local static HTTP server recommended for `localStorage` and font behavior (`python3`, Node.js, PHP, or VS Code Live Server per `README.md`)
-- For `/api/*` routes locally, a Vercel-compatible local environment is required; otherwise the app cannot load runtime Supabase config from `/api/config`
-- A Supabase project with `supabase-schema.sql` applied
+- Node >= 22, npm; Vercel CLI (`vercel dev`) for API routes
+- A Supabase project with `database/schema.sql` applied (idempotent; re-run after schema updates)
 
 **Production:**
-- Vercel static hosting + Vercel Serverless Functions (`api/config.js`, `api/auth/*.js`, `api/admin/users.js`) with `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `ADMIN_SECRET_KEY` configured in project environment variables
-- Supabase PostgreSQL project provisioned with `supabase-schema.sql` (tables, RLS, grants, Realtime, RPCs)
-- External network access for Supabase, Google Fonts, jsDelivr, and cdnjs (allowed by the CSP in `vercel.json`)
+- Vercel hosting: static site + serverless functions + Vercel Cron (daily push dispatch at `0 8 * * *`)
+- Supabase hosted project (PostgreSQL + Auth + PostgREST + Realtime)
+- Env vars set in Vercel Project Settings (see list above)
 
 ---
 
-*Stack analysis: 2026-12-23*
+*Stack analysis: 2026-12-30*
