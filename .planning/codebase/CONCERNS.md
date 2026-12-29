@@ -6,7 +6,7 @@ last_mapped_at: 2026-12-30
 
 **Analysis Date:** 2026-12-30
 
-Issue source: `Bugs and Issues.txt` (repo root, untracked) cross-checked against current code; resolved debug sessions live in `.planning/debug/resolved/`.
+Issue source: Cross-checked directly against the current codebase; resolved debug sessions live in `.planning/debug/resolved/`.
 
 ## Tech Debt
 
@@ -22,11 +22,10 @@ Issue source: `Bugs and Issues.txt` (repo root, untracked) cross-checked against
 - Impact: Every admin change re-ships the whole page; inline script also forces the CSP `'unsafe-inline'` allowance (see Security).
 - Fix approach: Extract to `luminosity/scripts/admin/` modules + external stylesheet, mirroring `luminosity/scripts/tracker/` and `luminosity/styles/`.
 
-**Issue tracking split across locations:**
-- Issue: Open bugs sit in untracked `Bugs and Issues.txt` while resolved sessions live in `.planning/debug/resolved/` (`invoice-page-extra-scrollbars.md`, `push-subscribe-localhost-vercel-dev.md`, `web-push-not-configured-prod.md`).
-- Files: `Bugs and Issues.txt`, `.planning/debug/resolved/`
-- Impact: Open issues are invisible to git history and to GSD workflows that read `.planning/`.
-- Fix approach: Fold open items into `.planning/debug/` (or a phase backlog) and delete the root text file.
+**Issue tracking consolidation:**
+- Status: Resolved — the legacy untracked `Bugs and Issues.txt` file has been deleted. Resolved debug sessions live in `.planning/debug/resolved/` (`invoice-page-extra-scrollbars.md`, `push-subscribe-localhost-vercel-dev.md`, `web-push-not-configured-prod.md`).
+- Files: `.planning/debug/resolved/`
+- Impact: For GSD phase execution, track any active or triaged bugs in `.planning/debug/` or phase plans.
 
 ## Known Bugs
 
@@ -48,6 +47,11 @@ Issue source: `Bugs and Issues.txt` (repo root, untracked) cross-checked against
 - Symptoms: Duplicate scrollbars / A4 preview overflow on `luminosity/invoices.html`.
 - Files: `luminosity/scripts/invoices/app.js`
 - Resolution: Commit `f841c1f` (2026-12-26) "fix(invoices): remove extra scrollbars and fit A4 preview to viewport"; session closed in `.planning/debug/resolved/invoice-page-extra-scrollbars.md`.
+
+**Mobile UX unoptimized / buggy (OPEN):**
+- Symptoms: Mobile views are overly spacy, buggy, and provide poor UX across devices.
+- Files: `luminosity/styles/`, `luminosity/tracker.html`, `luminosity/invoices.html`, `admin.html`
+- Fix approach: Full mobile layout rehaul and device testing across Portal, Tracker, Invoices, and Admin views.
 
 **Invoice ID format request (feature ask, not a bug):**
 - Current behavior: `generateInvoiceId` (`luminosity/scripts/invoices/app.js:157`) builds `#` + 3-letter month + 2-digit monthly sequence + 2 random alphanumeric chars, with the monthly counter stored under `seq:<YYYY-MM>` via `StudioDB.nextInvoiceSeq` (localStorage fallback at lines 165-168) and up to 5 collision retries (line 181).
@@ -139,10 +143,10 @@ Issue source: `Bugs and Issues.txt` (repo root, untracked) cross-checked against
 
 **Invoice-date automation on status transitions:**
 - Problem: Nothing updates invoice dates when a project moves to "payment pending" (see Known Bugs); the billing workflow requires manual date edits.
-- Blocks: Automated ongoing → payment-pending → invoiced flow requested in `Bugs and Issues.txt`.
+- Blocks: Automated ongoing → payment-pending → invoiced billing workflow.
 
 **Customizable invoice ID format:**
-- Problem: ID format is hardcoded in `generateInvoiceId` (`luminosity/scripts/invoices/app.js:157`); `Bugs and Issues.txt` requests a different scheme.
+- Problem: ID format is hardcoded in `generateInvoiceId` (`luminosity/scripts/invoices/app.js:157`).
 - Blocks: Studio numbering conventions that match the user's existing invoice series.
 
 ## Test Coverage Gaps

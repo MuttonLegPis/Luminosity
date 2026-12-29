@@ -1,7 +1,7 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v0.1.1 — alpha 0.1.1",
+  "milestone": "v0.1.2 — Subfolder Migration, Restructure, Landing Page & Polish (In Progress)",
   "phases": [
     {
       "number": "1",
@@ -37,6 +37,21 @@
       "number": "7",
       "name": "Daily Scheduled Dispatch & Notification Deep-Linking",
       "status": "complete"
+    },
+    {
+      "number": "8",
+      "name": "Subfolder Migration, Domain Restructure & Edge Routing",
+      "status": "complete"
+    },
+    {
+      "number": "9",
+      "name": "Push & KV Tech-Debt Fixes & Legacy SW Cleanup",
+      "status": "complete"
+    },
+    {
+      "number": "10",
+      "name": "Root Landing Page & Documentation Rewrite",
+      "status": "complete"
     }
   ],
   "next": {
@@ -44,5 +59,5 @@
     "label": "Start a new milestone",
     "reason": "All phases complete — start a new milestone"
   },
-  "updated_at": "2026-12-24T05:58:18.198Z"
+  "updated_at": "2026-12-29T20:20:37.194Z"
 }
