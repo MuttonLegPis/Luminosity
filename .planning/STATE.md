@@ -21,10 +21,10 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-24)
+See: .planning/PROJECT.md (updated 2026-12-30)
 
 **Core value:** Each studio user can securely log in to manage their own projects, clients, payments, expenses, and invoices reliably across desktop and mobile without data loss, leaks, or sync corruption.
-**Current focus:** Phase 10 — Root Landing Page & Documentation Rewrite
+**Current focus:** All v0.1.2 phases complete — milestone ready to close (`/gsd-complete-milestone v0.1.2`)
 
 ## Current Position
 
@@ -33,7 +33,7 @@ Plan: Not started
 Status: All phases complete
 Last activity: 2026-12-30 — Phase 10 complete
 
-Progress: [██████████] 100% (0/3 v0.1.2 phases complete)
+Progress: [████████████████████] 100% (3/3 v0.1.2 phases complete)
 
 ## Performance Metrics
 
@@ -93,10 +93,10 @@ Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
 
 - [v0.1.2 Roadmap]: Coarse 3-phase structure starting at Phase 8 (Phase 8: Subfolder Migration, Domain Restructure & Edge Routing → Phase 9: Push & KV Tech-Debt Fixes & Legacy SW Cleanup → Phase 10: Root Landing Page & Documentation Rewrite)
-- [v0.1.2 Roadmap]: `DOCS-01` (`builds/` removal + `.vercelignore` update) folded into Phase 8 alongside folder restructuring so all structural/ignore changes land together; `DOCS-02` (`README.md` rewrite) lands in Phase 10 after final layout and fixes are verified
-- [Phase 05]: Root push-only `sw.js` with zero fetch interception, zero IndexedDB/Cache usage, strict WHATWG relative-URL/icon sanitization, and `postMessage` rotation/click channels
-- [Phase 05]: `enforceSharedDeviceIsolation()` unsubscribes unowned local `PushSubscription` without exact `storedOwner === activeUserId` match
-- [Phase 06]: Isolated `push:prefs` `studio_kv` key and once-per-session IANA timezone sync
+- [Phase 08]: Standalone root `index.html` + `/luminosity` portal with `PORTAL_URL = '/luminosity/login'`; storage/table names untouched; 308 legacy redirects preserve `?project=<id>`
+- [Phase 08]: SW scope confined to `/luminosity/` with four-layer Web Push alignment and shared `tests/_paths.cjs` contract registry (103/103)
+- [Phase 09]: `PROTECTED_KV_KEYS` guards `push:prefs`/`reminders:prefs` across SQL RPC, localStorage, and PostgREST; passive-401-only `preservePendingProject`; one-time legacy root `/sw.js` cleanup with `!messaged` click guard
+- [Phase 10]: CSS-only landing page with a11y guards (`tests/site/landing.test.cjs`) + verified README (`tests/site/readme.test.cjs`, `npm run test:site`); 118/118 push + 15/15 site tests green
 
 ### Pending Todos
 
@@ -104,8 +104,7 @@ None yet.
 
 ### Blockers/Concerns
 
-- Verify `vercel.json` redirects (`/tracker`, `/tracker.html`, `/invoices`, `/invoices.html` preserving `?project=<id>`), `/luminosity/sw.js` headers, and standalone PWA login scope (`/luminosity/` vs `/luminosity/login`) on a Vercel Preview deployment during Phase 8.
-- Updating `public.replace_invoice_kv` in `database/schema.sql` during Phase 9 requires re-running the idempotent SQL in the production Supabase SQL Editor (document explicitly in Phase 10 `README.md`).
+None.
 
 ### Quick Tasks Completed
 
@@ -121,10 +120,11 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-25T22:03:53.236Z
-Stopped at: Phase 10 complete — all phases complete
-Resume file: .planning/phases/08-subfolder-migration-domain-restructure-edge-routing/08-CONTEXT.md
+Last session: 2026-12-30T01:55:00.000Z
+Stopped at: Phase 10 complete — all v0.1.2 phases finished; milestone ready to close
+Resume file: None
 
 ## Operator Next Steps
 
-- Review `.planning/ROADMAP.md` and run `/gsd-plan-phase 8` (or `/gsd-discuss-phase 8`) to start Phase 8
+- Run `/gsd-complete-milestone v0.1.2` to close the milestone (after `/clear`)
+- Triage untracked working-tree files: `.gitattributes`, `.planning/debug/resolved/web-push-not-configured-prod.md`, `Bugs and Issues.txt`, `Master-plan.md`

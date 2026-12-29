@@ -2,7 +2,7 @@
 
 ## What This Is
 
-Luminosity is a static multi-page web application for creative/production studio management, combining a studio login portal (`index.html`), a project & financial ledger tracker (`tracker.html`), an A4 PDF invoice generator (`invoices.html`), an admin provisioning console (`admin.html`), and a root push-only Service Worker (`sw.js`) + Web App Manifest (`manifest.webmanifest`) backed by browser `localStorage`, Supabase PostgreSQL (`assets/js/db.js`, `api/*`, `supabase-schema.sql`), and VAPID-authenticated Web Push notifications. Accounts are admin-provisioned with per-user data isolation via Supabase Auth and PostgreSQL Row-Level Security.
+Luminosity is a static multi-page web application for creative/production studio management. The studio app lives under `luminosity/` (`luminavfilms.com/luminosity`): a login portal (`luminosity/index.html`), a project & financial ledger tracker (`luminosity/tracker.html`), an A4 PDF invoice generator (`luminosity/invoices.html`), domain-organized `luminosity/scripts/{core,push,tracker,invoices,vendor}`, `luminosity/styles/`, `luminosity/images/`, and a subfolder-scoped push-only Service Worker (`luminosity/sw.js`) + Web App Manifest (`luminosity/manifest.webmanifest`). Root `index.html` is a Luminav Films "Coming Soon" landing page with a discreet Studio Portal link; the admin provisioning console (`admin.html`) stays at root `/admin`. Vercel Serverless Functions live at root `api/` (`admin`, `auth`, `push`, `_lib`), backed by browser `localStorage`, Supabase PostgreSQL (`database/schema.sql`, `api/*`), and VAPID-authenticated Web Push notifications. Accounts are admin-provisioned with per-user data isolation via Supabase Auth and PostgreSQL Row-Level Security.
 
 ## Core Value
 
@@ -11,18 +11,19 @@ Each studio user can securely log in to manage their own projects, clients, paym
 ## Current State
 
 - **Latest Shipped Milestone:** `v0.1.1 alpha 0.1.1` (2026-12-24) — Real device Web Push notifications for Shoot & Delivery Reminders and Payment / Invoice Due alerts across desktop, mobile, and iOS Home Screen PWAs.
+- **In Progress:** `v0.1.2` (Phase 10 complete — milestone ready to close)
 
 ## Current Milestone: v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish
 
 **Goal:** Relocate the Luminosity studio app under `/luminosity` (`luminavfilms.com/luminosity`) with a cleaner, domain-organized folder and naming structure, keep `/admin` at root, launch a Luminav Films "Coming Soon" landing page at `/`, remove legacy `builds/`, close the 3 remaining v0.1.1 push/KV tech-debt items, and rewrite `README.md` to accurately document the full project.
 
 **Target features:**
-- Relocate Luminosity frontend (`index.html`, `tracker.html`, `invoices.html`, `manifest.webmanifest`, `sw.js`, styles, images, scripts) under `luminosity/` while keeping `admin.html` at `/admin` and Vercel Serverless Functions at root `api/`
-- Reorganize frontend scripts, styles, and supporting project folders into clear, domain-oriented directories and intuitive names
-- Update `vercel.json` routing/headers, PWA manifest/SW scope, and push deep-links (`/luminosity/tracker?project=<id>`), with redirects from legacy `/tracker` and `/invoices` to `/luminosity/tracker` and `/luminosity/invoices`
-- Replace root `index.html` (`luminavfilms.com/`) with a Luminav Films "Coming Soon" landing page styled with Luminosity's colors and fonts, featuring a subtle Studio Portal link to `/luminosity`
-- Fix the 3 v0.1.1 push/KV tech-debt items (`replace_invoice_kv` preserving `push:prefs`/`reminders:prefs`, passive `401` preserving `luminosity:pending_project_id`, and `sw.js` avoiding unnecessary Tracker tab reloads on warm `notificationclick`)
-- Remove obsolete `builds/` directory and rewrite `README.md` to comprehensively document the restructured project
+- Relocate Luminosity frontend (`index.html`, `tracker.html`, `invoices.html`, `manifest.webmanifest`, `sw.js`, styles, images, scripts) under `luminosity/` while keeping `admin.html` at `/admin` and Vercel Serverless Functions at root `api/` ✓ (Phase 8)
+- Reorganize frontend scripts, styles, and supporting project folders into clear, domain-oriented directories and intuitive names ✓ (Phase 8)
+- Update `vercel.json` routing/headers, PWA manifest/SW scope, and push deep-links (`/luminosity/tracker?project=<id>`), with redirects from legacy `/tracker` and `/invoices` to `/luminosity/tracker` and `/luminosity/invoices` ✓ (Phase 8)
+- Replace root `index.html` (`luminavfilms.com/`) with a Luminav Films "Coming Soon" landing page styled with Luminosity's colors and fonts, featuring a subtle Studio Portal link to `/luminosity` ✓ (Phase 10)
+- Fix the 3 v0.1.1 push/KV tech-debt items (`replace_invoice_kv` preserving `push:prefs`/`reminders:prefs`, passive `401` preserving `luminosity:pending_project_id`, and `sw.js` avoiding unnecessary Tracker tab reloads on warm `notificationclick`) ✓ (Phase 9)
+- Remove obsolete `builds/` directory and rewrite `README.md` to comprehensively document the restructured project ✓ (Phases 8 & 10)
 
 ## Requirements
 
@@ -47,14 +48,16 @@ Each studio user can securely log in to manage their own projects, clients, paym
 - ✓ Reminders bell/tray device opt-in state machine (`assets/js/push-tray-state.js`), persisted per-type alert toggles (`push:prefs` in `studio_kv`) + IANA timezone sync, actionable Brave/schema diagnostics, and real **Send Test Notification** workflow (`/api/push/test`) (`PREF-01`–`PREF-04`) — v0.1.1 (Phase 6)
 - ✓ Daily Vercel Cron scheduled dispatcher (`/api/push/dispatch`, `0 8 * * *`, timing-safe `CRON_SECRET` auth) with Shoot & Delivery parity, Payment / Invoice Due overdue evaluation, per-user IANA timezone rollover, and `public.push_dispatch_log` idempotency (`DISP-01`–`DISP-03`) — v0.1.1 (Phase 7)
 - ✓ Warm-tab and cold-start Web Push notification deep-linking (`/tracker?project=<id>` + `localStorage` iOS Home Screen fallback across login, deleted-project toast fallback, zero auto-acknowledgement) (`NAV-01`, `NAV-02`) — v0.1.1 (Phase 7)
+- ✓ Subfolder migration: Luminosity frontend under `luminosity/` with domain-organized `scripts/`, `styles/`, `images/` directories; `admin.html` at root; Vercel Functions at root `api/`; `database/schema.sql` relocated (`MIGR-01`, `MIGR-02`) — v0.1.2 (Phase 8)
+- ✓ Edge routing & PWA scoping: `/luminosity/*` rewrites, 308 legacy redirects from `/tracker` & `/invoices` preserving `?project=` deep-links, subfolder-scoped manifest/`sw.js` with `Service-Worker-Allowed: /luminosity/`, four-layer Web Push alignment (`MIGR-03`–`MIGR-06`) — v0.1.2 (Phase 8)
+- ✓ Removed obsolete `builds/` directory and aligned `.vercelignore` (`DOCS-01`) — v0.1.2 (Phase 8)
+- ✓ Push & KV tech debt closed: `replace_invoice_kv` preserving `push:prefs`/`reminders:prefs` across SQL RPC, `localStorage`, and PostgREST layers; passive `401` preserving `luminosity:pending_project_id`; warm-tab `notificationclick` no-reload with `!messaged` navigate fallback; one-time legacy root `/sw.js` cleanup (`DEBT-01`–`DEBT-04`) — v0.1.2 (Phase 9)
+- ✓ Root "Luminav Films — Coming Soon" landing page using Luminosity's obsidian/gold palette and fonts, CSS-only animations with reduced-motion support, discreet Studio Portal link to `/luminosity` (`LAND-01`, `LAND-02`) — v0.1.2 (Phase 10)
+- ✓ `README.md` rewritten to match the restructured repo: verified env-var table, idempotent SQL re-run steps, and automated doc guards (`DOCS-02`) — v0.1.2 (Phase 10)
 
 ### Active
 
-- [ ] Relocate Luminosity frontend under `/luminosity` (`luminavfilms.com/luminosity`) while keeping `/admin` at root and `/api/*` in root `api/`, with legacy `/tracker` & `/invoices` redirects
-- [ ] Restructure folder hierarchy and file naming across frontend scripts, styles, and supporting directories for clarity and maintainability
-- [ ] Replace root `index.html` with a "Luminav Films — Coming Soon" landing page using Luminosity's obsidian/gold palette and fonts, plus a discreet Studio Portal link to `/luminosity`
-- [ ] Close the 3 v0.1.1 push/KV tech-debt items (`replace_invoice_kv` key preservation, passive `401` pending deep-link preservation, warm-tab `sw.js` `notificationclick` no-reload)
-- [ ] Remove obsolete `builds/` directory and update `README.md` to accurately document the entire restructured project
+None — all v0.1.2 requirements validated.
 
 ### Out of Scope
 
@@ -68,10 +71,7 @@ Each studio user can securely log in to manage their own projects, clients, paym
 
 - **Shipped Architecture (v0.1.1):** Zero-build static HTML5/CSS3/ES6+ vanilla JS multi-page application (~27.7k LOC across HTML/CSS/JS/SQL/tests) deployed on Vercel (`vercel.json`) with Node.js serverless endpoints (`api/config.js`, `api/auth/*.js`, `api/admin/users.js`, `api/push/{subscriptions,preferences,test,dispatch}.js`), CommonJS `web-push@^3.6.7`, Supabase PostgreSQL + Auth + Realtime (`supabase-schema.sql`), root push-only Service Worker (`sw.js`), Web App Manifest (`manifest.webmanifest`), vendored `html2pdf.bundle.min.js` + SRI fallback, Web Audio UI synthesizer (`assets/js/audio.js`), and 102 automated Node tests (`npm run test:push`).
 - **Hardening & Multi-User State:** Server-verified Studio User ID login, `admin.html` provisioning (`ADMIN_SECRET_KEY`), per-user `auth.uid() = user_id` RLS + transactional RPCs, per-user `localStorage` namespacing, zero inline `on*=` handlers, CSP/HSTS/SRI headers, SSRF/open-redirect-hardened Web Push endpoints and Service Worker, and timing-safe `CRON_SECRET` scheduled dispatch.
-- **Known Tech Debt / Follow-Up Candidates:**
-  - `replace_invoice_kv(..., p_replace_existing => true)` in `supabase-schema.sql` deletes all user `studio_kv` rows without excluding `push:prefs` / `reminders:prefs`.
-  - Passive `401` refresh-token expiry in `assets/js/auth.js` calls `logout({ unsubscribePush: false })`, which clears `luminosity:pending_project_id` instead of preserving `?project=<id>` across re-login.
-  - `sw.js` `notificationclick` calls `trackerClient.navigate(targetUrl)` after `postMessage` when query strings differ, reloading an already-open Tracker tab.
+- **Tech Debt Status:** All 3 v0.1.1 push/KV tech-debt items closed in v0.1.2 Phase 9 (`DEBT-01`–`DEBT-04`).
 
 ## Constraints
 
@@ -94,6 +94,12 @@ Each studio user can securely log in to manage their own projects, clients, paym
 | Isolated `push:prefs` `studio_kv` key + 7-state tray UI | Prevent `saveReminderPrefs()` from clobbering push alert toggles and surface honest iOS/Brave/schema guidance | ✓ Good — optimistic per-key toggles, IANA timezone sync, `/api/push/test` (v0.1.1 Phase 6) |
 | Service-role `public.push_dispatch_log` + `CRON_SECRET` | Deduplicate daily alerts per `(user_id, project_id, alert_type, local_date)` with transient-only slot release | ✓ Good — exact Shoot/Delivery parity + overdue Payment alerts at `0 8 * * *` (v0.1.1 Phase 7) |
 | `localStorage['luminosity:pending_project_id']` + `?project=` | Survive login redirects and iOS Home Screen cold starts without mutating reminder dismissal state | ✓ Good — cleared on consume or explicit logout, missing-project toast (v0.1.1 Phase 7) |
+| Standalone root `index.html` + `/luminosity` portal | Keep the studio app cleanly scoped under `luminosity/` while leaving admin and API entry points at root | ✓ Good — `PORTAL_URL = '/luminosity/login'` in `scripts/core/auth.js`; storage/table names untouched (v0.1.2 Phase 8) |
+| Query-string-preserving 308 legacy redirects | Preserve `?project=<id>` deep-links through `/tracker` and `/invoices` relocations without breaking existing bookmarks | ✓ Good — query strings never stripped; 103/103 contract tests pass (v0.1.2 Phase 8) |
+| SW scope confined to `/luminosity/` + four-layer Web Push alignment | Ensure the push Service Worker cannot claim root scope after the subfolder migration | ✓ Good — strict manifest/SW scope, `Service-Worker-Allowed: /luminosity/` (v0.1.2 Phase 8) |
+| Shared `tests/_paths.cjs` registry + `PROTECTED_KV_KEYS` | Centralize path lookups for contract tests and protect `push:prefs`/`reminders:prefs` across SQL RPC, localStorage, and PostgREST layers | ✓ Good — D-01…D-07 contract tests, passive-401-only `preservePendingProject` (v0.1.2 Phases 8–9) |
+| One-time legacy root `/sw.js` cleanup + `!messaged` click guard | Remove the obsolete root Service Worker safely and avoid unnecessary Tracker reloads on warm-tab notification clicks | ✓ Good — strict `getRegistration('/luminosity/')` + one-time `cleanupLegacyRootServiceWorker`; `notificationclick` never reloads a live client (v0.1.2 Phase 9) |
+| CSS-only landing page with a11y guards | Deliver the "Coming Soon" landing page without animation dependencies, respecting reduced-motion preferences | ✓ Good — obsidian/gold palette, discreet Studio Portal link, `tests/site/landing.test.cjs` + `tests/site/readme.test.cjs` guards (`npm run test:site`) (v0.1.2 Phase 10) |
 
 ## Evolution
 
@@ -113,4 +119,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-24 after v0.1.2 milestone start*
+*Last updated: 2026-12-30 after Phase 10*
