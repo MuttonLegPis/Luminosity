@@ -61,7 +61,24 @@ Archive: [v0.1.2-ROADMAP.md](milestones/v0.1.2-ROADMAP.md) · [v0.1.2-REQUIREMEN
   4. `db.js`, `invoices/app.js` and `push/client.js` are each split by responsibility, `admin.html` loads its CSS and JS from external files, and public globals such as `window.StudioDB` are unchanged
   5. A test fails if a secret or backup file stops being git-ignored or excluded from deploys, or if `sw.js` gains a fetch handler or cache
 **Plan order**: (1) Purge first, as a standalone gated plan: copy `backups/` outside the repo, untrack, ignore, rewrite history, confirm, force-push. (2) Characterization tests, passing against the unsplit code and resolving source paths through `tests/_paths.cjs`. (3) Admin extraction and module splits, with no behaviour changes
-**Plans**: TBD
+**Plans**: 6 plans
+
+Plans:
+**Wave 1**
+- [ ] 11-01-PLAN.md — Gated purge of `backups/` and `Exported JSONs/` from all branches and tags (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 11-02-PLAN.md — Shared test loader, `db.js` characterization, secret hygiene and push-only worker guards (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 11-03-PLAN.md — Invoice and tracker characterization tests (wave 3)
+- [ ] 11-04-PLAN.md — Admin console, admin API and auth API characterization tests (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 11-05-PLAN.md — Split `db.js` and the push client (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 11-06-PLAN.md — Split `invoices/app.js`, extract admin CSS and JS, user check (wave 5)
 
 ### Phase 12: Invoicing Fixes
 **Goal**: Invoices carry the right date, logo and ID, and a broken handoff is never silent

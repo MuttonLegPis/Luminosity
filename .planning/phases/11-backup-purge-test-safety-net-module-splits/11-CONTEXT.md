@@ -20,6 +20,9 @@ Execution order is locked by `ROADMAP.md`: (1) standalone gated backup purge, (2
 - **D-02:** Rewrite ALL local and remote branches (`main`, `v0.1.3-alpha`, `v0.1.2-alpha`, `secure-login`, `UI-and-Bugfixes`, `backend-test`, `origin/V1.0`, `origin/master`) and tags (`v0.1.2`) to scrub `backups/` from history without deleting any branches — **Reversibility:** one-way — force-pushing rewritten commit history across all branches and tags invalidates existing commit hashes and requires other clones to re-clone.
 - **D-03:** Remove `backups/studio-backup-2026-09-23 (1).json` locally only if it is byte-identical to `backups/studio-backup-2026-09-23.json`; otherwise keep all 5 local files untouched.
 - **D-04:** Before any force-push to `origin`, present a full pre-push audit confirmation gate showing: zero `backups/` hits across all rewritten refs, file count and byte sizes of the local `backups/` files, and the exact force-push commands to be run; execute the force-push only after explicit user confirmation.
+- **D-13:** Purge `Exported JSONs/` from history as well as `backups/` (widens D-02; confirmed by the user during planning on 2026-12-30). The two client exports there are in the history of every branch and tag. The D-04 audit gate must show zero hits for both paths.
+- **D-14:** Force-push only refs that already exist on `origin`: `main`, `V1.0`, `master`, `secure-login`, `v0.1.2-alpha` and tag `v0.1.2`. Rewrite the local-only branches (`v0.1.3-alpha`, `UI-and-Bugfixes`, `backend-test`) locally but do not publish them. The D-04 gate must state that pushing `v0.1.2-alpha` also publishes 7 unpushed local commits.
+- **D-15:** `stash@{0}` contains the backup files. Save its changes outside `backups/` and `Exported JSONs/` as a patch file outside the repo, verify the patch is saved, then drop the stash.
 
 ### Module Split Boundaries & Structure
 - **D-05:** Extract `admin.html` CSS into `luminosity/styles/admin.css`, matching `luminosity/styles/tracker.css` and `luminosity/styles/invoices.css`.
@@ -62,7 +65,7 @@ Execution order is locked by `ROADMAP.md`: (1) standalone gated backup purge, (2
 
 ### Reusable Assets
 - `tests/_paths.cjs` — Central path registry used by every test file; extend with ordered script-list arrays / helper for split domains.
-- `tests/push/preferences.test.cjs` — Canonical `createMockRes()` and `createKvFetch()` factories plus `req._env` / `req._fetchImpl` injection pattern for API handler tests (`api/admin/users.js`, `api/auth/*`).
+- `tests/push/preferences.test.cjs` — Canonical `createMockRes()` and `createKvFetch()` factories plus `req._env` / `req._fetchImpl` injection pattern for `api/push/*` handler tests. Correction (planning, 2026-12-30): `api/admin/users.js` and `api/auth/*` do not support these injection points; their tests must stub `process.env` and `globalThis.fetch` and restore them.
 - `tests/push/tray.test.cjs` — Canonical `node:vm` browser harness + `createElement()` DOM stub pattern for `invoices`, `tracker`, and `admin` tests.
 - `tests/push/sw.test.cjs` — Existing service worker test suite with `Object.defineProperty` forbidden-API tripwires (`indexedDB`, `caches`) to extend/verify for `DEBT-09`.
 
