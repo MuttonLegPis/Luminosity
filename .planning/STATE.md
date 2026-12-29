@@ -4,17 +4,17 @@ milestone: v0.1.3
 milestone_name: Hardening, Mobile Redesign & Debt Paydown
 current_phase: 11
 current_phase_name: Backup Purge, Test Safety Net & Module Splits
-status: planned
-stopped_at: Phase 11 context gathered
-last_updated: "2026-12-29T22:31:43.182Z"
+status: executing
+stopped_at: Completed 11-01-PLAN.md
+last_updated: "2026-12-29T23:47:11.840Z"
 last_activity: 2026-12-30
-last_activity_desc: v0.1.3 roadmap created (Phases 11–14, 25/25 requirements mapped)
-state_head: e24f146061cb4956cf9363367204be9c177bd4e8
+last_activity_desc: Phase 11 execution resumed (wave continue)
+state_head: bc30c6fefd5ba31134e04879a9efd1fb9129dfb7
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 6
-  completed_plans: 0
+  completed_plans: 1
 ---
 
 # Project State
@@ -28,10 +28,10 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 
 ## Current Position
 
-Phase: 11 (Backup Purge, Test Safety Net & Module Splits) — READY TO EXECUTE
-Plan: —
+Phase: 11 (Backup Purge, Test Safety Net & Module Splits) — EXECUTING
+Plan: 2 of 6
 Status: Ready to execute
-Last activity: 2026-12-30 — v0.1.3 roadmap created (Phases 11–14, 25/25 requirements mapped)
+Last activity: 2026-12-30 — Phase 11 execution resumed (wave continue)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -84,6 +84,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P05 | 4min | 3 tasks | 5 files |
 | Phase 05 P06 | 2min | 3 tasks | 7 files |
 | Phase 06 P03 | 2min | 3 tasks | 4 files |
+| Phase 11 P01 | 46min | 4 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -98,6 +99,9 @@ Recent decisions affecting current work:
 - [Phase 08]: SW scope confined to `/luminosity/` with four-layer Web Push alignment and shared `tests/_paths.cjs` contract registry (103/103)
 - [Phase 09]: `PROTECTED_KV_KEYS` guards `push:prefs`/`reminders:prefs` across SQL RPC, localStorage, and PostgREST; passive-401-only `preservePendingProject`; one-time legacy root `/sw.js` cleanup with `!messaged` click guard
 - [Phase 10]: CSS-only landing page with a11y guards (`tests/site/landing.test.cjs`) + verified README (`tests/site/readme.test.cjs`, `npm run test:site`); 118/118 push + 15/15 site tests green
+- [Phase 11]: Force-push authorized solely by the user's own gate reply (verbatim: push); the blocking-human gate was never auto-approved
+- [Phase 11]: Built-in git filter-branch confined to the scratch repo; git-filter-repo not installed
+- [Phase 11]: GitHub Support request written outside the repo because old commit shas can still fetch the data
 
 ### Pending Todos
 
@@ -124,9 +128,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-29T21:58:07.443Z
-Stopped at: Phase 11 context gathered
-Resume file: .planning/phases/11-backup-purge-test-safety-net-module-splits/11-CONTEXT.md
+Last session: 2026-12-29T23:47:11.795Z
+Stopped at: Completed 11-01-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 

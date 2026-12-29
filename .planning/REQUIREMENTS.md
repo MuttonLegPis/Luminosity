@@ -25,7 +25,7 @@ Written before the code they cover is refactored. `node --test`, `.test.cjs`, st
 
 ### Security
 
-- [ ] **SECR-01**: `backups/` is untracked, ignored, and purged from all branches and tags; local files are kept. Force-push only after explicit confirmation
+- [x] **SECR-01**: `backups/` is untracked, ignored, and purged from all branches and tags; local files are kept. Force-push only after explicit confirmation
 - [ ] **SECR-02**: Admin signs in once and gets a short-lived, signed, httpOnly, SameSite=Strict cookie; the secret is no longer kept in browser storage
 - [ ] **SECR-03**: Login and admin secret checks lock an ID + IP for 15 minutes after 5 failures, backed by a Supabase table
 - [ ] **SECR-04**: All pages run with no inline scripts and `script-src` without `'unsafe-inline'`
@@ -74,7 +74,7 @@ No build step; public globals such as `window.StudioDB` keep the same surface.
 | INV-03 | Phase 12 | Pending |
 | INV-04 | Phase 12 | Pending |
 | INV-05 | Phase 12 | Pending |
-| SECR-01 | Phase 11 | Pending |
+| SECR-01 | Phase 11 | Complete |
 | SECR-02 | Phase 13 | Pending |
 | SECR-03 | Phase 13 | Pending |
 | SECR-04 | Phase 13 | Pending |
