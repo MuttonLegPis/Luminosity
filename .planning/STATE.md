@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: App-Like Mobile Redesign
 status: executing
-stopped_at: Completed 14-01-PLAN.md
-last_updated: "2026-12-30T15:02:01.637Z"
+stopped_at: Completed 14-02-PLAN.md
+last_updated: "2026-12-30T15:09:14.943Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 14 execution started
-state_head: af5e70e1e6ea006bf50c62fcea2afc5f06322b28
+state_head: d0687b5f3ee488aa166844a30c0894b12a995ace
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 17
-  completed_plans: 13
-  percent: 80
+  completed_plans: 14
+  percent: 85
 milestone_name: Hardening, Mobile Redesign & Debt Paydown
 milestone: null
 ---
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 14 (App-Like Mobile Redesign) — EXECUTING
-Plan: 2 of 5
+Plan: 3 of 5
 Status: In progress
 Last activity: 2026-12-30 — Phase 14 execution started
 
-Progress: [████████░░] 80%
+Progress: [█████████░] 85%
 
 ## Performance Metrics
 
@@ -101,6 +101,7 @@ Progress: [████████░░] 80%
 | Phase 13 P02 | - | 3 tasks | 12 files |
 | Phase 13 P03 | - | 3 tasks | 9 files |
 | Phase 14-app-like-mobile-redesign P01 | 5min | 3 tasks | 2 files |
+| Phase 14 P02 | 6m | 3 tasks | 11 files |
 
 ## Accumulated Context
 
@@ -129,6 +130,7 @@ Recent decisions affecting current work:
 - [Phase 12]: A staged copy counts only when it parses to a non-null, non-array object with a string title; corrupt copies are cleared and reported with a sticky notice, and a valid copy is never hidden (D-10)
 - [Phase 12]: Empty or unsafe logo renders the literal L via span.mono (not initials), so one renderLogoImage edit covers sheet, Defaults preview and PDF (INV-02)
 - [Phase 14]: User approved all 4 interactive 390px mobile mockups and all 9 open UI choices verbatim ('approve') with zero overrides, locking the mobile layout contract for plans 14-02 through 14-05.
+- [Phase 14]: Map Tracker table view to grid as an effective view on mobile without mutating state.currentView so desktop restores table view cleanly
 
 ### Pending Todos
 
@@ -157,8 +159,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-30T15:02:01.339Z
-Stopped at: Completed 14-01-PLAN.md
+Last session: 2026-12-30T15:09:14.625Z
+Stopped at: Completed 14-02-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

@@ -133,14 +133,14 @@ Plans:
   4. Above 768px, every screen looks and behaves as it did before this phase
   5. Screens pass emulation at 360, 390 and 768px and the user's check on a real Android phone
 **Notes**: Existing 860px and 900px rules also apply above 768px, so they must keep working between 769px and 900px
-**Plans**: 1/5 plans executed
+**Plans**: 2/5 plans executed
 
 Plans:
 **Wave 1**
 - [x] 14-01-PLAN.md — Clickable mockups and the blocking user approval (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 14-02-PLAN.md — Tracker shell: tracer tab bar, top bar, sheets, FAB, full-screen forms (wave 2)
+- [x] 14-02-PLAN.md — Tracker shell: tracer tab bar, top bar, sheets, FAB, full-screen forms (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 14-03-PLAN.md — Tracker project and client cards, KPI strip and chips (wave 3)
@@ -170,4 +170,4 @@ Plans:
 | 11. Backup Purge, Test Safety Net & Module Splits | v0.1.3 | 6/6 | Complete    | 2026-12-30 |
 | 12. Invoicing Fixes | v0.1.3 | 3/3 | Complete    | 2026-12-30 |
 | 13. Security Hardening | v0.1.3 | 3/3 | Complete | 2026-12-30 |
-| 14. App-Like Mobile Redesign | v0.1.3 | 1/5 | In Progress | - |
+| 14. App-Like Mobile Redesign | v0.1.3 | 2/5 | In Progress | - |
