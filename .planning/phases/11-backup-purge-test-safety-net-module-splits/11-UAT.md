@@ -3,7 +3,7 @@ status: testing
 phase: 11-backup-purge-test-safety-net-module-splits
 source: [11-06-SUMMARY.md]
 started: 2026-12-30T02:27:57Z
-updated: 2026-12-30T02:27:57Z
+updated: 2026-12-30T06:56:32Z
 ---
 
 ## Current Test
@@ -38,12 +38,24 @@ result: [pending]
 expected: Each action shows its toast, the reload keeps the console unlocked, locking returns to the gate and the page is styled as before; compare anything odd with the current production site, which still runs the unsplit files
 result: [pending]
 
+### 6. Residual-exposure closure (11-01 backstop): submit D:/Codespace/Luminosity-purge-safety/github-support-request.txt at support.github.com; ask GitHub to delete or detach refs/pull/1..3/head, run GC and clear cached views; confirm before publishing v0.1.3-alpha
+expected: GitHub-side pull-request refs no longer serve the pre-purge commits; only then publish the rewritten v0.1.3-alpha branch
+result: [pending]
+
+### 7. Safety-folder decision: after the data is no longer needed, delete D:/Codespace/Luminosity-purge-safety (bundle, backup copies, stash patch still contain client data)
+expected: User decides when and whether to remove the out-of-repo safety copy; until then it must not be committed or shared
+result: [pending]
+
+### 8. unverified-prohibition — human review recommended: 11-02 'MUST NOT use real client data or real secret values as test fixtures' and 'MUST NOT weaken, skip or delete an existing assertion to make a suite pass'
+expected: Human spot-check of tests/core, tests/invoices, tests/admin fixtures confirms no real client data and no weakened assertions
+result: [pending]
+
 ## Summary
 
-total: 5
+total: 8
 passed: 0
 issues: 0
-pending: 5
+pending: 8
 skipped: 0
 blocked: 0
 
