@@ -866,6 +866,11 @@
       font-size: 34px;
     }
 
+    /* The 48px settings preview needs a smaller glyph than the sheet box. */
+    #settingsLogoPreview .mono {
+      font-size: 20px;
+    }
+
     .meta-box {
       margin-top: 22px;
       display: flex;

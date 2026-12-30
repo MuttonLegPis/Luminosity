@@ -257,16 +257,18 @@
       function renderLogoImage(container, dataUrl) {
         if (!container) return;
         container.textContent = '';
-        const img = document.createElement('img');
         if (isSafeLogoDataUrl(dataUrl)) {
+          const img = document.createElement('img');
           img.src = dataUrl;
           img.alt = 'logo';
+          container.appendChild(img);
         } else {
-          img.src = '/luminosity/images/logo-dark.png';
-          img.alt = 'Luminav Logo';
-          img.className = 'brand-logo-img';
+          // INV-02: an empty or unsafe logo shows the "L" box, never a brand image.
+          const span = document.createElement('span');
+          span.className = 'mono';
+          span.textContent = 'L';
+          container.appendChild(span);
         }
-        container.appendChild(img);
       }
 
       function mergeSettingsFromJson(raw) {
