@@ -87,6 +87,7 @@ function makeElement(tagName, id) {
       }
     },
     focus() {},
+    click() { el.dispatch('click', { target: el }); },
     addEventListener(type, fn) {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(fn);
@@ -122,6 +123,12 @@ function makeElement(tagName, id) {
       el.children.length = 0;
       parseInnerHTML(el, _innerHTML);
     }
+  });
+  // Faithful DOM behaviour: assigning textContent wipes child elements.
+  let _textContent = '';
+  Object.defineProperty(el, 'textContent', {
+    get() { return _textContent; },
+    set(v) { _textContent = String(v); el.children.length = 0; }
   });
   return el;
 }
@@ -224,6 +231,13 @@ function createTimerQueue() {
         const batch = pending.splice(0, pending.length);
         for (const t of batch) t.fn();
       }
+    },
+    fireMatching(ms) {
+      const i = pending.findIndex(t => t.ms === Number(ms));
+      if (i < 0) return false;
+      const [t] = pending.splice(i, 1);
+      t.fn();
+      return true;
     }
   };
 }
@@ -261,12 +275,17 @@ function createInvoiceHarness(options) {
   const alerts = [];
   const blobs = [];
   const printCalls = [];
+  const createdElements = [];
   let confirmResponse = opts.confirmResponse !== undefined ? opts.confirmResponse : true;
   let storeSetInterceptor = opts.storeSetInterceptor; // (key, value) => false to refuse
 
   const documentStub = {
     title: 'Luminosity Invoices (test)',
-    createElement(tag) { return makeElement(tag); },
+    createElement(tag) {
+      const el = makeElement(tag);
+      createdElements.push(el);
+      return el;
+    },
     getElementById(id) {
       if (!byId.has(id)) byId.set(id, makeElement('div', id));
       return byId.get(id);
@@ -354,7 +373,26 @@ function createInvoiceHarness(options) {
   };
   sandbox.window = sandbox;
 
+  // Pre-load seeding so init() sees the same starting state a real page load would.
+  if (opts.seedStudio) {
+    for (const [k, v] of Object.entries(opts.seedStudio)) studioStore.set(k, String(v));
+  }
+  if (opts.seedLocalStorage) {
+    for (const [k, v] of Object.entries(opts.seedLocalStorage)) localStorageStub.setItem(k, String(v));
+  }
+  if (opts.seedSessionStorage) {
+    for (const [k, v] of Object.entries(opts.seedSessionStorage)) sessionStorageStub.setItem(k, String(v));
+  }
+
   const ctx = vm.createContext(sandbox);
+  if (Array.isArray(opts.random)) {
+    // Deterministic Math.random inside the vm realm (invoice id suffixes, item keys).
+    sandbox.__rndQueue = opts.random.slice();
+    vm.runInContext(
+      'Math.random = function () { return window.__rndQueue.length ? window.__rndQueue.shift() : 0.5; };',
+      ctx
+    );
+  }
   runScripts(ctx, INVOICES_SCRIPTS);
 
   return {
@@ -370,6 +408,7 @@ function createInvoiceHarness(options) {
     confirms,
     alerts,
     blobs,
+    createdElements,
     printCalls,
     el(id) { return documentStub.getElementById(id); },
     setConfirmResponse(v) { confirmResponse = v; },
@@ -467,4 +506,485 @@ test('boots the invoice page in vm and saves one invoice end to end', async () =
 
   // Save button acknowledged the save.
   assert.equal(saveBtn.textContent, 'Saved');
+});
+
+// ---------------------------------------------------------------------------
+// Task 2: characterization of current behaviour. Surprising assertions are
+// marked PINNED (current defect pinned as-is for Phases 12-14) and listed in
+// the phase SUMMARY.
+// ---------------------------------------------------------------------------
+
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+function setField(h, id, value) {
+  const el = h.el(id);
+  el.value = value;
+  el.dispatch('input', { target: el });
+}
+
+function historyEntry(id, total) {
+  return { id, total, billName: 'Seed', dateIso: '2026-01-01', dateDisplay: '1/1/2026', project: '', savedAt: 1 };
+}
+
+test('invoice id retry lands on a fresh suffix when the first candidate collides', async () => {
+  const mon = MONTHS[new Date().getMonth()];
+  const h = createInvoiceHarness({
+    // Queue: item key, then id attempts — first collides with history, second is free.
+    random: [0.1, 0.42, 0.55],
+    seedStudio: { 'invoice-history': JSON.stringify([historyEntry(`${mon}0142`, 1)]) }
+  });
+  const id = await h.waitForHydration();
+  assert.equal(id, `${mon}0155`);
+});
+
+test('PINNED: invoice id collides with history after 5 retries — duplicate id returned as-is', async () => {
+  const mon = MONTHS[new Date().getMonth()];
+  const collidingId = `${mon}0142`;
+  const h = createInvoiceHarness({
+    random: [0.1, 0.42, 0.42, 0.42, 0.42, 0.42], // key + five colliding attempts
+    seedStudio: { 'invoice-history': JSON.stringify([historyEntry(collidingId, 5)]) }
+  });
+  const id = await h.waitForHydration();
+  // PINNED: after 5 collisions the last candidate is returned even though it
+  // duplicates an existing id (generateInvoiceId gives up retrying).
+  assert.equal(id, collidingId);
+
+  // Saving then replaces the existing register entry (filter + unshift path).
+  setField(h, 'billName', 'New Client');
+  h.el('btnSaveInvoice').dispatch('click', { target: h.el('btnSaveInvoice') });
+  await h.drain();
+  const history = h.kvJson('invoice-history');
+  assert.equal(history.length, 1);
+  assert.equal(history[0].id, collidingId);
+  assert.equal(history[0].billName, 'New Client');
+});
+
+test('money fields coerce via Number()||0; Total Due label with discount/advance; negatives allowed', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  const items = h.el('itemsContainer');
+  const qty = items.querySelectorAll('.item-qty')[0];
+  const price = items.querySelectorAll('.item-price')[0];
+  qty.value = 'abc'; // garbage → Number()||0 → 0
+  qty.dispatch('input', { target: qty });
+  price.value = '12.34';
+  price.dispatch('input', { target: price });
+
+  // No discount/advance yet → plain "Total" row.
+  assert.ok(h.el('subtotalsBlock').innerHTML.includes('>Total<'), 'plain Total label without discount/advance');
+
+  setField(h, 'invoiceDiscount', '50');
+  setField(h, 'invoiceAdvance', '20');
+  assert.ok(h.el('subtotalsBlock').innerHTML.includes('Total Due'), 'Total Due label once discount/advance exist');
+
+  // Garbage qty zeroes the line; discount+advance drive the total negative.
+  h.el('btnSaveInvoice').dispatch('click', { target: h.el('btnSaveInvoice') });
+  await h.drain();
+  let history = h.kvJson('invoice-history');
+  assert.equal(history[0].total, -70, 'total = 0*12.34 - 50 - 20');
+  const saved = h.kvJson('invoice:' + history[0].id);
+  assert.equal(saved.items[0].qty, 'abc', 'raw input string is stored; coercion happens at compute time');
+
+  // Decimals: valid qty restores a fractional subtotal shown with 2 decimals,
+  // label flips back to "Total", and the second save replaces the entry.
+  qty.value = '2';
+  qty.dispatch('input', { target: qty });
+  setField(h, 'invoiceDiscount', '0');
+  setField(h, 'invoiceAdvance', '0');
+  assert.ok(h.el('subtotalsBlock').innerHTML.includes('24.68'), 'fractional subtotal rendered with decimals');
+  assert.ok(h.el('subtotalsBlock').innerHTML.includes('>Total<'), 'label back to Total without discount/advance');
+  h.el('btnSaveInvoice').dispatch('click', { target: h.el('btnSaveInvoice') });
+  await h.drain();
+  history = h.kvJson('invoice-history');
+  assert.equal(history.length, 1, 're-saving the same id replaces, not appends');
+  assert.ok(Math.abs(history[0].total - 24.68) < 1e-9, 'decimal total stored');
+});
+
+test('history is newest-first and drops entries past 500 with storeDelete', async () => {
+  const seed = {};
+  const entries = [];
+  for (let i = 0; i < 500; i++) {
+    const id = 'SEED' + String(i).padStart(4, '0');
+    entries.push(historyEntry(id, 1));
+    seed['invoice:' + id] = JSON.stringify({ id, items: [{ description: 'x', qty: 1, price: 1 }], discount: 0, advance: 0, date: '2026-01-01', billName: 'Seed' });
+  }
+  seed['invoice-history'] = JSON.stringify(entries);
+  const h = createInvoiceHarness({ seedStudio: seed });
+  await h.waitForHydration();
+  setField(h, 'billName', 'Fresh Client');
+  h.el('btnSaveInvoice').dispatch('click', { target: h.el('btnSaveInvoice') });
+  await h.drain();
+  const history = h.kvJson('invoice-history');
+  assert.equal(history.length, 500, 'index capped at MAX_HISTORY=500');
+  assert.equal(history[0].billName, 'Fresh Client', 'newest entry first');
+  assert.equal(history[1].id, 'SEED0000', 'seed order preserved behind the new entry');
+  assert.equal(history[499].id, 'SEED0498', 'tail shifted down after the drop');
+  assert.equal(h.kv('invoice:SEED0499'), null, 'storeDelete removed the dropped (last) invoice payload');
+  assert.ok(h.kv('invoice:' + history[0].id), 'new invoice payload stored');
+});
+
+test('database delete honors confirm; cancelling keeps the invoice', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  setField(h, 'billName', 'Delete Me');
+  h.el('btnSaveInvoice').dispatch('click', { target: h.el('btnSaveInvoice') });
+  await h.drain();
+  const id = h.kvJson('invoice-history')[0].id;
+
+  // Render the database table through the search box binding.
+  const search = h.el('dbSearch');
+  search.value = 'Delete';
+  search.dispatch('input', { target: search });
+  await h.drain();
+  const delBtn = h.el('dbTableBody').querySelectorAll('[data-del]')[0];
+  assert.ok(delBtn, 'delete button rendered');
+  assert.equal(delBtn.dataset.del, id);
+
+  h.setConfirmResponse(false);
+  delBtn.dispatch('click', { target: delBtn });
+  await h.drain();
+  assert.ok(h.confirms.length === 1 && h.confirms[0].includes(id), 'confirm asked with the invoice id');
+  assert.ok(h.kv('invoice:' + id), 'cancel keeps the payload');
+
+  h.setConfirmResponse(true);
+  delBtn.dispatch('click', { target: delBtn });
+  await h.drain();
+  assert.equal(h.kv('invoice:' + id), null, 'confirmed delete removes the payload');
+  assert.equal(h.kvJson('invoice-history').length, 0, 'history entry removed');
+});
+
+test('settings merge onto defaults; unsafe logo data URLs rejected, safe ones kept', async () => {
+  const safeLogo = 'data:image/png;base64,AAAA';
+  const h = createInvoiceHarness({
+    seedStudio: { settings: JSON.stringify({ currency: '€', companyName: 'Acme Fictions', logoDataUrl: safeLogo }) }
+  });
+  await h.waitForHydration();
+  assert.equal(h.el('setCurrency').value, '€');
+  assert.equal(h.el('setCompanyName').value, 'Acme Fictions');
+  assert.ok(h.el('setTerms').value.includes('agreed project scope'), 'unset keys keep their defaults');
+  const previewImg = h.el('settingsLogoPreview').children[0];
+  assert.ok(previewImg && previewImg.src === safeLogo, 'safe png data URL rendered');
+
+  // Unsafe data URL (text/html) is scrubbed on merge; preview falls back.
+  const h2 = createInvoiceHarness({
+    seedStudio: { settings: JSON.stringify({ logoDataUrl: 'data:text/html;base64,PHN2Zz4=' }) }
+  });
+  await h2.waitForHydration();
+  const img2 = h2.el('settingsLogoPreview').children[0];
+  assert.ok(img2 && img2.src === '/luminosity/images/logo-dark.png', 'unsafe logo falls back to brand image');
+  assert.equal(img2.alt, 'Luminav Logo');
+});
+
+test('settings autosave persists after 450ms and reports cloud sync status', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  setField(h, 'setCompanyName', 'Beta Studios');
+  assert.equal(h.el('settingsSaveStatus').textContent, 'Saving…');
+  assert.ok(h.timers.pending.some(t => t.ms === 450), '450ms autosave timer scheduled');
+  h.timers.fireAll();
+  await h.drain();
+  assert.equal(h.kvJson('settings').companyName, 'Beta Studios');
+  assert.equal(h.el('settingsSaveStatus').textContent, 'All changes synced to cloud');
+});
+
+test('PINNED (INV-02): Remove logo clears stored logo but preview shows the brand fallback image', async () => {
+  const safeLogo = 'data:image/jpeg;base64,/9j/4AAQ';
+  const h = createInvoiceHarness({
+    seedStudio: { settings: JSON.stringify({ logoDataUrl: safeLogo }) }
+  });
+  await h.waitForHydration();
+  h.el('btnRemoveLogo').dispatch('click', { target: h.el('btnRemoveLogo') });
+  await h.drain();
+  assert.equal(h.kvJson('settings').logoDataUrl, '', 'stored logo cleared');
+  const img = h.el('settingsLogoPreview').children[0];
+  // PINNED: renderLogoImage('') is not a safe data URL, so the preview renders
+  // the brand fallback instead of an empty state. Phase 12 may change this.
+  assert.ok(img && img.src === '/luminosity/images/logo-dark.png', 'preview falls back to brand logo');
+});
+
+test('CSV export prefixes formula-like cells and keeps finite numbers bare', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  setField(h, 'billName', '=SUM(A1:A9)');
+  setField(h, 'projectDetails', '+danger');
+  const items = h.el('itemsContainer');
+  const qty = items.querySelectorAll('.item-qty')[0];
+  const price = items.querySelectorAll('.item-price')[0];
+  qty.value = '3';
+  qty.dispatch('input', { target: qty });
+  price.value = '100';
+  price.dispatch('input', { target: price });
+  h.el('btnSaveInvoice').dispatch('click', { target: h.el('btnSaveInvoice') });
+  await h.drain();
+
+  h.el('btnExportCsv').dispatch('click', { target: h.el('btnExportCsv') });
+  await h.drain();
+
+  assert.equal(h.blobs.length, 1, 'one blob created');
+  const text = await h.blobs[0].text();
+  assert.ok(text.startsWith('\uFEFF'), 'BOM prefix');
+  assert.ok(text.includes('"\'=SUM(A1:A9)"'), 'formula cell quoted with leading apostrophe');
+  assert.ok(text.includes("\"'+danger\""), 'plus-prefixed cell quoted with apostrophe');
+  assert.ok(/,300,/.test(text), 'finite numeric cells stay bare (subtotal 300)');
+  const anchor = h.createdElements.find(el => el.tagName === 'A' && el.download);
+  assert.ok(anchor && anchor.download === `invoices-register-${localTodayISO()}.csv`, 'csv filename');
+  assert.equal(h.blobs[0].type, 'text/csv;charset=utf-8;');
+});
+
+test('CSV export with no invoices flashes "No invoices" and creates no blob', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  const btn = h.el('btnExportCsv');
+  btn.dispatch('click', { target: btn });
+  await h.drain();
+  assert.equal(btn.textContent, 'No invoices');
+  assert.equal(h.blobs.length, 0);
+});
+
+test('incoming handoff: newer stagedAt wins; staging keys cleared once the draft commits', async () => {
+  const scopedKey = 'user-alpha::invoiceApp:incoming_project';
+  const h = createInvoiceHarness({
+    seedLocalStorage: {
+      [scopedKey]: JSON.stringify({ title: 'LS Version', stagedAt: 100, payment: 100 })
+    },
+    seedSessionStorage: {
+      'invoiceApp:incoming_project': JSON.stringify({ title: 'SS Version', stagedAt: 200, payment: 200 })
+    }
+  });
+  await h.waitForHydration();
+  assert.equal(h.el('billName').value, 'SS Version', 'sessionStorage copy (newer stagedAt) wins');
+  assert.equal(h.el('projectDetails').value, 'SS Version', 'project falls back to title');
+  assert.equal(h.localStorage.getItem(scopedKey), null, 'scoped localStorage staging cleared');
+  assert.equal(h.sessionStorage.getItem('invoiceApp:incoming_project'), null, 'sessionStorage staging cleared');
+  const draft = h.kvJson('invoice:draft');
+  assert.ok(draft, 'staged draft committed to the store');
+  assert.equal(draft.items[0].description, 'SS Version');
+  assert.equal(draft.items[0].price, 200);
+});
+
+test('incoming handoff maps the full tracker payload onto the invoice', async () => {
+  const payload = {
+    projectId: 'p-1',
+    clientId: 'c-9',
+    title: 'Neon Nights',
+    clientName: 'Fictional Films',
+    company: 'Fictional Films Pvt Ltd',
+    phone: '+1 555 0100',
+    email: 'billing@fictional.example',
+    deliverables: '4 shoot days + edit',
+    projectScope: 'Full post production',
+    date: '2026-12-15',
+    payment: '1500',
+    paid: '300',
+    stagedAt: 999
+  };
+  const scopedKey = 'user-alpha::invoiceApp:incoming_project';
+  const h = createInvoiceHarness({ seedLocalStorage: { [scopedKey]: JSON.stringify(payload) } });
+  await h.waitForHydration();
+  assert.equal(h.el('billName').value, 'Fictional Films', 'clientName wins over title');
+  assert.equal(h.el('billCompany').value, 'Fictional Films Pvt Ltd');
+  assert.equal(h.el('billPhone').value, '+1 555 0100');
+  assert.equal(h.el('billEmail').value, 'billing@fictional.example');
+  assert.equal(h.el('projectDetails').value, 'Full post production', 'projectScope wins over deliverables/title');
+  assert.equal(h.el('invoiceDate').value, '2026-12-15');
+  const draft = h.kvJson('invoice:draft');
+  assert.equal(draft.clientId, 'c-9');
+  assert.equal(draft.items[0].description, 'Neon Nights — 4 shoot days + edit', 'title — deliverables with em dash');
+  assert.equal(draft.items[0].price, 1500, 'payment coerced to number');
+  assert.equal(draft.advance, 300, 'paid becomes advance');
+  assert.equal(draft.discount, 0);
+  assert.match(h.el('invoiceIdInput').value, /^DEC01\d{2}$/, 'fresh id for the staged month');
+});
+
+test('PINNED (INV-05): handoff with refusing cloud store still drafts locally and warns', async () => {
+  const scopedKey = 'user-alpha::invoiceApp:incoming_project';
+  const h = createInvoiceHarness({
+    seedLocalStorage: { [scopedKey]: JSON.stringify({ title: 'Offline Job', stagedAt: 5 }) }
+  });
+  // The interceptor is installed synchronously, before init()'s first await
+  // resolves, so it is in place when persistInvoiceDraft runs.
+  h.setStoreSetInterceptor((key) => (key === 'invoice:draft' ? false : undefined));
+  await h.waitForHydration();
+  const notice = h.el('invoiceStatusNotice');
+  assert.equal(notice.textContent, 'Cloud sync offline — staged invoice draft saved on this device.');
+  assert.equal(notice.hidden, false);
+  assert.ok(notice.classList.contains('is-warning'));
+  assert.ok(h.localStorage.getItem('user-alpha::invoiceApp:invoice:draft'), 'draft written to scoped localStorage');
+  assert.equal(h.el('settingsSaveStatus').textContent, 'Cloud sync offline — staged invoice draft saved on this device.');
+});
+
+test('PINNED (INV-05): unparseable staging JSON is ignored silently and the page still boots', async () => {
+  const scopedKey = 'user-alpha::invoiceApp:incoming_project';
+  const h = createInvoiceHarness({
+    seedLocalStorage: { [scopedKey]: '{not json' },
+    seedSessionStorage: { 'invoiceApp:incoming_project': 'also broken' }
+  });
+  const id = await h.waitForHydration();
+  assert.match(id, /^[A-Z]{3}\d{4}$/, 'fresh invoice boots with a generated id');
+  assert.equal(h.el('billName').value, '', 'no handoff data applied');
+  assert.equal(h.el('invoiceStatusNotice').textContent, '', 'no error notice for malformed staging');
+});
+
+test('flushPendingDraftSave writes the pending draft and cancels the autosave timer', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  const id = h.el('invoiceIdInput').value;
+  const items = h.el('itemsContainer');
+  const price = items.querySelectorAll('.item-price')[0];
+  price.value = '75';
+  price.dispatch('input', { target: price });
+  assert.ok(h.timers.pending.some(t => t.ms === 1000), 'draft autosave timer pending');
+
+  const flushed = await h.window.flushPendingDraftSave();
+  assert.equal(flushed, true);
+  assert.ok(!h.timers.pending.some(t => t.ms === 1000), 'pending timer cancelled');
+  const draft = h.kvJson('invoice:draft');
+  assert.equal(draft.id, id);
+  assert.equal(String(draft.items[0].price), '75');
+
+  // Second flush with no pending timer still writes (hydrated + id present).
+  const flushed2 = await h.window.flushPendingDraftSave();
+  assert.equal(flushed2, true);
+  assert.ok(h.kv('invoice:draft'));
+});
+
+test('database load repopulates the form; duplicate gets a fresh id and today\'s date', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  const originalId = h.el('invoiceIdInput').value;
+  setField(h, 'billName', 'Alpha Client');
+  h.el('btnSaveInvoice').dispatch('click', { target: h.el('btnSaveInvoice') });
+  await h.drain();
+
+  const search = h.el('dbSearch');
+  search.value = 'Alpha';
+  search.dispatch('input', { target: search });
+  await h.drain();
+  const tbody = h.el('dbTableBody');
+  const loadBtn = tbody.querySelectorAll('[data-load]')[0];
+  assert.ok(loadBtn, 'load button rendered');
+  loadBtn.dispatch('click', { target: loadBtn });
+  await h.drain();
+  assert.equal(h.el('billName').value, 'Alpha Client');
+  assert.equal(h.el('invoiceIdInput').value, originalId, 'load keeps the stored id');
+
+  // Change the form, then duplicate from the register.
+  setField(h, 'billName', 'ZZZ');
+  const dupBtn = tbody.querySelectorAll('[data-dup]')[0];
+  dupBtn.dispatch('click', { target: dupBtn });
+  await h.drain();
+  assert.equal(h.el('billName').value, 'Alpha Client', 'duplicate carries the saved client name');
+  const dupId = h.el('invoiceIdInput').value;
+  assert.notEqual(dupId, originalId, 'duplicate gets a fresh id');
+  assert.match(dupId, /^[A-Z]{3}\d{4}$/);
+  assert.equal(h.el('invoiceDate').value, localTodayISO(), 'duplicate date reset to today');
+});
+
+test('PDF export names the file "ID - sanitized billName.pdf"; falls back to clean print without html2pdf', async () => {
+  // html2pdf present: filename captured from .set() options.
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  const id = h.el('invoiceIdInput').value;
+  setField(h, 'billName', 'A<B>&C!');
+  let capturedOpts = null;
+  h.window.html2pdf = function () {
+    return {
+      set(opts) { capturedOpts = opts; return { from: () => ({ save: () => Promise.resolve() }) }; }
+    };
+  };
+  h.el('btnExportPdf').dispatch('click', { target: h.el('btnExportPdf') });
+  await h.drain(10);
+  assert.ok(h.timers.fireMatching(80), 'export delay timer fired');
+  await h.drain(20);
+  assert.ok(capturedOpts, 'html2pdf().set() invoked');
+  assert.equal(capturedOpts.filename, `${id} - ABC.pdf`, 'non-word characters stripped from filename');
+
+  // Empty sanitized name falls back to "invoice".
+  setField(h, 'billName', '!!!');
+  h.el('btnExportPdf').dispatch('click', { target: h.el('btnExportPdf') });
+  await h.drain(10);
+  assert.ok(h.timers.fireMatching(80));
+  await h.drain(20);
+  assert.equal(capturedOpts.filename, `${id} - invoice.pdf`);
+  assert.equal(h.printCalls.length, 0, 'no print fallback while html2pdf exists');
+
+  // No html2pdf: window.print() with a temporarily retitled document.
+  const h2 = createInvoiceHarness();
+  await h2.waitForHydration();
+  const id2 = h2.el('invoiceIdInput').value;
+  setField(h2, 'billName', 'Print Client');
+  h2.el('btnExportPdf').dispatch('click', { target: h2.el('btnExportPdf') });
+  await h2.drain(10);
+  assert.ok(h2.timers.fireMatching(80));
+  await h2.drain(20);
+  assert.equal(h2.document.title, `${id2} - Print Client`, 'title set for print');
+  assert.equal(h2.printCalls.length, 1, 'window.print called once');
+  h2.timers.fireMatching(1500);
+  await h2.drain(5);
+  assert.equal(h2.document.title, 'Luminosity Invoices (test)', 'title restored after 1500ms');
+});
+
+test('new invoice deletes the stored draft', async () => {
+  const h = createInvoiceHarness({
+    seedStudio: {
+      'invoice:draft': JSON.stringify({
+        id: 'OLD0101', billName: 'Old Draft', date: '2026-01-01',
+        items: [{ description: 'x', qty: 1, price: 1 }], discount: 0, advance: 0
+      })
+    }
+  });
+  await h.waitForHydration();
+  assert.equal(h.el('billName').value, 'Old Draft', 'draft loaded at boot');
+  assert.equal(h.el('invoiceIdInput').value, 'OLD0101');
+
+  h.el('btnNewInvoiceTop').dispatch('click', { target: h.el('btnNewInvoiceTop') });
+  await h.drain();
+  assert.equal(h.kv('invoice:draft'), null, 'stored draft deleted');
+  assert.equal(h.el('billName').value, '', 'form cleared');
+  assert.match(h.el('invoiceIdInput').value, /^[A-Z]{3}\d{4}$/, 'fresh id generated');
+});
+
+test('backup export bundles KV data minus diagnostic keys into a versioned payload', async () => {
+  const h = createInvoiceHarness({
+    seedStudio: {
+      'invoice-history': JSON.stringify([{ id: 'X1', total: 2 }]),
+      settings: JSON.stringify({ currency: '€' }),
+      'diagnostic:write-test': 'ok-1',
+      'diagnostic:last-load': '123',
+      'incoming_project': '{"title":"leak"}'
+    }
+  });
+  await h.waitForHydration();
+  h.el('btnExportBackup').dispatch('click', { target: h.el('btnExportBackup') });
+  await h.drain();
+  assert.equal(h.blobs.length, 1, 'one blob created');
+  const payload = JSON.parse(await h.blobs[0].text());
+  assert.equal(payload.app, 'luminosity-studio-suite');
+  assert.equal(payload.version, 7);
+  assert.ok(!Number.isNaN(Date.parse(payload.exportedAt)), 'exportedAt is an ISO timestamp');
+  assert.deepEqual(payload.projects, []);
+  assert.deepEqual(payload.shoots, []);
+  assert.deepEqual(payload.clients, []);
+  assert.ok(payload.invoicesData['invoice-history'], 'KV data included');
+  assert.ok(payload.data['settings']);
+  assert.equal(payload.invoicesData['diagnostic:write-test'], undefined, 'diagnostic key excluded');
+  assert.equal(payload.invoicesData['diagnostic:last-load'], undefined, 'diagnostic key excluded');
+  assert.equal(payload.invoicesData['incoming_project'], undefined, 'staging key excluded');
+  const anchor = h.createdElements.find(el => el.tagName === 'A' && el.download);
+  assert.ok(anchor && anchor.download === `studio-backup-${localTodayISO()}.json`, 'backup filename');
+});
+
+test('PINNED (INV-05): slideTransitionToTracker navigates even when storage throws', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  // Break both storage tiers so the draft flush cannot persist anywhere.
+  h.studio.storeSet = async () => { throw new Error('quota exceeded'); };
+  h.localStorage.setItem = () => { throw new Error('quota exceeded'); };
+
+  const nav = h.window.slideTransitionToTracker();
+  await h.drain(5);
+  assert.ok(h.timers.fireMatching(380), 'navigation delay fired');
+  await nav;
+  await h.drain(5);
+  assert.equal(h.sandbox.location.href, '/luminosity/tracker', 'navigation happens regardless of storage failure');
 });
