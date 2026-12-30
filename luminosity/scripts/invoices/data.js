@@ -214,6 +214,10 @@
           total: total,
           savedAt: Date.now()
         };
+        if (N.invoice.idSeq && N.invoice.idSeq.id === N.invoice.id) {
+          summary.seq = N.invoice.idSeq.seq;
+          summary.seqMonth = N.invoice.idSeq.month;
+        }
         let index = await getHistoryIndex();
         index = index.filter(x => x.id !== N.invoice.id);
         index.unshift(summary);
@@ -321,7 +325,7 @@
         try {
           const dup = JSON.parse(raw);
           dup.date = N.todayISO();
-          dup.id = await N.generateInvoiceId(dup.date);
+          dup.id = await N.generateInvoiceId(dup.date, dup);
           N.invoice = dup;
           applyInvoiceToForm();
           N.renderItemRows();

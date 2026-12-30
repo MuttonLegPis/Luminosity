@@ -160,9 +160,12 @@
       }
 
       /* ---------------------------------------------------------------
-         INVOICE ID GENERATION — #MON + SEQ(2) + RAND(2)
+         INVOICE ID GENERATION — MON + LEAD RAND + SEQ(2+) + TAIL RAND
+         Sequence below 100 takes one leading digit (DEC4072 = Dec, 4,
+         07, 2); from 100 the leading group is two digits (DEC481002).
       --------------------------------------------------------------- */
-      async function generateInvoiceId(isoDate) {
+      async function generateInvoiceId(isoDate, target) {
+        const inv = target || N.invoice;
         const d = parseISO(isoDate);
         const monKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
         const seqStorageKey = `seq:${monKey}`;
@@ -176,21 +179,47 @@
           await storeSet(seqStorageKey, String(seq));
         }
         const mon = MONTHS[d.getMonth()];
-        const seqStr = String(seq).padStart(2, '0');
         let existingIds = new Set();
+        let highestSeq = 0;
         try {
           const hist = await N.getHistoryIndex();
           if (Array.isArray(hist)) {
             existingIds = new Set(hist.map(it => it && it.id).filter(Boolean));
+            for (const it of hist) {
+              if (!it) continue;
+              let n = NaN;
+              if (it.seq !== undefined && it.seq !== null) {
+                if (it.seqMonth === monKey) n = Number(it.seq);
+              } else {
+                // shortcut: a hand-typed ID of this old shape is read as old, which can only skip numbers.
+                const id = String(it.id || '');
+                const dateIso = String(it.dateIso || '');
+                const m = dateIso.indexOf(monKey) === 0 && id.match(new RegExp('^' + mon + '(\\d{2,3})\\d{2}$'));
+                if (m) n = Number(m[1]);
+              }
+              if (Number.isSafeInteger(n) && n > highestSeq) highestSeq = n;
+            }
           }
         } catch (e) {}
 
+        let seqNum = seq;
+        if (seqNum <= highestSeq) seqNum = highestSeq + 1;
         let candidate = '';
-        for (let attempt = 0; attempt < 5; attempt++) {
-          const rand = String(Math.floor(Math.random() * 100)).padStart(2, '0');
-          candidate = `${mon}${seqStr}${rand}`;
-          if (!existingIds.has(candidate)) break;
+        for (;;) {
+          let free = false;
+          for (let attempt = 0; attempt < 10; attempt++) {
+            const lead = seqNum < 100
+              ? String(Math.floor(Math.random() * 10))
+              : String(Math.floor(Math.random() * 100)).padStart(2, '0');
+            const tail = String(Math.floor(Math.random() * 10));
+            candidate = `${mon}${lead}${String(seqNum).padStart(2, '0')}${tail}`;
+            if (!existingIds.has(candidate)) { free = true; break; }
+          }
+          if (free) break;
+          seqNum += 1;
         }
+        if (seqNum !== seq) await storeSet(seqStorageKey, String(seqNum));
+        inv.idSeq = { id: candidate, month: monKey, seq: seqNum };
         return candidate;
       }
 

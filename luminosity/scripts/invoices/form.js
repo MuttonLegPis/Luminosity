@@ -504,7 +504,7 @@
           location.reload();
         });
         document.getElementById('btnResetSeq')?.addEventListener('click', async () => {
-          if (!confirm('This will reset the generated invoice counter for the current month back to 1. Continue?')) return;
+          if (!confirm('This resets the stored counter for this month. Numbering still continues after the highest number in your saved invoices. Continue?')) return;
           const d = N.parseISO(N.todayISO());
           const monKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
           const seqStorageKey = `seq:${monKey}`;

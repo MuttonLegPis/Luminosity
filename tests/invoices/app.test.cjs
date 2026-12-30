@@ -445,8 +445,9 @@ test('boots the invoice page in vm and saves one invoice end to end', async () =
   const h = createInvoiceHarness();
   const invoiceId = await h.waitForHydration();
 
-  // Generated id shape: 3 month letters + 2-digit seq + 2 random digits.
-  assert.match(invoiceId, /^[A-Z]{3}\d{4}$/, 'generated invoice id shape');
+  // Generated id shape: 3 month letters + one leading random digit + 2-digit
+  // sequence + one trailing random digit (sequence 1 on a fresh boot).
+  assert.match(invoiceId, /^[A-Z]{3}\d01\d$/, 'generated invoice id shape');
 
   // The four page globals the split must preserve.
   assert.equal(typeof h.window.updateMobileSheetScale, 'function');
@@ -491,6 +492,13 @@ test('boots the invoice page in vm and saves one invoice end to end', async () =
   assert.equal(history[0].dateIso, localTodayISO());
   assert.equal(history[0].dateDisplay, localTodayDisplay());
 
+  // D-01: the id is stored bare and shown on the sheet with '#'.
+  assert.ok(!invoiceId.includes('#'), 'stored id carries no #');
+  assert.equal(h.el('metaId').textContent, '#' + invoiceId, 'sheet shows # plus the id');
+  // The entry carries the generation provenance copied from invoice.idSeq.
+  assert.equal(history[0].seqMonth, localTodayISO().slice(0, 7));
+  assert.equal(history[0].seq, 1, 'fresh boot numbers at sequence 1');
+
   // Full invoice payload under invoice:ID.
   const saved = h.kvJson('invoice:' + invoiceId);
   assert.ok(saved, 'invoice:ID payload stored');
@@ -526,37 +534,138 @@ function historyEntry(id, total) {
   return { id, total, billName: 'Seed', dateIso: '2026-01-01', dateDisplay: '1/1/2026', project: '', savedAt: 1 };
 }
 
+function seqEntry(mon, monKey, seq) {
+  return {
+    id: `${mon}3${String(seq).padStart(2, '0')}1`, total: 1, billName: 'Seed',
+    dateIso: localTodayISO(), dateDisplay: localTodayDisplay(), project: '', savedAt: 1,
+    seq: seq, seqMonth: monKey
+  };
+}
+
 test('invoice id retry lands on a fresh suffix when the first candidate collides', async () => {
   const mon = MONTHS[new Date().getMonth()];
   const h = createInvoiceHarness({
-    // Queue: item key, then id attempts — first collides with history, second is free.
-    random: [0.1, 0.42, 0.55],
-    seedStudio: { 'invoice-history': JSON.stringify([historyEntry(`${mon}0142`, 1)]) }
+    // Queue: item key, then lead+tail per attempt. The first attempt builds
+    // MON4012 (lead 4, tail 2) and collides; the second (lead 7, tail 5) is free.
+    random: [0.1, 0.42, 0.25, 0.75, 0.55],
+    seedStudio: { 'invoice-history': JSON.stringify([historyEntry(`${mon}4012`, 1)]) }
   });
   const id = await h.waitForHydration();
-  assert.equal(id, `${mon}0155`);
+  assert.equal(id, `${mon}7015`);
 });
 
-test('PINNED: invoice id collides with history after 5 retries — duplicate id returned as-is', async () => {
+test('invoice id moves to the next sequence when all 10 random attempts collide', async () => {
   const mon = MONTHS[new Date().getMonth()];
-  const collidingId = `${mon}0142`;
+  const monKey = localTodayISO().slice(0, 7);
+  // Queue: item key, then ten lead+tail pairs that all build MON4012 (lead 4,
+  // tail 2), then a free pair for sequence 02 (lead 7, tail 5).
+  const random = [0.1];
+  for (let i = 0; i < 10; i++) random.push(0.42, 0.25);
+  random.push(0.75, 0.55);
   const h = createInvoiceHarness({
-    random: [0.1, 0.42, 0.42, 0.42, 0.42, 0.42], // key + five colliding attempts
-    seedStudio: { 'invoice-history': JSON.stringify([historyEntry(collidingId, 5)]) }
+    random,
+    seedStudio: { 'invoice-history': JSON.stringify([historyEntry(`${mon}4012`, 5)]) }
   });
   const id = await h.waitForHydration();
-  // PINNED: after 5 collisions the last candidate is returned even though it
-  // duplicates an existing id (generateInvoiceId gives up retrying).
-  assert.equal(id, collidingId);
+  // Ten collisions on sequence 01 move numbering to sequence 02 — the
+  // duplicate id is never returned.
+  assert.equal(id, `${mon}7025`);
+  // The sequence used differs from the counter value, so it is stored.
+  assert.equal(h.kv('seq:' + monKey), '2');
+});
 
-  // Saving then replaces the existing register entry (filter + unshift path).
-  setField(h, 'billName', 'New Client');
+test('history seq 6 for this month gives sequence 07 and raises the stored counter to 7', async () => {
+  const mon = MONTHS[new Date().getMonth()];
+  const monKey = localTodayISO().slice(0, 7);
+  const h = createInvoiceHarness({
+    // Item key, then lead 4 and tail 5 for sequence 07.
+    random: [0.1, 0.42, 0.55],
+    seedStudio: { 'invoice-history': JSON.stringify([seqEntry(mon, monKey, 6)]) }
+  });
+  const id = await h.waitForHydration();
+  assert.equal(id, `${mon}4075`, 'MON + d + 07 + d');
+  assert.equal(h.kv('seq:' + monKey), '7', 'stored counter raised to the sequence used');
+});
+
+test('history seq 98 gives sequence 99 with one leading digit; seq 99 gives sequence 100 with two', async () => {
+  const mon = MONTHS[new Date().getMonth()];
+  const monKey = localTodayISO().slice(0, 7);
+  const h98 = createInvoiceHarness({
+    random: [0.1, 0.42, 0.55],
+    seedStudio: { 'invoice-history': JSON.stringify([seqEntry(mon, monKey, 98)]) }
+  });
+  assert.equal(await h98.waitForHydration(), `${mon}4995`, 'MON + d + 99 + d');
+
+  const h99 = createInvoiceHarness({
+    random: [0.1, 0.42, 0.55],
+    seedStudio: { 'invoice-history': JSON.stringify([seqEntry(mon, monKey, 99)]) }
+  });
+  assert.equal(await h99.waitForHydration(), `${mon}421005`, 'MON + dd + 100 + d');
+});
+
+test('old-style id dated this month with no seq field gives next sequence 13', async () => {
+  const mon = MONTHS[new Date().getMonth()];
+  const h = createInvoiceHarness({
+    random: [0.1, 0.42, 0.55],
+    seedStudio: {
+      'invoice-history': JSON.stringify([{
+        id: `${mon}1234`, total: 1, billName: 'Seed', dateIso: localTodayISO(),
+        dateDisplay: localTodayDisplay(), project: '', savedAt: 1
+      }])
+    }
+  });
+  // The old shape reads MON + 12 + 34: sequence 12 counts, next is 13.
+  assert.equal(await h.waitForHydration(), `${mon}4135`);
+});
+
+test('new-format entry carrying seq 7 gives next sequence 8, not the old-shape read', async () => {
+  const mon = MONTHS[new Date().getMonth()];
+  const monKey = localTodayISO().slice(0, 7);
+  const h = createInvoiceHarness({
+    random: [0.1, 0.42, 0.55],
+    seedStudio: {
+      'invoice-history': JSON.stringify([{
+        id: `${mon}4072`, total: 1, billName: 'Seed', dateIso: localTodayISO(),
+        dateDisplay: localTodayDisplay(), project: '', savedAt: 1, seq: 7, seqMonth: monKey
+      }])
+    }
+  });
+  // The seq field wins over the old-shape read of the same digits (40 → 41).
+  assert.equal(await h.waitForHydration(), `${mon}4085`);
+});
+
+test('history seq values that are not safe integers are ignored for numbering', async () => {
+  const mon = MONTHS[new Date().getMonth()];
+  const base = { total: 1, billName: 'Seed', dateIso: '2020-01-01', dateDisplay: '1/1/2020', project: '', savedAt: 1 };
+  const h = createInvoiceHarness({
+    random: [0.1, 0.42, 0.55],
+    seedStudio: {
+      'invoice-history': JSON.stringify([
+        Object.assign({ id: `${mon}0001`, seq: 'abc', seqMonth: '2020-01' }, base),
+        Object.assign({ id: `${mon}0002`, seq: 2.5, seqMonth: '2020-01' }, base),
+        Object.assign({ id: `${mon}0003`, seq: 99, seqMonth: '1999-01' }, base)
+      ])
+    }
+  });
+  // Nothing counts: numbering stays at sequence 01.
+  assert.equal(await h.waitForHydration(), `${mon}4015`);
+});
+
+test('saving under a fresh id leaves existing history entries byte-identical', async () => {
+  const mon = MONTHS[new Date().getMonth()];
+  const seedA = historyEntry(`${mon}0101`, 11);
+  const seedB = historyEntry(`${mon}0102`, 22);
+  const h = createInvoiceHarness({
+    seedStudio: { 'invoice-history': JSON.stringify([seedA, seedB]) }
+  });
+  await h.waitForHydration();
+  setField(h, 'billName', 'Fresh Client');
   h.el('btnSaveInvoice').dispatch('click', { target: h.el('btnSaveInvoice') });
   await h.drain();
   const history = h.kvJson('invoice-history');
-  assert.equal(history.length, 1);
-  assert.equal(history[0].id, collidingId);
-  assert.equal(history[0].billName, 'New Client');
+  assert.equal(history.length, 3, 'new entry unshifted ahead of the seeds');
+  assert.equal(JSON.stringify(history[1]), JSON.stringify(seedA), 'first seed untouched');
+  assert.equal(JSON.stringify(history[2]), JSON.stringify(seedB), 'second seed untouched');
 });
 
 test('money fields coerce via Number()||0; Total Due label with discount/advance; negatives allowed', async () => {
@@ -793,7 +902,7 @@ test('incoming handoff maps the full tracker payload onto the invoice', async ()
   assert.equal(draft.items[0].price, 1500, 'payment coerced to number');
   assert.equal(draft.advance, 300, 'paid becomes advance');
   assert.equal(draft.discount, 0);
-  assert.match(h.el('invoiceIdInput').value, /^DEC01\d{2}$/, 'fresh id for the staged month');
+  assert.match(h.el('invoiceIdInput').value, /^DEC\d01\d$/, 'fresh id for the staged month');
 });
 
 test('PINNED (INV-05): handoff with refusing cloud store still drafts locally and warns', async () => {
@@ -820,7 +929,7 @@ test('PINNED (INV-05): unparseable staging JSON is ignored silently and the page
     seedSessionStorage: { 'invoiceApp:incoming_project': 'also broken' }
   });
   const id = await h.waitForHydration();
-  assert.match(id, /^[A-Z]{3}\d{4}$/, 'fresh invoice boots with a generated id');
+  assert.match(id, /^[A-Z]{3}\d01\d$/, 'fresh invoice boots with a generated id');
   assert.equal(h.el('billName').value, '', 'no handoff data applied');
   assert.equal(h.el('invoiceStatusNotice').textContent, '', 'no error notice for malformed staging');
 });
@@ -876,7 +985,8 @@ test('database load repopulates the form; duplicate gets a fresh id and today\'s
   assert.equal(h.el('billName').value, 'Alpha Client', 'duplicate carries the saved client name');
   const dupId = h.el('invoiceIdInput').value;
   assert.notEqual(dupId, originalId, 'duplicate gets a fresh id');
-  assert.match(dupId, /^[A-Z]{3}\d{4}$/);
+  // Boot numbered 01 and the saved entry counts 1, so the duplicate numbers 02.
+  assert.match(dupId, /^[A-Z]{3}\d02\d$/);
   assert.equal(h.el('invoiceDate').value, localTodayISO(), 'duplicate date reset to today');
 });
 
@@ -941,7 +1051,8 @@ test('new invoice deletes the stored draft', async () => {
   await h.drain();
   assert.equal(h.kv('invoice:draft'), null, 'stored draft deleted');
   assert.equal(h.el('billName').value, '', 'form cleared');
-  assert.match(h.el('invoiceIdInput').value, /^[A-Z]{3}\d{4}$/, 'fresh id generated');
+  // The draft kept its own id at boot, so this is the first generation: seq 01.
+  assert.match(h.el('invoiceIdInput').value, /^[A-Z]{3}\d01\d$/, 'fresh id generated');
 });
 
 test('backup export bundles KV data minus diagnostic keys into a versioned payload', async () => {
