@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 current_phase: 12
 current_phase_name: Invoicing Fixes
-status: planned
-stopped_at: Phase 12 context gathered
-last_updated: "2026-12-30T08:47:12.271Z"
+status: executing
+stopped_at: Completed 12-01-PLAN.md
+last_updated: "2026-12-30T11:23:57.468Z"
 last_activity: 2026-12-30
-last_activity_desc: Phase 11 complete, transitioned to Phase 12
-state_head: b5ff5180ba48b1ccb1489edcec64381395a8a9f1
+last_activity_desc: Phase 12 execution resumed (wave continue)
+state_head: 132c33a2b0aa9ee978101033733c4d288f25efe1
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 9
-  completed_plans: 6
+  completed_plans: 7
   percent: 25
 milestone_name: Hardening, Mobile Redesign & Debt Paydown
 milestone: null
@@ -29,10 +29,10 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 
 ## Current Position
 
-Phase: 12 (Invoicing Fixes) — READY TO EXECUTE
-Plan: Not started
+Phase: 12 (Invoicing Fixes) — EXECUTING
+Plan: 2 of 3
 Status: Ready to execute
-Last activity: 2026-12-30 — Phase 11 complete, transitioned to Phase 12
+Last activity: 2026-12-30 — Phase 12 execution resumed (wave continue)
 
 Progress: [███░░░░░░░] 25%
 
@@ -92,6 +92,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 11 P04 | 9min | 3 tasks | 5 files |
 | Phase 11 P05 | 22min | 3 tasks | 12 files |
 | Phase 11 P06 | 29min | 3 tasks | 13 files |
+| Phase 12 P01 | 104min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -110,6 +111,9 @@ Recent decisions affecting current work:
 - [Phase 11]: tests/_paths.cjs (D-12) is the single source of truth for db/invoices/push/admin script lists; vm-realm objects normalized through JSON before deepStrictEqual (foreign prototypes fail strict equality)
 - [Phase 11]: Splits move code verbatim (exact line ranges with anchor + line-preservation checks) behind unchanged window surfaces; first helper creates the namespace (StudioDBInternal / InvoiceStudio / LuminosityPushInternal / LuminosityAdmin), entry files stay the public facade loaded last
 - [Phase 11]: Gated history purge: rewrite confined to a scratch repo (git-filter-repo not installed), per-ref --force-with-lease push authorized solely by the user's verbatim gate reply
+- [Phase 12]: upsertProjectRows retry: on PGRST204/42703 naming pending_date, strip the column and upsert once more so saves survive a database without it
+- [Phase 12]: mapDbToProject(row, prior): a missing or empty cloud pending_date never erases the cached pendingDate (cloud pull + realtime pass the cached project)
+- [Phase 12]: replace_all_projects carries pending_date (insert/select/recordset/conflict) with auth.uid() scoping, invoker rights and grants unchanged (T-12-02)
 
 ### Pending Todos
 
@@ -137,9 +141,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-30T08:00:59.991Z
-Stopped at: Phase 12 context gathered
-Resume file: .planning/phases/12-invoicing-fixes/12-CONTEXT.md
+Last session: 2026-12-30T11:23:57.399Z
+Stopped at: Completed 12-01-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 
