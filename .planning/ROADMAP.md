@@ -133,7 +133,7 @@ Plans:
   4. Above 768px, every screen looks and behaves as it did before this phase
   5. Screens pass emulation at 360, 390 and 768px and the user's check on a real Android phone
 **Notes**: Existing 860px and 900px rules also apply above 768px, so they must keep working between 769px and 900px
-**Plans**: 3/5 plans executed
+**Plans**: 4/5 plans executed
 
 Plans:
 **Wave 1**
@@ -146,7 +146,7 @@ Plans:
 - [x] 14-03-PLAN.md — Tracker project and client cards, KPI strip and chips (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 14-04-PLAN.md — Invoice Studio tabs, action bar, saved cards, smart default tab (wave 4)
+- [x] 14-04-PLAN.md — Invoice Studio tabs, action bar, saved cards, smart default tab (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 14-05-PLAN.md — Admin and Portal layouts, regression sweep and real-device check (wave 5)
@@ -170,4 +170,4 @@ Plans:
 | 11. Backup Purge, Test Safety Net & Module Splits | v0.1.3 | 6/6 | Complete    | 2026-12-30 |
 | 12. Invoicing Fixes | v0.1.3 | 3/3 | Complete    | 2026-12-30 |
 | 13. Security Hardening | v0.1.3 | 3/3 | Complete | 2026-12-30 |
-| 14. App-Like Mobile Redesign | v0.1.3 | 3/5 | In Progress | - |
+| 14. App-Like Mobile Redesign | v0.1.3 | 4/5 | In Progress | - |

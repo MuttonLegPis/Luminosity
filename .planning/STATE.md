@@ -3,17 +3,17 @@ gsd_state_version: "1.0"
 current_phase: 14
 current_phase_name: App-Like Mobile Redesign
 status: executing
-stopped_at: Completed 14-03-PLAN.md
-last_updated: "2026-12-30T15:15:06.567Z"
+stopped_at: Completed 14-04-PLAN.md
+last_updated: "2026-12-30T15:21:24.837Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 14 execution started
-state_head: d7714cd7f664367aa7685f10584287ac87934eb3
+state_head: fdf57f3d68f2b420c42391d80108baa22e3926ef
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 17
-  completed_plans: 15
-  percent: 90
+  completed_plans: 16
+  percent: 95
 milestone_name: Hardening, Mobile Redesign & Debt Paydown
 milestone: null
 ---
@@ -30,11 +30,11 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 14 (App-Like Mobile Redesign) — EXECUTING
-Plan: 4 of 5
+Plan: 5 of 5
 Status: In progress
 Last activity: 2026-12-30 — Phase 14 execution started
 
-Progress: [█████████░] 90%
+Progress: [█████████░] 95%
 
 ## Performance Metrics
 
@@ -103,6 +103,7 @@ Progress: [█████████░] 90%
 | Phase 14-app-like-mobile-redesign P01 | 5min | 3 tasks | 2 files |
 | Phase 14 P02 | 6m | 3 tasks | 11 files |
 | Phase 14 P03 | 5m | 2 tasks | 6 files |
+| Phase 14 P04 | 10m | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -134,6 +135,8 @@ Recent decisions affecting current work:
 - [Phase 14]: Map Tracker table view to grid as an effective view on mobile without mutating state.currentView so desktop restores table view cleanly
 - [Phase 14]: Use overflow-x: clip on mobile html/body so horizontal page scroll is blocked without breaking position: sticky headers
 - [Phase 14]: Reuse #mobileCardSheet for both project actions (Financial Summary, Clone, Delete) and client actions (Create Project)
+- [Phase 14]: Delegate mobile Invoice Studio Save/New/Print/Export/Log Out buttons to desktop handlers with guarded MutationObserver mirroring
+- [Phase 14]: Keep #dbTable thead as horizontal sort chip scroller on mobile so column sorting stays reachable without table overflow
 
 ### Pending Todos
 
@@ -162,8 +165,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-30T15:15:06.258Z
-Stopped at: Completed 14-03-PLAN.md
+Last session: 2026-12-30T15:21:24.520Z
+Stopped at: Completed 14-04-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
