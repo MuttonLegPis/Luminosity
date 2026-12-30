@@ -321,13 +321,19 @@ test('openInInvoiceGenerator falls back to project data when no client is linked
   assert.equal(stagedPayloads(h2).ls.clientName, 'Orphan');
 });
 
-test('an unknown project id stages nothing and navigates nowhere', () => {
+test('an unknown project id stages nothing, reports an error and navigates nowhere', () => {
   const h = createTrackerHarness();
   h.T.state.projects = [{ id: 'p1', title: 'Real', payment: '1' }];
   h.window.openInInvoiceGenerator('nope');
   assert.equal(h.localStorage.getItem(SCOPED_INCOMING_KEY), null);
   assert.equal(h.sessionStorage.getItem(INCOMING_KEY), null);
-  assert.equal(h.timers.pending.length, 0, 'no navigation timer scheduled');
+  assert.ok(
+    h.toasts.some(t => t.textContent === 'That project no longer exists. Nothing was sent to Invoice Studio.'),
+    'error toast reports the missing project'
+  );
+  // The toast schedules its own removal timer, so assert the absence of the
+  // 360ms navigation timer rather than an empty timer list.
+  assert.equal(h.timers.pending.some(t => t.ms === 360), false, 'no navigation timer scheduled');
   assert.equal(h.window.location.href, '');
 });
 
@@ -339,16 +345,30 @@ test('without LuminosityAuth the payload uses the plain incoming_project key', (
   assert.equal(h.localStorage.getItem(SCOPED_INCOMING_KEY), null);
 });
 
-test('PINNED (INV-05): storage that throws still navigates to the invoice page', () => {
+test('PINNED (INV-05): both stores throwing keeps the Tracker put with an error toast', () => {
+  const h = createTrackerHarness({ throwingLocal: true, throwingSession: true });
+  h.T.state.projects = [{ id: 'p1', title: 'Quota Job', payment: '5' }];
+
+  h.window.openInInvoiceGenerator('p1');
+  assert.ok(
+    h.toasts.some(t => t.textContent === 'Could not send the project to Invoice Studio: browser storage is unavailable or full.'),
+    'error toast explains the failed staging'
+  );
+  assert.equal(h.curtain.classes.has('active'), false, 'slide curtain not activated');
+  assert.equal(h.timers.pending.some(t => t.ms === 360), false, 'no navigation timer scheduled');
+  assert.equal(h.window.location.href, '', 'the Tracker stays put');
+});
+
+test('PINNED (INV-05): only localStorage throwing still stages the session copy and navigates', () => {
   const h = createTrackerHarness({ throwingLocal: true });
   h.T.state.projects = [{ id: 'p1', title: 'Quota Job', payment: '5' }];
 
   h.window.openInInvoiceGenerator('p1');
-  // The throw aborts the try block before sessionStorage is written, but the
-  // transition to the invoice page still happens — PINNED for Phase 12.
-  assert.equal(h.sessionStorage.getItem(INCOMING_KEY), null, 'session copy skipped after the throw');
+  assert.equal(h.localStorage.getItem(SCOPED_INCOMING_KEY), null, 'localStorage copy skipped after the throw');
+  assert.ok(h.sessionStorage.getItem(INCOMING_KEY), 'session copy written');
+  assert.equal(h.toasts.length, 0, 'no error toast when one store accepts the payload');
   assert.equal(h.timers.fireMatching(360), true);
-  assert.equal(h.window.location.href, '/luminosity/invoices', 'navigation happens regardless');
+  assert.equal(h.window.location.href, '/luminosity/invoices', 'navigation proceeds');
 });
 
 // ---------------------------------------------------------------------------

@@ -60,7 +60,10 @@
 
   window.openInInvoiceGenerator = function (id) {
     const p = state.projects.find(x => x.id === id);
-    if (!p) return;
+    if (!p) {
+      showToast('That project no longer exists. Nothing was sent to Invoice Studio.', 'error');
+      return;
+    }
     const { start } = getProjectDates(p);
     const paid = getProjectPaidTotal(p);
     const linkedClient = (p.clientId && typeof T.getClientById === 'function')
@@ -69,7 +72,7 @@
     const payload = {
       projectId: p.id,
       clientId: p.clientId || '',
-      title: p.title,
+      title: p.title || '',
       clientName: (linkedClient && linkedClient.name) ? linkedClient.name : p.title,
       company: (linkedClient && linkedClient.company) ? linkedClient.company : '',
       phone: (linkedClient && linkedClient.phone) ? linkedClient.phone : '',
@@ -81,15 +84,26 @@
       paid: paid,
       stagedAt: Date.now()
     };
+    // The invoice page reads both stores and picks the newer stagedAt, so one
+    // successful write is enough to stage; only two failures block the handoff.
+    let staged = false;
     try {
       const incomingLsKey = (window.LuminosityAuth && typeof window.LuminosityAuth.getUserStorageKey === 'function')
         ? window.LuminosityAuth.getUserStorageKey('invoiceApp:incoming_project')
         : 'invoiceApp:incoming_project';
       if (incomingLsKey) {
         localStorage.setItem(incomingLsKey, JSON.stringify(payload));
+        staged = true;
       }
-      sessionStorage.setItem('invoiceApp:incoming_project', JSON.stringify(payload));
     } catch (e) {}
+    try {
+      sessionStorage.setItem('invoiceApp:incoming_project', JSON.stringify(payload));
+      staged = true;
+    } catch (e) {}
+    if (!staged) {
+      showToast('Could not send the project to Invoice Studio: browser storage is unavailable or full.', 'error');
+      return;
+    }
     window.slideTransitionToInvoice();
   };
 
