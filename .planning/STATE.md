@@ -5,16 +5,16 @@ milestone_name: Hardening, Mobile Redesign & Debt Paydown
 current_phase: 11
 current_phase_name: Backup Purge, Test Safety Net & Module Splits
 status: executing
-stopped_at: Completed 11-02-PLAN.md
-last_updated: "2026-12-30T00:55:24.762Z"
+stopped_at: Completed 11-03-PLAN.md
+last_updated: "2026-12-30T01:13:51.642Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 11 execution started
-state_head: 60fda2ff780a489192a3fa5329fb3cdafb4ca22a
+state_head: 1dba7dfc2be0b6cd70e0f8ef177204666ec5fa25
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 6
-  completed_plans: 2
+  completed_plans: 3
 ---
 
 # Project State
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 11 (Backup Purge, Test Safety Net & Module Splits) — EXECUTING
-Plan: 3 of 6
+Plan: 4 of 6
 Status: Ready to execute
 Last activity: 2026-12-30 — Phase 11 execution started
 
@@ -86,6 +86,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 06 P03 | 2min | 3 tasks | 4 files |
 | Phase 11 P01 | 46min | 4 tasks | 2 files |
 | Phase 11 P02 | 25min | 3 tasks | 10 files |
+| Phase 11 P03 | 15min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -107,6 +108,11 @@ Recent decisions affecting current work:
 - [Phase 11]: Characterization-first: db.js behaviour pinned against the unsplit file; surprising assertions carry PINNED: comments (3 in tests/core/db.test.cjs)
 - [Phase 11]: Hygiene guard asserts the ignore source via git check-ignore --no-index -v, accepting both verbose output formats
 - [Phase 11]: sw.js guard pins the exact five-listener key set and bans caches/onfetch at word boundaries
+- [Phase 11]: Characterization discipline: assert state changes, rendered values, stored payloads and calls — never whole-page HTML snapshots
+- [Phase 11]: Current defects pinned as-is with PINNED markers and listed for Phases 12-14 instead of fixed
+- [Phase 11]: Tracker harness overrides (saveProject stub) land between state.js and render.js loads because render.js destructures TrackerApp at load time
+- [Phase 11]: vm-realm objects/arrays normalized through JSON before deepStrictEqual (foreign prototypes fail strict equality)
+- [Phase 11]: Desc-sort quirk (undated projects jump to the front) pinned as-is after reading the comparator at state.js:445-449
 
 ### Pending Todos
 
@@ -133,8 +139,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-30T00:55:24.713Z
-Stopped at: Completed 11-02-PLAN.md
+Last session: 2026-12-30T01:13:51.591Z
+Stopped at: Completed 11-03-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
