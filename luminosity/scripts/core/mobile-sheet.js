@@ -11,6 +11,9 @@
 
   function open(sheetEl, options) {
     if (!sheetEl) return;
+    if (activeSheets.has(sheetEl)) {
+      close(sheetEl);
+    }
     const opts = options || {};
     sheetMeta.set(sheetEl, {
       opener: opts.opener || null,
