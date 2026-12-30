@@ -928,14 +928,15 @@ test('settings merge onto defaults; unsafe logo data URLs rejected, safe ones ke
   const previewImg = h.el('settingsLogoPreview').children[0];
   assert.ok(previewImg && previewImg.src === safeLogo, 'safe png data URL rendered');
 
-  // Unsafe data URL (text/html) is scrubbed on merge; preview falls back.
+  // Unsafe data URL (text/html) is scrubbed on merge; preview falls back to the L box.
   const h2 = createInvoiceHarness({
     seedStudio: { settings: JSON.stringify({ logoDataUrl: 'data:text/html;base64,PHN2Zz4=' }) }
   });
   await h2.waitForHydration();
-  const img2 = h2.el('settingsLogoPreview').children[0];
-  assert.ok(img2 && img2.src === '/luminosity/images/logo-dark.png', 'unsafe logo falls back to brand image');
-  assert.equal(img2.alt, 'Luminav Logo');
+  const fallback2 = h2.el('settingsLogoPreview').children[0];
+  assert.ok(fallback2 && fallback2.tagName === 'SPAN', 'unsafe logo falls back to the L box');
+  assert.ok(fallback2.classList.contains('mono'), 'L box carries the mono style');
+  assert.equal(fallback2.textContent, 'L');
 });
 
 test('settings autosave persists after 450ms and reports cloud sync status', async () => {
@@ -950,7 +951,7 @@ test('settings autosave persists after 450ms and reports cloud sync status', asy
   assert.equal(h.el('settingsSaveStatus').textContent, 'All changes synced to cloud');
 });
 
-test('PINNED (INV-02): Remove logo clears stored logo but preview shows the brand fallback image', async () => {
+test('INV-02: Remove logo clears the stored logo and both previews show the L box', async () => {
   const safeLogo = 'data:image/jpeg;base64,/9j/4AAQ';
   const h = createInvoiceHarness({
     seedStudio: { settings: JSON.stringify({ logoDataUrl: safeLogo }) }
@@ -959,10 +960,24 @@ test('PINNED (INV-02): Remove logo clears stored logo but preview shows the bran
   h.el('btnRemoveLogo').dispatch('click', { target: h.el('btnRemoveLogo') });
   await h.drain();
   assert.equal(h.kvJson('settings').logoDataUrl, '', 'stored logo cleared');
-  const img = h.el('settingsLogoPreview').children[0];
-  // PINNED: renderLogoImage('') is not a safe data URL, so the preview renders
-  // the brand fallback instead of an empty state. Phase 12 may change this.
-  assert.ok(img && img.src === '/luminosity/images/logo-dark.png', 'preview falls back to brand logo');
+  for (const id of ['settingsLogoPreview', 'logoBox']) {
+    const box = h.el(id).children[0];
+    assert.ok(box && box.tagName === 'SPAN', id + ' shows the L box, not a brand image');
+    assert.ok(box.classList.contains('mono'), id + ' L box carries the mono style');
+    assert.equal(box.textContent, 'L', id + ' L box text');
+  }
+});
+
+test('INV-02: an empty logo renders the L box on the sheet and in settings (PDF clones the sheet)', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  const sheetLogo = h.el('logoBox').children[0];
+  assert.ok(sheetLogo && sheetLogo.tagName === 'SPAN', 'sheet logo box shows the L box');
+  assert.ok(sheetLogo.classList.contains('mono'), 'sheet L box carries the mono style');
+  assert.equal(sheetLogo.textContent, 'L');
+  const preview = h.el('settingsLogoPreview').children[0];
+  assert.ok(preview && preview.tagName === 'SPAN', 'settings preview shows the L box');
+  assert.equal(preview.textContent, 'L');
 });
 
 test('CSV export prefixes formula-like cells and keeps finite numbers bare', async () => {
