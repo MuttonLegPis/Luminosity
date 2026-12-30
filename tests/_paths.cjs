@@ -27,6 +27,9 @@ const paths = {
   DB_PROJECTS_JS: path.join(LUMINOSITY_DIR, 'scripts', 'core', 'db', 'projects.js'),
   DB_CLIENTS_JS: path.join(LUMINOSITY_DIR, 'scripts', 'core', 'db', 'clients.js'),
   DB_KV_JS: path.join(LUMINOSITY_DIR, 'scripts', 'core', 'db', 'kv.js'),
+  PUSH_PLATFORM_JS: path.join(LUMINOSITY_DIR, 'scripts', 'push', 'platform.js'),
+  PUSH_SERVER_JS: path.join(LUMINOSITY_DIR, 'scripts', 'push', 'server.js'),
+  PUSH_SUBSCRIPTION_JS: path.join(LUMINOSITY_DIR, 'scripts', 'push', 'subscription.js'),
   PUSH_CLIENT_JS: path.join(LUMINOSITY_DIR, 'scripts', 'push', 'client.js'),
   PUSH_TRAY_STATE_JS: path.join(LUMINOSITY_DIR, 'scripts', 'push', 'tray-state.js'),
   TRACKER_STATE_JS: path.join(LUMINOSITY_DIR, 'scripts', 'tracker', 'state.js'),
@@ -41,7 +44,7 @@ const paths = {
 // entries here and every test follows automatically.
 const DB_SCRIPTS = [paths.DB_STATE_JS, paths.DB_PROJECTS_JS, paths.DB_CLIENTS_JS, paths.DB_KV_JS, paths.DB_JS];
 const INVOICES_SCRIPTS = [paths.INVOICES_APP_JS];
-const PUSH_CLIENT_SCRIPTS = [paths.PUSH_CLIENT_JS];
+const PUSH_CLIENT_SCRIPTS = [paths.PUSH_PLATFORM_JS, paths.PUSH_SERVER_JS, paths.PUSH_SUBSCRIPTION_JS, paths.PUSH_CLIENT_JS];
 const ADMIN_SCRIPTS = [paths.ADMIN_HTML];
 
 // Inline <script> content of an HTML page (tags without src), in document order.
