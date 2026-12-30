@@ -423,6 +423,17 @@
           </button>
         </div>
       </div>
+      <button type="button" class="m-only m-chip" id="mobileDateChip" aria-expanded="false">Dates</button>
+      <select class="m-only m-sort-select" id="mobileSortSelect" aria-label="Sort projects">
+        <option value="date:asc">Sort: Date ↑</option>
+        <option value="date:desc">Sort: Date ↓</option>
+        <option value="title:asc">Sort: Title A–Z</option>
+        <option value="status:asc">Sort: Status</option>
+        <option value="payment:desc">Sort: Quotation</option>
+        <option value="paid:desc">Sort: Paid</option>
+        <option value="expenses:desc">Sort: Expenses</option>
+        <option value="profit:desc">Sort: Net Profit</option>
+      </select>
       <div class="date-filter-group">
         <span>Dates:</span>
         <input type="date" class="date-filter-input" id="filterStart" title="Filter From Date">
@@ -501,12 +512,14 @@
 
     <!-- GRID VIEW -->
     <div id="gridView" class="view-panel">
+      <div class="m-only m-kpi-strip" id="mobileKpiStrip" role="region" aria-label="Studio KPIs"></div>
       <div class="projects-grid" id="projectsGrid"></div>
       <div class="completed-section" id="gridCompletedSection" style="display:none;">
         <button type="button" class="completed-toggle-btn" id="gridCompletedToggleBtn" aria-expanded="false" data-action="toggle-completed-projects">
           <span class="completed-toggle-left">
             <span class="completed-toggle-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
-            <span>Completed &amp; Settled Projects</span>
+            <span class="lbl-desktop">Completed &amp; Settled Projects</span>
+            <span class="lbl-mobile m-only">Completed &amp; Paid</span>
             <span class="badge-chip success" id="gridCompletedCount">0</span>
           </span>
           <span class="completed-toggle-right">
@@ -1040,6 +1053,18 @@
           <span class="m-sheet-item-label">Reset All Data</span>
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- MOBILE CARD ACTIONS SHEET (<= 768px) -->
+  <div class="m-sheet" id="mobileCardSheet" role="dialog" aria-modal="true" aria-labelledby="mobileCardSheetTitle" hidden>
+    <div class="m-sheet-panel">
+      <div class="m-sheet-grab" aria-hidden="true"></div>
+      <div class="m-sheet-head">
+        <h2 class="m-sheet-title" id="mobileCardSheetTitle">Actions</h2>
+        <button type="button" class="m-icon-btn" data-sheet-close aria-label="Close Actions">&times;</button>
+      </div>
+      <div class="m-sheet-body" id="mobileCardSheetBody"></div>
     </div>
   </div>
 

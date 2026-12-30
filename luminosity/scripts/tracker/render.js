@@ -35,17 +35,18 @@
     showToast
   } = T;
 
-  function renderStatusPickerHTML(p, st, cid) {
+  function renderStatusPickerHTML(p, st, cid, showLabel) {
     const safeId = escapeHTML(p.id);
     const safeCid = escapeHTML(cid);
     const safeLabel = escapeHTML(st.label);
+    const optLabel = (txt) => showLabel ? `<span class="m-status-opt-label">${txt}</span>` : '';
     return `<div class="status-picker-wrapper">
-      <button type="button" class="status-square-trigger" data-action="toggle-status-navbar" data-picker-id="${safeCid}" title="Status: ${safeLabel}" aria-label="Change project status" style="--sq-color:${st.color};"></button>
+      <button type="button" class="status-square-trigger" data-action="toggle-status-navbar" data-picker-id="${safeCid}" title="Status: ${safeLabel}" aria-label="Change project status" style="--sq-color:${st.color};">${showLabel ? `<span class="m-status-label">${safeLabel}</span>` : ''}</button>
       <div class="status-navbar-popup" id="statusNav_${safeCid}">
-        <button type="button" class="status-nav-square ${p.status === 'upcoming' ? 'active' : ''}" style="--nav-color:var(--status-upcoming);" title="Upcoming" aria-label="Set status to Upcoming" data-action="update-project-status" data-project-id="${safeId}" data-status="upcoming"></button>
-        <button type="button" class="status-nav-square ${p.status === 'ongoing' ? 'active' : ''}" style="--nav-color:var(--status-ongoing);" title="Ongoing" aria-label="Set status to Ongoing" data-action="update-project-status" data-project-id="${safeId}" data-status="ongoing"></button>
-        <button type="button" class="status-nav-square ${p.status === 'pending' ? 'active' : ''}" style="--nav-color:var(--status-pending);" title="Payment Pending" aria-label="Set status to Payment Pending" data-action="update-project-status" data-project-id="${safeId}" data-status="pending"></button>
-        <button type="button" class="status-nav-square ${p.status === 'completed' ? 'active' : ''}" style="--nav-color:var(--status-completed);" title="Completed" aria-label="Set status to Completed" data-action="update-project-status" data-project-id="${safeId}" data-status="completed"></button>
+        <button type="button" class="status-nav-square ${p.status === 'upcoming' ? 'active' : ''}" style="--nav-color:var(--status-upcoming);" title="Upcoming" aria-label="Set status to Upcoming" data-action="update-project-status" data-project-id="${safeId}" data-status="upcoming">${optLabel('Upcoming')}</button>
+        <button type="button" class="status-nav-square ${p.status === 'ongoing' ? 'active' : ''}" style="--nav-color:var(--status-ongoing);" title="Ongoing" aria-label="Set status to Ongoing" data-action="update-project-status" data-project-id="${safeId}" data-status="ongoing">${optLabel('Ongoing')}</button>
+        <button type="button" class="status-nav-square ${p.status === 'pending' ? 'active' : ''}" style="--nav-color:var(--status-pending);" title="Payment Pending" aria-label="Set status to Payment Pending" data-action="update-project-status" data-project-id="${safeId}" data-status="pending">${optLabel('Payment Pending')}</button>
+        <button type="button" class="status-nav-square ${p.status === 'completed' ? 'active' : ''}" style="--nav-color:var(--status-completed);" title="Completed" aria-label="Set status to Completed" data-action="update-project-status" data-project-id="${safeId}" data-status="completed">${optLabel('Completed')}</button>
       </div>
     </div>`;
   }
@@ -98,7 +99,55 @@
     </tr>`;
   }
 
+  function renderProjectMobileCard(p) {
+    const safeId = escapeHTML(p.id);
+    const safeTitle = escapeHTML(p.title || '');
+    const payment = Number(p.payment) || 0;
+    const st = STATUS[p.status] || STATUS.upcoming;
+    const { start, end } = getProjectDates(p);
+    const hasDate = Boolean(start || end);
+    const dateText = hasDate ? fmtDateRange(start, end) : '—';
+    const paid = getProjectPaidTotal(p);
+    const paidPct = payment > 0 ? Math.min(100, Math.round(paid / payment * 100)) : (paid > 0 ? 100 : 0);
+    const remaining = Math.max(0, payment - paid);
+    const paidColor = paidPct >= 100 ? 'var(--status-completed)' : 'var(--accent)';
+    const client = (p.clientId && typeof T.getClientById === 'function') ? T.getClientById(p.clientId) : null;
+    const clientName = client && client.name ? String(client.name).trim() : '';
+
+    return `<article class="project-card m-card" data-project-id="${safeId}" style="--card-status-color:${st.color};">
+      <div class="m-card-head">
+        <button type="button" class="m-card-title-btn" data-action="edit-project" data-project-id="${safeId}">${safeTitle}</button>
+        <div class="m-card-head-right">
+          ${renderStatusPickerHTML(p, st, 'grd_' + p.id, true)}
+          <button type="button" class="m-icon-btn m-card-more-btn" data-action="open-card-menu" data-project-id="${safeId}" aria-label="More actions for ${safeTitle}" aria-expanded="false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="m-card-meta">
+        ${clientName ? `<span class="m-card-client">${escapeHTML(clientName)}</span>` : ''}
+        <span class="m-card-dates${hasDate ? '' : ' no-date'}">${escapeHTML(dateText)}</span>
+      </div>
+      <button type="button" class="pay-progress-mini m-card-pay" data-action="open-payment-recorder" data-project-id="${safeId}">
+        <div class="pay-progress-label">
+          <span><strong style="color:${paidColor};">${fmtMoney(paid)}</strong> / ${fmtMoney(payment)}</span>
+          <span style="color:${remaining > 0 ? 'var(--status-pending)' : 'var(--status-completed)'};">${remaining > 0 ? `${fmtMoney(remaining)} due` : 'Settled'}</span>
+        </div>
+        <div class="pay-progress-track">
+          <div class="pay-progress-fill" style="width:${paidPct}%;background:${paidColor};"></div>
+        </div>
+      </button>
+      <div class="m-card-actions">
+        <button type="button" class="btn m-card-btn" data-action="open-payment-recorder" data-project-id="${safeId}">${ICONS.card} Payments</button>
+        <button type="button" class="btn m-card-btn" data-action="open-invoice-generator" data-project-id="${safeId}">${ICONS.invoice} Invoice</button>
+      </div>
+    </article>`;
+  }
+
   function renderProjectGridCard(p, seqMap) {
+    if (typeof T.isMobile === 'function' && T.isMobile()) {
+      return renderProjectMobileCard(p);
+    }
     const safeId = escapeHTML(p.id);
     const payment = Number(p.payment) || 0;
     const expenses = getProjectExpensesTotal(p);
@@ -234,15 +283,28 @@
   function renderGrid(list) {
     const { mainList, settledList } = splitVisibleAndCompleted(list);
     const seqMap = buildProjectSeqMap();
+    const mobile = typeof T.isMobile === 'function' && T.isMobile();
 
     if (dom.projectsGrid) {
       if (!mainList.length) {
-        const emptyTitle = settledList.length
-          ? 'All matching projects completed & settled'
-          : (state.projects.length ? 'No matching projects' : 'No projects logged yet');
-        const emptyDesc = settledList.length
-          ? 'Expand the Completed & Settled Projects section below to view archived jobs.'
-          : (state.projects.length ? 'Try adjusting your search query or filters.' : 'Tap "+ New Project" below to log your first shoot or client project.');
+        let emptyTitle;
+        let emptyDesc;
+        if (settledList.length) {
+          emptyTitle = 'All matching projects completed & settled';
+          emptyDesc = mobile
+            ? 'Expand Completed & Paid below to view archived jobs.'
+            : 'Expand the Completed & Settled Projects section below to view archived jobs.';
+        } else if (mobile) {
+          emptyTitle = state.projects.length ? 'No matching projects' : 'No projects yet';
+          emptyDesc = state.projects.length
+            ? 'Clear your search or status filter to view all projects.'
+            : 'Tap + to log your first shoot, payment schedule, and expenses.';
+        } else {
+          emptyTitle = state.projects.length ? 'No matching projects' : 'No projects logged yet';
+          emptyDesc = state.projects.length
+            ? 'Try adjusting your search query or filters.'
+            : 'Tap "+ New Project" below to log your first shoot or client project.';
+        }
         dom.projectsGrid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">
           <div class="empty-icon">${settledList.length ? ICONS.checkLg : ICONS.folder}</div>
           <div class="empty-title">${emptyTitle}</div>
@@ -549,6 +611,7 @@
   T.render = {
     renderStatusPickerHTML,
     renderProjectTableRow,
+    renderProjectMobileCard,
     renderProjectGridCard,
     updateCompletedDrawerSection,
     renderTable,

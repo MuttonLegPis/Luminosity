@@ -445,3 +445,69 @@ test('tracker.html includes mobilePayLedgerRecordBtn with m-only class', () => {
   assert.ok(match, 'tracker.html must include #mobilePayLedgerRecordBtn');
   assert.match(match[0], /\bclass="[^"]*\bm-only\b[^"]*"/i, '#mobilePayLedgerRecordBtn must carry m-only class');
 });
+
+test('tracker.html contains mobileKpiStrip, mobileDateChip, mobileSortSelect, and mobileCardSheet', () => {
+  const html = fs.readFileSync(TRACKER_HTML, 'utf8');
+  assert.ok(html.includes('id="mobileKpiStrip"'), 'tracker.html must contain #mobileKpiStrip');
+  assert.ok(html.includes('id="mobileDateChip"'), 'tracker.html must contain #mobileDateChip');
+  assert.ok(html.includes('id="mobileSortSelect"'), 'tracker.html must contain #mobileSortSelect');
+  assert.ok(html.includes('id="mobileCardSheet"'), 'tracker.html must contain #mobileCardSheet');
+  assert.ok(html.includes('class="lbl-mobile m-only"'), 'tracker.html must contain .lbl-mobile.m-only');
+});
+
+test('mobile project card renders required actions, escapes title and client, and shows em dash for unset dates', () => {
+  const h = createMobileTrackerHarness({ mobile: true, initialView: 'grid' });
+  h.T.state.clients = [{ id: 'cli_1', name: 'Acme <script>alert(1)</script> Co' }];
+  h.T.state.projects = [{
+    id: 'prj_1',
+    title: 'Film <script>evil()</script> Shoot',
+    clientId: 'cli_1',
+    status: 'ongoing',
+    payment: 50000,
+    paymentRecords: [{ id: 'py_1', amount: 20000 }],
+    startDate: '',
+    endDate: ''
+  }];
+
+  h.T.render.renderAll();
+  const html = h.document.getElementById('projectsGrid').innerHTML;
+
+  assert.ok(html.includes('m-card'), 'mobile card must have m-card class');
+  assert.ok(html.includes('data-action="edit-project"'), 'mobile card must include edit-project action');
+  assert.ok(html.includes('data-action="open-card-menu"'), 'mobile card must include open-card-menu action');
+  assert.ok(html.includes('data-action="open-payment-recorder"'), 'mobile card must include open-payment-recorder action');
+  assert.ok(html.includes('data-action="open-invoice-generator"'), 'mobile card must include open-invoice-generator action');
+  assert.ok(html.includes('m-status-label'), 'mobile card status trigger must render m-status-label');
+  assert.ok(!html.includes('<script>'), 'raw <script> must be escaped in mobile project card');
+  assert.ok(html.includes('Film &lt;script&gt;evil()&lt;/script&gt; Shoot'), 'escaped project title must appear');
+  assert.ok(html.includes('Acme &lt;script&gt;alert(1)&lt;/script&gt; Co'), 'escaped client name must appear');
+  assert.ok(html.includes('>—<'), 'unset dates must render an em dash');
+});
+
+test('desktop project grid card preserves Official Inv and duplicate-project with no m-card', () => {
+  const h = createMobileTrackerHarness({ mobile: false, initialView: 'grid' });
+  h.T.state.projects = [{
+    id: 'prj_2',
+    title: 'Desktop Project',
+    status: 'upcoming',
+    payment: 12000,
+    startDate: '2026-12-30'
+  }];
+
+  h.T.render.renderAll();
+  const html = h.document.getElementById('projectsGrid').innerHTML;
+
+  assert.ok(html.includes('Official Inv'), 'desktop card must still contain Official Inv');
+  assert.ok(html.includes('duplicate-project'), 'desktop card must still contain duplicate-project');
+  assert.ok(!html.includes('m-card'), 'desktop card must not contain m-card');
+});
+
+test('mobileSortSelect choosing payment:desc updates state.sortColumn and state.sortDirection', () => {
+  const h = createMobileTrackerHarness({ mobile: true, initialView: 'grid' });
+  const sortSelect = h.document.getElementById('mobileSortSelect');
+  sortSelect.value = 'payment:desc';
+  sortSelect.dispatchEvent('change', { target: sortSelect });
+
+  assert.equal(h.T.state.sortColumn, 'payment');
+  assert.equal(h.T.state.sortDirection, 'desc');
+});

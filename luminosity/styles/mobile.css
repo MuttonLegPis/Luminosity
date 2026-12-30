@@ -8,6 +8,12 @@
 }
 
 @media screen and (max-width: 768px) {
+  html,
+  body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
   body {
     --m-bg: #12100e;
     --m-surface: #1c1a17;
@@ -125,6 +131,7 @@
   body.page-tracker #viewToggleBtn,
   body.page-tracker #analyticsBtn,
   body.page-tracker #viewClientsBtn,
+  body.page-tracker .view-controls-group,
   body.page-tracker #mobileInvoiceNavBtn,
   body.page-tracker .right-edge-strip {
     display: none;
@@ -617,6 +624,521 @@
     border-radius: 9999px;
     background: var(--m-line-strong);
     margin: 0 auto 12px;
+  }
+
+  /* ---- TRACKER PROJECTS CONTROLS, KPI STRIP, CARDS, DRAWER, ANALYTICS ---- */
+  body.page-tracker .controls-bar {
+    padding: 12px 16px 4px;
+    margin: 0;
+  }
+
+  body.page-tracker .controls-bar.m-controls-hidden {
+    display: none;
+  }
+
+  body.page-tracker .controls-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+
+  body.page-tracker .controls-card > .search-wrapper {
+    order: 1;
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  body.page-tracker .controls-card .search-input {
+    min-height: 48px;
+    font-size: 16px;
+    border-radius: 12px;
+    padding: 12px 36px 12px 36px;
+    background: var(--m-surface);
+  }
+
+  body.page-tracker #statusFilterDropdown {
+    order: 2;
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    position: static;
+  }
+
+  body.page-tracker #statusFilterBtn {
+    display: none;
+  }
+
+  body.page-tracker #statusFilterMenu {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 2px 0;
+    min-width: 0;
+    width: 100%;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  body.page-tracker #statusFilterMenu::-webkit-scrollbar {
+    display: none;
+  }
+
+  body.page-tracker #statusFilterMenu .status-filter-option {
+    width: auto;
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 9999px;
+    background: var(--m-surface);
+    border: 1px solid var(--m-line);
+    color: var(--m-text-2);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  body.page-tracker #statusFilterMenu .status-filter-option.active {
+    background: var(--m-accent-dim);
+    border-color: var(--m-accent);
+    color: var(--m-accent);
+  }
+
+  body.page-tracker #statusFilterMenu .status-filter-check {
+    display: none;
+  }
+
+  body.page-tracker .m-chip {
+    order: 3;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 9999px;
+    background: var(--m-surface);
+    border: 1px solid var(--m-line);
+    color: var(--m-text-2);
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body.page-tracker .m-chip.active {
+    background: var(--m-accent-dim);
+    border-color: var(--m-accent);
+    color: var(--m-accent);
+  }
+
+  body.page-tracker .m-sort-select {
+    order: 3;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 9999px;
+    background: var(--m-surface);
+    border: 1px solid var(--m-line);
+    color: var(--m-text);
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    max-width: 100%;
+  }
+
+  body.page-tracker #mobileDateChip[hidden],
+  body.page-tracker #mobileSortSelect[hidden] {
+    display: none;
+  }
+
+  body.page-tracker .date-filter-group {
+    order: 4;
+    display: none;
+    width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px;
+    background: var(--m-surface);
+    border: 1px solid var(--m-line);
+    border-radius: 12px;
+  }
+
+  body.page-tracker .controls-bar.dates-open .date-filter-group {
+    display: flex;
+  }
+
+  body.page-tracker .date-filter-input {
+    flex: 1 1 120px;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  body.page-tracker .main-content {
+    padding: 0 16px;
+    margin: 4px auto 24px;
+  }
+
+  body.page-tracker .m-kpi-strip {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding: 8px 0 4px;
+    margin-bottom: 12px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  body.page-tracker .m-kpi-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  body.page-tracker .m-kpi-card {
+    min-width: 144px;
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+    padding: 16px;
+    border-radius: 12px;
+    background: var(--m-surface);
+    border: 1px solid var(--m-line);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    text-align: left;
+  }
+
+  body.page-tracker .m-kpi-action {
+    cursor: pointer;
+    border-color: rgba(217, 164, 99, 0.35);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body.page-tracker .m-kpi-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.33;
+    color: var(--m-text-2);
+    white-space: nowrap;
+  }
+
+  body.page-tracker .m-kpi-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--m-text);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  body.page-tracker .m-kpi-value.is-accent {
+    color: var(--m-accent);
+  }
+
+  body.page-tracker .projects-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  body.page-tracker .project-card.m-card {
+    padding: 16px;
+    gap: 12px;
+    border-radius: 12px;
+    background: var(--m-surface);
+    border: 1px solid var(--m-line);
+    border-left: 4px solid var(--card-status-color, var(--m-line));
+    transform: none;
+    box-shadow: none;
+  }
+
+  body.page-tracker .project-card.m-card:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
+  body.page-tracker .m-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  body.page-tracker .m-card-title-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px 0;
+    background: transparent;
+    border: none;
+    text-align: left;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--m-text);
+    cursor: pointer;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  body.page-tracker .m-card-head-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  body.page-tracker .m-card .status-square-trigger {
+    width: auto;
+    height: auto;
+    min-height: 44px;
+    padding: 6px 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    display: inline-flex;
+    align-items: center;
+    transform: none;
+  }
+
+  body.page-tracker .m-card .status-square-trigger:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
+  body.page-tracker .m-card .m-status-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--sq-color, var(--m-line-strong));
+    color: var(--m-text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.33;
+    white-space: nowrap;
+  }
+
+  body.page-tracker .m-card .m-status-label::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: var(--sq-color, var(--m-accent));
+    flex-shrink: 0;
+  }
+
+  body.page-tracker .m-card .status-navbar-popup {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    left: auto;
+    transform: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    min-width: 176px;
+    padding: 6px;
+    border-radius: 12px;
+    z-index: 80;
+  }
+
+  body.page-tracker .m-card .status-navbar-popup.open {
+    display: flex;
+    transform: none;
+  }
+
+  body.page-tracker .m-card .status-nav-square {
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: transparent;
+    border: 1px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    opacity: 1;
+    color: var(--m-text);
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: left;
+  }
+
+  body.page-tracker .m-card .status-nav-square::before {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: var(--nav-color);
+    flex-shrink: 0;
+  }
+
+  body.page-tracker .m-card .status-nav-square.active {
+    background: var(--m-elevated);
+    border-color: var(--nav-color);
+    transform: none;
+    box-shadow: none;
+  }
+
+  body.page-tracker .m-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  body.page-tracker .m-card-client {
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--m-text-2);
+    overflow-wrap: anywhere;
+  }
+
+  body.page-tracker .m-card-dates {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.33;
+    color: var(--m-accent);
+  }
+
+  body.page-tracker .m-card-dates.no-date {
+    color: var(--m-text-3);
+  }
+
+  body.page-tracker .m-card-pay {
+    padding: 4px 0;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  body.page-tracker .m-card-pay .pay-progress-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.33;
+    font-variant-numeric: tabular-nums;
+  }
+
+  body.page-tracker .m-card-pay .pay-progress-track {
+    height: 4px;
+    background: var(--m-elevated);
+  }
+
+  body.page-tracker .m-card-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  body.page-tracker .m-card-btn {
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--m-elevated);
+    border: 1px solid var(--m-line-strong);
+    color: var(--m-text);
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  body.page-tracker .lbl-desktop {
+    display: none;
+  }
+
+  body.page-tracker .lbl-mobile {
+    display: inline;
+  }
+
+  body.page-tracker .completed-section {
+    margin-top: 24px;
+  }
+
+  body.page-tracker .completed-toggle-btn {
+    min-height: 48px;
+    padding: 12px 16px;
+    border-radius: 12px;
+  }
+
+  body.page-tracker .stats-container {
+    gap: 16px;
+  }
+
+  body.page-tracker .stats-header-card {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+    gap: 16px;
+  }
+
+  body.page-tracker .kpi-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  body.page-tracker .kpi-card {
+    padding: 16px;
+  }
+
+  body.page-tracker .breakdown-section {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  body.page-tracker .breakdown-card {
+    padding: 16px;
+    gap: 16px;
+  }
+
+  body.page-tracker .status-pie-layout {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+
+  body.page-tracker .status-pie-wrap {
+    margin: 0 auto;
+  }
+
+  body.page-tracker .status-pie-legend {
+    min-width: 0;
   }
 
   /* ---- TOASTS ABOVE TAB BAR (z: 200) ---- */
