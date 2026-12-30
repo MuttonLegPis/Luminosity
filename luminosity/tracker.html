@@ -221,6 +221,7 @@
         <div class="brand-mark">
           <img src="/luminosity/images/logo-dark.png" alt="Luminosity Logo" class="brand-logo-img">
         </div>
+        <div class="m-only m-screen-title" id="mobileScreenTitle">Projects</div>
         <div>
           <div class="brand-title">LUMINOSITY</div>
           <div class="brand-subtitle">Project &amp; Financial Ledger</div>
@@ -314,6 +315,11 @@
             </div>
           </div>
         </div>
+
+        <!-- Mobile Overflow Menu Trigger (<= 768px) -->
+        <button type="button" class="m-only m-icon-btn" id="mobileMoreBtn" aria-label="More studio actions" aria-expanded="false" aria-haspopup="dialog" aria-controls="mobileMoreSheet">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+        </button>
 
         <!-- Shortcuts Help Button -->
         <button type="button" class="btn btn-sm btn-ghost" id="shortcutsBtn" aria-label="Keyboard shortcuts" title="Keyboard Shortcuts (?)">
@@ -1009,6 +1015,34 @@
     </button>
   </nav>
 
+  <!-- MOBILE MORE ACTIONS SHEET (<= 768px) -->
+  <div class="m-sheet" id="mobileMoreSheet" role="dialog" aria-modal="true" aria-labelledby="mobileMoreSheetTitle" hidden>
+    <div class="m-sheet-panel">
+      <div class="m-sheet-grab" aria-hidden="true"></div>
+      <div class="m-sheet-head">
+        <h2 class="m-sheet-title" id="mobileMoreSheetTitle">Studio actions</h2>
+        <button type="button" class="m-icon-btn" data-sheet-close aria-label="Close Studio actions">&times;</button>
+      </div>
+      <div class="m-sheet-handle" id="mobileMoreUserHandle" hidden></div>
+      <div class="m-sheet-body">
+        <button type="button" class="m-sheet-item" data-more-action="sound">
+          <span class="m-sheet-item-label">Sound effects</span>
+          <span class="m-sheet-item-meta" id="mobileMoreSoundState">On</span>
+        </button>
+        <button type="button" class="m-sheet-item" data-more-action="data">
+          <span class="m-sheet-item-label">Data &amp; Export Center</span>
+        </button>
+        <button type="button" class="m-sheet-item" data-more-action="logout">
+          <span class="m-sheet-item-label">Sign Out</span>
+        </button>
+        <button type="button" class="m-sheet-item is-danger" data-more-action="reset">
+          <span class="m-sheet-item-label">Reset All Data</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/luminosity/scripts/core/mobile-sheet.js"></script>
   <script src="/luminosity/scripts/tracker/state.js"></script>
   <script src="/luminosity/scripts/tracker/render.js"></script>
   <script src="/luminosity/scripts/tracker/modals.js"></script>

@@ -152,7 +152,19 @@
   });
 
   // ---- EVENT BINDINGS ----
-  dom.fabBtn.addEventListener('click', window.openNewProjectModal);
+  dom.fabBtn.addEventListener('click', () => {
+    if (
+      typeof T.isMobile === 'function' &&
+      T.isMobile() &&
+      state.currentView === 'clients' &&
+      T.clients &&
+      typeof T.clients.openClientModal === 'function'
+    ) {
+      T.clients.openClientModal(null);
+      return;
+    }
+    window.openNewProjectModal();
+  });
   $('#modalCloseBtn').addEventListener('click', closeDropletModal);
   $('#modalCancelBtn').addEventListener('click', closeDropletModal);
   $('#addExpenseItemBtn').addEventListener('click', () => addExpenseItemRow('', ''));

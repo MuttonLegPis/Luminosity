@@ -5,10 +5,13 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const vm = require('node:vm');
 const {
+  TRACKER_HTML,
   TRACKER_STATE_JS,
   TRACKER_RENDER_JS,
+  TRACKER_APP_JS,
   TRACKER_MOBILE_JS,
   runScripts
 } = require('../_paths.cjs');
@@ -165,6 +168,8 @@ function createMobileTrackerHarness(options) {
   T.state.projects = [];
   T.state.currentView = opts.initialView || 'table';
   T.clients = { renderClients() {} };
+  const toasts = [];
+  T.showToast = (msg, type) => { toasts.push({ msg, type }); };
   runScripts(ctx, [TRACKER_RENDER_JS, TRACKER_MOBILE_JS]);
 
   function clickTab(tabKey) {
@@ -189,7 +194,8 @@ function createMobileTrackerHarness(options) {
     clickTab,
     setMobile,
     getSlideToInvoiceCalls: () => slideToInvoiceCalls,
-    audioCues
+    audioCues,
+    toasts
   };
 }
 
@@ -246,4 +252,156 @@ test('desktop: currentView table activates #tableView, writes no tab attributes,
   for (const btn of h.tabButtons) {
     assert.equal(btn.getAttribute('aria-selected'), null, `desktop must not write aria-selected on ${btn.dataset.mobileTab}`);
   }
+});
+
+test('tracker.html wires mobileMoreBtn, mobile-sheet.js, and places mobileMoreSheet outside header', () => {
+  const html = fs.readFileSync(TRACKER_HTML, 'utf8');
+  assert.ok(html.includes('id="mobileMoreBtn"'), 'tracker.html must include #mobileMoreBtn');
+  assert.ok(html.includes('id="mobileMoreSheet"'), 'tracker.html must include #mobileMoreSheet');
+  assert.ok(html.includes('/luminosity/scripts/core/mobile-sheet.js'), 'tracker.html must load mobile-sheet.js');
+
+  const headerCloseIdx = html.indexOf('</header>');
+  const moreSheetIdx = html.indexOf('id="mobileMoreSheet"');
+  assert.ok(headerCloseIdx > -1 && moreSheetIdx > headerCloseIdx, '#mobileMoreSheet must appear after </header> at body level');
+});
+
+test('mobile: tapping cloud status pill when dot is offline shows the offline sentence toast', () => {
+  const h = createMobileTrackerHarness({ mobile: true, initialView: 'grid' });
+  const dot = h.document.getElementById('headerCloudDot');
+  const pill = h.document.getElementById('headerCloudStatus');
+  dot.classList.add('offline');
+
+  pill.dispatchEvent('click', { target: pill });
+
+  assert.equal(h.toasts.length, 1);
+  assert.equal(h.toasts[0].msg, 'Offline — changes saved locally. Reconnect to sync with cloud.');
+});
+
+test('FAB click opens client modal on mobile clients view, project modal on mobile grid and desktop', () => {
+  function runFabScenario(isMobileFlag, currentView) {
+    let fabClickHandler = null;
+    const fabBtnStub = {
+      addEventListener(type, fn) { if (type === 'click') fabClickHandler = fn; },
+      setAttribute() {},
+      removeAttribute() {},
+      classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+      style: {}
+    };
+    const stubEl = () => ({
+      value: '',
+      addEventListener() {},
+      setAttribute() {},
+      removeAttribute() {},
+      classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+      style: {},
+      textContent: '',
+      innerHTML: ''
+    });
+
+    const dom = new Proxy({
+      viewBtns: [],
+      fabBtn: fabBtnStub
+    }, {
+      get(target, prop) {
+        if (prop in target) return target[prop];
+        return stubEl();
+      }
+    });
+
+    const calls = { project: 0, clientArgs: [] };
+    const state = {
+      projects: [],
+      clients: [],
+      currentView,
+      lastListView: 'table',
+      editingId: '',
+      reminderPrefs: { leadDays: 3, dismissed: {} }
+    };
+
+    const T = {
+      state,
+      $: () => stubEl(),
+      $$: () => [],
+      initDom: () => {},
+      dom,
+      isMobile: () => isMobileFlag,
+      uid: () => 'prj_new',
+      HASH_TO_VIEW: {},
+      getDefaultViewForOrientation: () => 'table',
+      persistActiveView: () => {},
+      loadProjects: async () => {},
+      saveProject: async () => true,
+      saveProjects: async () => true,
+      loadClients: async () => {},
+      hydrateReminderPrefsFromCache: () => {},
+      loadReminderPrefs: async () => {},
+      getLocalTodayISO: () => '2026-12-30',
+      showToast: () => {},
+      clients: {
+        openClientModal(arg) { calls.clientArgs.push(arg); }
+      },
+      modals: {
+        closeDropletModal: () => {},
+        handleProjectClientSelectChange: () => {},
+        addExpenseItemRow: () => {},
+        getModalExpenseItems: () => [],
+        updateModalCalculations: () => {},
+        getModalStatus: () => 'upcoming',
+        setModalStatus: () => {},
+        renderPaymentsModal: () => {},
+        closeAllModalsInternal: () => {}
+      },
+      render: {
+        closeStatusFilterDropdown: () => {},
+        syncActiveViewUI: () => {},
+        renderAll: () => {}
+      }
+    };
+
+    const win = {
+      TrackerApp: T,
+      openNewProjectModal() { calls.project++; },
+      location: { search: '', pathname: '/luminosity/tracker', hash: '' },
+      history: { replaceState() {} },
+      addEventListener() {},
+      removeEventListener() {}
+    };
+    win.window = win;
+
+    const ctx = vm.createContext({
+      window: win,
+      document: {
+        addEventListener() {},
+        removeEventListener() {},
+        getElementById() { return null; },
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+        body: { classList: { add() {}, remove() {}, contains() { return false; } } }
+      },
+      navigator: { serviceWorker: { addEventListener() {} } },
+      localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+      sessionStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+      URLSearchParams,
+      console: { log() {}, warn() {}, error() {} },
+      setTimeout,
+      clearTimeout
+    });
+
+    runScripts(ctx, [TRACKER_APP_JS]);
+    assert.equal(typeof fabClickHandler, 'function', 'app.js must bind click handler to dom.fabBtn');
+    fabClickHandler();
+    return calls;
+  }
+
+  const mobileClients = runFabScenario(true, 'clients');
+  assert.deepEqual(mobileClients.clientArgs, [null]);
+  assert.equal(mobileClients.project, 0);
+
+  const mobileGrid = runFabScenario(true, 'grid');
+  assert.equal(mobileGrid.project, 1);
+  assert.equal(mobileGrid.clientArgs.length, 0);
+
+  const desktopClients = runFabScenario(false, 'clients');
+  assert.equal(desktopClients.project, 1);
+  assert.equal(desktopClients.clientArgs.length, 0);
 });
