@@ -266,12 +266,18 @@
         document.getElementById('btnNewInvoiceMain')?.addEventListener('click', startNewInvoice);
         document.getElementById('btnPrint')?.addEventListener('click', async () => {
           if (!N.isHydrated || isExportingPdf) return;
-          await N.saveCurrentInvoiceToHistory();
+          // D-11: an unchanged reprint keeps its id; a changed one is saved
+          // under a new id and the notice says so (excluded from print).
+          const idBefore = N.invoice.id;
+          await N.saveCurrentInvoiceToHistory({ reuseUnchanged: true });
+          if (N.invoice.id !== idBefore) N.showInvoiceNotice('Saved as #' + N.invoice.id);
           N.printInvoiceCleanly();
         });
         document.getElementById('btnExportPdf')?.addEventListener('click', async (e) => {
           if (!N.isHydrated || isExportingPdf) return;
-          await N.saveCurrentInvoiceToHistory();
+          const idBefore = N.invoice.id;
+          await N.saveCurrentInvoiceToHistory({ reuseUnchanged: true });
+          if (N.invoice.id !== idBefore) N.showInvoiceNotice('Saved as #' + N.invoice.id);
           await exportInvoiceAsPDF(N.invoice, e.target);
         });
       }

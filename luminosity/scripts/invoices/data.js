@@ -201,21 +201,55 @@
          saves cannot both read the same index and clobber each other. */
       let saveChain = Promise.resolve();
 
-      async function saveCurrentInvoiceToHistory() {
+      async function saveCurrentInvoiceToHistory(options) {
         // Capture the invoice now: switching invoices while a save is pending
         // must not write the pending save onto the other one.
         const inv = N.invoice;
-        const result = saveChain.then(() => writeInvoiceToHistory(inv));
+        const result = saveChain.then(() => writeInvoiceToHistory(inv, options));
         // A rejected save must not block later ones.
         saveChain = result.then(() => undefined, () => undefined);
         return result;
       }
 
-      async function writeInvoiceToHistory(inv) {
+      /* Content fingerprint for the unchanged-copy check (D-11): the fields a
+         reprint must match on. The id, idSeq and per-item metadata are left
+         out, and the fixed key order makes the string independent of how the
+         stored or merged objects happen to order their keys. */
+      function invoiceContent(inv) {
+        return JSON.stringify({
+          date: inv.date || '',
+          clientId: inv.clientId || '',
+          billName: inv.billName || '',
+          billCompany: inv.billCompany || '',
+          billPhone: inv.billPhone || '',
+          billEmail: inv.billEmail || '',
+          project: inv.project || '',
+          items: (inv.items || []).map(it => ({
+            description: (it && it.description) || '',
+            qty: String((it && it.qty) != null ? it.qty : ''),
+            price: String((it && it.price) != null ? it.price : '')
+          })),
+          discount: Number(inv.discount) || 0,
+          advance: Number(inv.advance) || 0
+        });
+      }
+
+      async function writeInvoiceToHistory(inv, options) {
         const cleanId = String(inv.id || '').trim();
         if (!cleanId) return false;
         inv.id = cleanId;
         let index = await getHistoryIndex();
+        const content = invoiceContent(inv);
+        // D-11: a reprint identical to its saved copy keeps its id and adds
+        // no entry.
+        if (options && options.reuseUnchanged && index.some(x => x.id === inv.id)) {
+          const raw = await N.storeGet('invoice:' + inv.id);
+          if (raw) {
+            try {
+              if (invoiceContent(JSON.parse(raw)) === content) return true;
+            } catch (e) { /* unreadable stored copy: save normally */ }
+          }
+        }
         // D-02: never replace an existing entry — an id already in history
         // gets a fresh one before anything is written.
         if (index.some(x => x.id === inv.id)) {
