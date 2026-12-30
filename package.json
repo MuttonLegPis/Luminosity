@@ -6,9 +6,14 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "npm run test:push && npm run test:site",
+    "test": "npm run test:push && npm run test:site && npm run test:core && npm run test:invoices && npm run test:tracker && npm run test:admin && npm run test:auth",
     "test:push": "node --test \"tests/push/*.test.cjs\"",
-    "test:site": "node --test \"tests/site/*.test.cjs\""
+    "test:site": "node --test \"tests/site/*.test.cjs\"",
+    "test:core": "node --test \"tests/core/*.test.cjs\"",
+    "test:invoices": "node --test \"tests/invoices/*.test.cjs\"",
+    "test:tracker": "node --test \"tests/tracker/*.test.cjs\"",
+    "test:admin": "node --test \"tests/admin/*.test.cjs\"",
+    "test:auth": "node --test \"tests/auth/*.test.cjs\""
   },
   "dependencies": {
     "web-push": "^3.6.7"

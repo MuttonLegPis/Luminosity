@@ -1,11 +1,13 @@
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const ROOT = path.join(__dirname, '..');
 const LUMINOSITY_DIR = path.join(ROOT, 'luminosity');
 
-module.exports = {
+const paths = {
   ROOT,
   LUMINOSITY_DIR,
   ROOT_INDEX_HTML: path.join(ROOT, 'index.html'),
@@ -24,7 +26,54 @@ module.exports = {
   PUSH_CLIENT_JS: path.join(LUMINOSITY_DIR, 'scripts', 'push', 'client.js'),
   PUSH_TRAY_STATE_JS: path.join(LUMINOSITY_DIR, 'scripts', 'push', 'tray-state.js'),
   TRACKER_STATE_JS: path.join(LUMINOSITY_DIR, 'scripts', 'tracker', 'state.js'),
+  TRACKER_RENDER_JS: path.join(LUMINOSITY_DIR, 'scripts', 'tracker', 'render.js'),
+  TRACKER_MODALS_JS: path.join(LUMINOSITY_DIR, 'scripts', 'tracker', 'modals.js'),
   TRACKER_REMINDERS_JS: path.join(LUMINOSITY_DIR, 'scripts', 'tracker', 'reminders.js'),
   TRACKER_APP_JS: path.join(LUMINOSITY_DIR, 'scripts', 'tracker', 'app.js'),
   INVOICES_APP_JS: path.join(LUMINOSITY_DIR, 'scripts', 'invoices', 'app.js')
+};
+
+// Per-domain load order (D-12): today's entry files only. Later split plans add
+// entries here and every test follows automatically.
+const DB_SCRIPTS = [paths.DB_JS];
+const INVOICES_SCRIPTS = [paths.INVOICES_APP_JS];
+const PUSH_CLIENT_SCRIPTS = [paths.PUSH_CLIENT_JS];
+const ADMIN_SCRIPTS = [paths.ADMIN_HTML];
+
+// Inline <script> content of an HTML page (tags without src), in document order.
+function inlineScriptSources(htmlPath) {
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  const sources = [];
+  const tagRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  let match;
+  while ((match = tagRe.exec(html)) !== null) {
+    if (!/\bsrc\s*=/i.test(match[1])) sources.push(match[2]);
+  }
+  return sources;
+}
+
+function sourceFor(file) {
+  return file.toLowerCase().endsWith('.html')
+    ? inlineScriptSources(file).join('\n')
+    : fs.readFileSync(file, 'utf8');
+}
+
+function readScripts(files) {
+  return files.map(sourceFor).join('\n');
+}
+
+function runScripts(context, files) {
+  for (const file of files) {
+    vm.runInContext(sourceFor(file), context, { filename: file });
+  }
+}
+
+module.exports = {
+  ...paths,
+  DB_SCRIPTS,
+  INVOICES_SCRIPTS,
+  PUSH_CLIENT_SCRIPTS,
+  ADMIN_SCRIPTS,
+  readScripts,
+  runScripts
 };
