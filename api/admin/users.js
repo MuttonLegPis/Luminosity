@@ -1,33 +1,12 @@
-// Vercel Serverless Function: Admin-secret-gated Studio User Provisioning API
-const crypto = require('crypto');
+// Vercel Serverless Function: Signed-session-cookie-gated Studio User Provisioning API
+'use strict';
+
+const { verifyAdminSessionCookie } = require('../_lib/admin-session');
 
 const STUDIO_ID_RE = /^[a-z0-9][a-z0-9_-]{1,31}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INTERNAL_EMAIL_DOMAIN = 'users.luminosity.internal';
 const PASSWORD_MIN_LEN_ERROR = 'Password must be at least 8 characters. Enter a longer password and try again.';
-
-function getHeader(req, targetName) {
-  const headers = (req && req.headers) || {};
-  const lowerTarget = String(targetName || '').toLowerCase();
-  for (const key of Object.keys(headers)) {
-    if (String(key).toLowerCase() === lowerTarget) {
-      const val = headers[key];
-      return Array.isArray(val) ? String(val[0] || '') : String(val || '');
-    }
-  }
-  return '';
-}
-
-function sha256Digest(value) {
-  return crypto.createHash('sha256').update(String(value), 'utf8').digest();
-}
-
-function isValidAdminSecret(provided, expected) {
-  if (typeof provided !== 'string' || !provided || typeof expected !== 'string' || !expected) {
-    return false;
-  }
-  return crypto.timingSafeEqual(sha256Digest(provided), sha256Digest(expected));
-}
 
 async function readJsonBody(req) {
   if (req && req.body !== undefined && req.body !== null) {
@@ -468,10 +447,10 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const providedSecret = getHeader(req, 'x-admin-secret');
-  if (!isValidAdminSecret(providedSecret, adminSecretKey)) {
+  const sessionCheck = verifyAdminSessionCookie(req, adminSecretKey);
+  if (!sessionCheck.valid) {
     return res.status(401).json({
-      error: 'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.'
+      error: 'Admin session expired or invalid. Unlock the admin console and try again.'
     });
   }
 

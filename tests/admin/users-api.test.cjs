@@ -9,6 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const usersHandler = require('../../api/admin/users');
+const { COOKIE_NAME, createAdminToken } = require('../../api/_lib/admin-session');
 
 const TEST_USER_UUID = '11111111-2222-4333-8444-555555555555';
 const CREATED_USER_UUID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
@@ -129,10 +130,15 @@ function usersEnv(overrides) {
   }, overrides || {});
 }
 
+function validCookieHeader(secret, options) {
+  const minted = createAdminToken(secret || FAKE_ADMIN_SECRET, options);
+  return `${COOKIE_NAME}=${minted.token}`;
+}
+
 function adminReq(method, overrides) {
   return Object.assign({
     method: method,
-    headers: { 'x-admin-secret': FAKE_ADMIN_SECRET }
+    headers: { cookie: validCookieHeader() }
   }, overrides || {});
 }
 
@@ -161,46 +167,60 @@ test('500 when any required admin env value is missing', async (t) => {
   assert.equal(spy.calls.length, 0);
 });
 
-test('401 before any upstream call for every method when the secret is wrong or missing', async (t) => {
+test('401 before any upstream call for every method when session cookie is missing, invalid, expired, wrong-key, or legacy x-admin-secret only', async (t) => {
   const applyEnv = makeEnvManager(t);
   const spy = createFetchSpy();
   stubFetch(t, spy);
   applyEnv(usersEnv());
 
+  const expiredCookie = validCookieHeader(FAKE_ADMIN_SECRET, {
+    nowSec: Math.floor(Date.now() / 1000) - 3600,
+    ttlSec: 60
+  });
+  const wrongKeyCookie = validCookieHeader('different-admin-secret');
+
+  const badHeaderSets = [
+    { label: 'missing cookie', headers: {} },
+    { label: 'tampered cookie', headers: { cookie: `${COOKIE_NAME}=forged.signature` } },
+    { label: 'expired cookie', headers: { cookie: expiredCookie } },
+    { label: 'wrong-key cookie', headers: { cookie: wrongKeyCookie } },
+    { label: 'raw x-admin-secret without cookie', headers: { 'x-admin-secret': FAKE_ADMIN_SECRET } }
+  ];
+
   for (const method of ['GET', 'POST', 'PATCH', 'DELETE']) {
-    for (const secret of ['not-the-secret', '']) {
+    for (const bad of badHeaderSets) {
       const res = createMockRes();
       await usersHandler({
         method: method,
-        headers: { 'x-admin-secret': secret }
+        headers: bad.headers
       }, res);
-      assert.equal(res._status, 401, `${method} with secret "${secret}"`);
-      assert.equal(res._body.error, 'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.');
+      assert.equal(res._status, 401, `${method} with ${bad.label}`);
+      assert.equal(res._body.error, 'Admin session expired or invalid. Unlock the admin console and try again.');
       assertNoStore(res);
     }
   }
-  // T-11-13: the secret gate answers before the request ever reaches upstream.
+  // T-11-13 / SECR-02: the cookie gate answers before the request ever reaches upstream.
   assert.equal(spy.calls.length, 0);
 });
 
-test('check order is env, then secret, then method', async (t) => {
+test('check order is env, then session cookie, then method', async (t) => {
   const applyEnv = makeEnvManager(t);
   const spy = createFetchSpy();
   stubFetch(t, spy);
 
-  // Env missing beats a wrong secret and a bad method.
+  // Env missing beats an invalid cookie and a bad method.
   applyEnv(usersEnv({ ADMIN_SECRET_KEY: undefined }));
   let res = createMockRes();
-  await usersHandler({ method: 'PUT', headers: { 'x-admin-secret': 'wrong' } }, res);
+  await usersHandler({ method: 'PUT', headers: { cookie: `${COOKIE_NAME}=bad.token` } }, res);
   assert.equal(res._status, 500);
 
-  // A wrong secret beats the method check.
+  // An invalid cookie beats the method check.
   applyEnv(usersEnv());
   res = createMockRes();
-  await usersHandler({ method: 'PUT', headers: { 'x-admin-secret': 'wrong' } }, res);
+  await usersHandler({ method: 'PUT', headers: { cookie: `${COOKIE_NAME}=bad.token` } }, res);
   assert.equal(res._status, 401);
 
-  // With env and secret valid, the method check finally runs.
+  // With env and signed cookie valid, the method check finally runs.
   res = createMockRes();
   await usersHandler(adminReq('PUT'), res);
   assert.equal(res._status, 405);
@@ -734,7 +754,7 @@ test('DELETE reads the userId from the query, the URL or the body', async (t) =>
   res = createMockRes();
   await usersHandler({
     method: 'DELETE',
-    headers: { 'x-admin-secret': FAKE_ADMIN_SECRET },
+    headers: { cookie: validCookieHeader() },
     url: `/api/admin/users?userId=${TEST_USER_UUID}`
   }, res);
   assert.equal(res._status, 200);
