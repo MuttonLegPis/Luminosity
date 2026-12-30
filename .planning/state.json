@@ -1,7 +1,7 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v0.1.2 — Subfolder Migration, Restructure, Landing Page & Polish (In Progress)",
+  "milestone": null,
   "phases": [
     {
       "number": "1",
@@ -52,12 +52,32 @@
       "number": "10",
       "name": "Root Landing Page & Documentation Rewrite",
       "status": "complete"
+    },
+    {
+      "number": "11",
+      "name": "Backup Purge, Test Safety Net & Module Splits",
+      "status": "complete"
+    },
+    {
+      "number": "12",
+      "name": "Invoicing Fixes",
+      "status": "pending"
+    },
+    {
+      "number": "13",
+      "name": "Security Hardening",
+      "status": "pending"
+    },
+    {
+      "number": "14",
+      "name": "App-Like Mobile Redesign",
+      "status": "pending"
     }
   ],
   "next": {
-    "command": "/gsd-new-milestone",
-    "label": "Start a new milestone",
-    "reason": "All phases complete — start a new milestone"
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step (plan phase 12)",
+    "reason": "Phase 2 of 4 — needs a plan"
   },
-  "updated_at": "2026-12-29T20:20:37.194Z"
+  "updated_at": "2026-12-30T07:39:12.509Z"
 }

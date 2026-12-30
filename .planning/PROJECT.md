@@ -2,7 +2,7 @@
 
 ## What This Is
 
-Luminosity is a static multi-page web application for creative/production studio management. The studio app lives under `luminosity/` (`luminavfilms.com/luminosity`): a login portal (`luminosity/index.html`), a project & financial ledger tracker (`luminosity/tracker.html`), an A4 PDF invoice generator (`luminosity/invoices.html`), domain-organized `luminosity/scripts/{core,push,tracker,invoices,vendor}`, `luminosity/styles/`, `luminosity/images/`, and a subfolder-scoped push-only Service Worker (`luminosity/sw.js`) + Web App Manifest (`luminosity/manifest.webmanifest`). Root `index.html` is a Luminav Films "Coming Soon" landing page with a discreet Studio Portal link; the admin provisioning console (`admin.html`) stays at root `/admin`. Vercel Serverless Functions live at root `api/` (`admin`, `auth`, `push`, `_lib`), backed by browser `localStorage`, Supabase PostgreSQL (`database/schema.sql`, `api/*`), and VAPID-authenticated Web Push notifications. Accounts are admin-provisioned with per-user data isolation via Supabase Auth and PostgreSQL Row-Level Security.
+Luminosity is a static multi-page web application for creative/production studio management. The studio app lives under `luminosity/` (`luminavfilms.com/luminosity`): a login portal (`luminosity/index.html`), a project & financial ledger tracker (`luminosity/tracker.html`), an A4 PDF invoice generator (`luminosity/invoices.html`), domain-organized `luminosity/scripts/{core,push,tracker,invoices,admin,vendor}`, `luminosity/styles/`, `luminosity/images/`, and a subfolder-scoped push-only Service Worker (`luminosity/sw.js`) + Web App Manifest (`luminosity/manifest.webmanifest`). Root `index.html` is a Luminav Films "Coming Soon" landing page with a discreet Studio Portal link; the admin provisioning console (`admin.html`) stays at root `/admin`. Vercel Serverless Functions live at root `api/` (`admin`, `auth`, `push`, `_lib`), backed by browser `localStorage`, Supabase PostgreSQL (`database/schema.sql`, `api/*`), and VAPID-authenticated Web Push notifications. Accounts are admin-provisioned with per-user data isolation via Supabase Auth and PostgreSQL Row-Level Security.
 
 ## Core Value
 
@@ -64,6 +64,10 @@ Each studio user can securely log in to manage their own projects, clients, paym
 - ✓ Push & KV tech debt closed: `replace_invoice_kv` preserving `push:prefs`/`reminders:prefs` across SQL RPC, `localStorage`, and PostgREST layers; passive `401` preserving `luminosity:pending_project_id`; warm-tab `notificationclick` no-reload with `!messaged` navigate fallback; one-time legacy root `/sw.js` cleanup (`DEBT-01`–`DEBT-04`) — v0.1.2 (Phase 9)
 - ✓ Root "Luminav Films — Coming Soon" landing page using Luminosity's obsidian/gold palette and fonts, CSS-only animations with reduced-motion support, discreet Studio Portal link to `/luminosity` (`LAND-01`, `LAND-02`) — v0.1.2 (Phase 10)
 - ✓ `README.md` rewritten to match the restructured repo: verified env-var table, idempotent SQL re-run steps, and automated doc guards (`DOCS-02`) — v0.1.2 (Phase 10)
+- ✓ Client-data purge: `backups/` and `Exported JSONs/` untracked, gitignored, deploy-excluded, and removed from every published branch and tag — hash-verified local copies kept, per-ref `--force-with-lease` push only after the user's verbatim confirmation (`SECR-01`) — v0.1.3 (Phase 11)
+- ✓ Secret-file hygiene guard: automated test proves env/client-data files stay gitignored and excluded from deploys (`SECR-06`) — v0.1.3 (Phase 11)
+- ✓ Characterization test safety net written before refactors: seven `npm test` suites pin `db.js` sync/pending-deletes/migration/RPC-errors, invoice money math/IDs/settings, tracker state/render/handoff, and the admin console + `api/admin/users.js` + `api/auth/*` contracts; current defects PINNED for Phases 12–14 (`TEST-01`–`TEST-04`) — v0.1.3 (Phase 11)
+- ✓ Module splits with unchanged public surfaces: `db.js`, `invoices/app.js` and `push/client.js` split by responsibility behind facade/entry files; `admin.html` externalized to `luminosity/styles/admin.css` + `luminosity/scripts/admin/{state,users,app}.js` with zero inline content; push-only SW contract test-locked (`DEBT-05`–`DEBT-09`) — v0.1.3 (Phase 11)
 
 ### Active
 
@@ -81,7 +85,7 @@ v0.1.3 scope — see `.planning/REQUIREMENTS.md`.
 
 - **Shipped Architecture (v0.1.1):** Zero-build static HTML5/CSS3/ES6+ vanilla JS multi-page application (~27.7k LOC across HTML/CSS/JS/SQL/tests) deployed on Vercel (`vercel.json`) with Node.js serverless endpoints (`api/config.js`, `api/auth/*.js`, `api/admin/users.js`, `api/push/{subscriptions,preferences,test,dispatch}.js`), CommonJS `web-push@^3.6.7`, Supabase PostgreSQL + Auth + Realtime (`supabase-schema.sql`), root push-only Service Worker (`sw.js`), Web App Manifest (`manifest.webmanifest`), vendored `html2pdf.bundle.min.js` + SRI fallback, Web Audio UI synthesizer (`assets/js/audio.js`), and 102 automated Node tests (`npm run test:push`).
 - **Hardening & Multi-User State:** Server-verified Studio User ID login, `admin.html` provisioning (`ADMIN_SECRET_KEY`), per-user `auth.uid() = user_id` RLS + transactional RPCs, per-user `localStorage` namespacing, zero inline `on*=` handlers, CSP/HSTS/SRI headers, SSRF/open-redirect-hardened Web Push endpoints and Service Worker, and timing-safe `CRON_SECRET` scheduled dispatch.
-- **Tech Debt Status:** All 3 v0.1.1 push/KV tech-debt items closed in v0.1.2 Phase 9 (`DEBT-01`–`DEBT-04`).
+- **Tech Debt Status:** All 3 v0.1.1 push/KV tech-debt items closed in v0.1.2 Phase 9 (`DEBT-01`–`DEBT-04`); v0.1.3 Phase 11 closed `DEBT-05`–`DEBT-09` (module splits + admin extraction) behind a 278-test characterization net.
 
 ## Constraints
 
@@ -110,6 +114,9 @@ v0.1.3 scope — see `.planning/REQUIREMENTS.md`.
 | Shared `tests/_paths.cjs` registry + `PROTECTED_KV_KEYS` | Centralize path lookups for contract tests and protect `push:prefs`/`reminders:prefs` across SQL RPC, localStorage, and PostgREST layers | ✓ Good — D-01…D-07 contract tests, passive-401-only `preservePendingProject` (v0.1.2 Phases 8–9) |
 | One-time legacy root `/sw.js` cleanup + `!messaged` click guard | Remove the obsolete root Service Worker safely and avoid unnecessary Tracker reloads on warm-tab notification clicks | ✓ Good — strict `getRegistration('/luminosity/')` + one-time `cleanupLegacyRootServiceWorker`; `notificationclick` never reloads a live client (v0.1.2 Phase 9) |
 | CSS-only landing page with a11y guards | Deliver the "Coming Soon" landing page without animation dependencies, respecting reduced-motion preferences | ✓ Good — obsidian/gold palette, discreet Studio Portal link, `tests/site/landing.test.cjs` + `tests/site/readme.test.cjs` guards (`npm run test:site`) (v0.1.2 Phase 10) |
+| Gated history purge + per-ref `--force-with-lease` push | Client backup JSONs had to leave published git history without destroying local copies or clobbering remote refs | ✓ Good — scratch-repo `filter-branch` rewrite, hash-verified safety copies outside the repo, fresh-clone remote verification, push only after the verbatim user gate reply; GitHub-side residual cleanup handed to the user (`SECR-01`, v0.1.3 Phase 11) |
+| Characterization tests before any split | Refactoring 2k-line files without behavior pins risks silent regressions | ✓ Good — seven-suite net pins behavior first; `PINNED:` markers register current defects for Phases 12–14 instead of fixing them inside the safety-net phase (`TEST-01`–`TEST-04`, v0.1.3 Phase 11) |
+| Verbatim module splits behind unchanged window globals | Pay down file-size debt with zero behavior or API change | ✓ Good — code moved by exact line ranges with reference + line-preservation checks; namespace facades (`StudioDBInternal` / `InvoiceStudio` / `LuminosityPushInternal` / `LuminosityAdmin`); `admin.html` zero inline content (`DEBT-05`–`DEBT-09`, v0.1.3 Phase 11) |
 
 ## Evolution
 
@@ -129,4 +136,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-30 — v0.1.3 milestone started*
+*Last updated: 2026-12-30 — Phase 11 complete (v0.1.3 transition)*
