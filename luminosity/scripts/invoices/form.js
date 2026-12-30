@@ -312,7 +312,8 @@
           renderPreview();
         });
         bindClick('btnSaveInvoice', async () => {
-          if (!N.isHydrated) return;
+          const btn = document.getElementById('btnSaveInvoice');
+          if (!N.isHydrated || !btn || btn.disabled) return;
           const cleanId = String(N.invoice.id || '').trim();
           if (!cleanId) {
             flashButton('btnSaveInvoice', 'ID Required');
@@ -320,11 +321,20 @@
             return;
           }
           N.invoice.id = cleanId;
-          const ok = await N.saveCurrentInvoiceToHistory();
-          if (ok && window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
-            window.LuminosityAudio.play('save');
+          btn.disabled = true;
+          try {
+            const ok = await N.saveCurrentInvoiceToHistory();
+            const newId = String(N.invoice.id || '').trim();
+            if (ok && window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+              window.LuminosityAudio.play('save');
+            }
+            // D-03: name the new number when the save reassigned it.
+            let label = ok ? 'Saved' : 'Saved Locally';
+            if (newId && newId !== cleanId) label += ' as #' + newId;
+            flashButton('btnSaveInvoice', label);
+          } finally {
+            btn.disabled = false;
           }
-          flashButton('btnSaveInvoice', ok ? 'Saved' : 'Saved Locally');
         });
         bindClick('btnResetForm', N.startNewInvoice);
       }
@@ -522,9 +532,11 @@
 
       function flashButton(id, text) {
         const btn = document.getElementById(id);
-        const original = btn.textContent;
+        // Remember the original once, so a second flash inside the window
+        // cannot freeze the flashed text as its restore target.
+        if (btn.dataset.label === undefined) btn.dataset.label = btn.textContent;
         btn.textContent = text;
-        setTimeout(() => { btn.textContent = original; }, 1400);
+        setTimeout(() => { btn.textContent = btn.dataset.label; }, 1400);
       }
 
       /* Namespace exports for the other invoice files. draftSaveTimer and

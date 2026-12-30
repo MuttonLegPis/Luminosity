@@ -197,29 +197,52 @@
         try { return JSON.parse(raw); } catch (e) { return []; }
       }
 
+      /* Saves run one after another on a page-level chain, so two overlapping
+         saves cannot both read the same index and clobber each other. */
+      let saveChain = Promise.resolve();
+
       async function saveCurrentInvoiceToHistory() {
-        const cleanId = String(N.invoice.id || '').trim();
+        // Capture the invoice now: switching invoices while a save is pending
+        // must not write the pending save onto the other one.
+        const inv = N.invoice;
+        const result = saveChain.then(() => writeInvoiceToHistory(inv));
+        // A rejected save must not block later ones.
+        saveChain = result.then(() => undefined, () => undefined);
+        return result;
+      }
+
+      async function writeInvoiceToHistory(inv) {
+        const cleanId = String(inv.id || '').trim();
         if (!cleanId) return false;
-        N.invoice.id = cleanId;
-        let subtotal = N.invoice.items.reduce((sum, it) => sum + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
-        let discount = Number(N.invoice.discount) || 0;
-        let advance = Number(N.invoice.advance) || 0;
+        inv.id = cleanId;
+        let index = await getHistoryIndex();
+        // D-02: never replace an existing entry — an id already in history
+        // gets a fresh one before anything is written.
+        if (index.some(x => x.id === inv.id)) {
+          inv.id = await N.generateInvoiceId(inv.date, inv);
+          if (inv === N.invoice) {
+            const inp = document.getElementById('invoiceIdInput');
+            if (inp) inp.value = inv.id;
+            N.renderPreview();
+          }
+        }
+        let subtotal = inv.items.reduce((sum, it) => sum + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
+        let discount = Number(inv.discount) || 0;
+        let advance = Number(inv.advance) || 0;
         const total = subtotal - discount - advance;
         const summary = {
-          id: N.invoice.id,
-          dateIso: N.invoice.date,
-          dateDisplay: N.formatDisplayDate(N.invoice.date),
-          billName: N.invoice.billName || '(no client name)',
-          project: N.invoice.project || '',
+          id: inv.id,
+          dateIso: inv.date,
+          dateDisplay: N.formatDisplayDate(inv.date),
+          billName: inv.billName || '(no client name)',
+          project: inv.project || '',
           total: total,
           savedAt: Date.now()
         };
-        if (N.invoice.idSeq && N.invoice.idSeq.id === N.invoice.id) {
-          summary.seq = N.invoice.idSeq.seq;
-          summary.seqMonth = N.invoice.idSeq.month;
+        if (inv.idSeq && inv.idSeq.id === inv.id) {
+          summary.seq = inv.idSeq.seq;
+          summary.seqMonth = inv.idSeq.month;
         }
-        let index = await getHistoryIndex();
-        index = index.filter(x => x.id !== N.invoice.id);
         index.unshift(summary);
         const MAX_HISTORY = 500;
         if (index.length > MAX_HISTORY) {
@@ -230,14 +253,14 @@
           }
         }
         const histStr = JSON.stringify(index);
-        const invStr = JSON.stringify(N.invoice);
+        const invStr = JSON.stringify(inv);
         const histOk = await N.storeSet('invoice-history', histStr);
-        const invOk = await N.storeSet('invoice:' + N.invoice.id, invStr);
+        const invOk = await N.storeSet('invoice:' + inv.id, invStr);
         await updateSidebarSummary();
         const savedOk = Boolean(histOk && invOk);
         const savedLocally = savedOk || (
           N.ensureLocalStoreValue('invoice-history', histStr) &&
-          N.ensureLocalStoreValue('invoice:' + N.invoice.id, invStr)
+          N.ensureLocalStoreValue('invoice:' + inv.id, invStr)
         );
         if (savedLocally) {
           await N.persistInvoiceDraft();
