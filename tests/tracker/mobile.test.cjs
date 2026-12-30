@@ -6,8 +6,10 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const vm = require('node:vm');
 const {
+  LUMINOSITY_DIR,
   TRACKER_HTML,
   TRACKER_STATE_JS,
   TRACKER_RENDER_JS,
@@ -16,6 +18,8 @@ const {
   TRACKER_MOBILE_JS,
   runScripts
 } = require('../_paths.cjs');
+
+const TRACKER_CLIENTS_JS = path.join(LUMINOSITY_DIR, 'scripts', 'tracker', 'clients.js');
 
 function createElementStub(tag, opts) {
   const o = opts || {};
@@ -510,4 +514,83 @@ test('mobileSortSelect choosing payment:desc updates state.sortColumn and state.
 
   assert.equal(h.T.state.sortColumn, 'payment');
   assert.equal(h.T.state.sortDirection, 'desc');
+});
+
+function createMobileClientsHarness(mobile) {
+  const h = createMobileTrackerHarness({ mobile, initialView: 'clients' });
+  const ctx = vm.createContext({
+    window: h.window,
+    document: h.document,
+    console: { log() {}, warn() {}, error() {} }
+  });
+  runScripts(ctx, [TRACKER_CLIENTS_JS]);
+  return h;
+}
+
+test('mobile client card sums linked project fees into billed total formatted by fmtMoney', () => {
+  const h = createMobileClientsHarness(true);
+  h.T.state.clients = [{ id: 'cli_1', name: 'Prism Studio', company: 'Prism LLC', phone: '+91 98765 43210', email: 'hello@prism.co' }];
+  h.T.state.projects = [
+    { id: 'prj_1', clientId: 'cli_1', payment: 100 },
+    { id: 'prj_2', clientId: 'cli_1', payment: 250 },
+    { id: 'prj_3', clientId: 'cli_other', payment: 999 }
+  ];
+
+  h.T.clients.renderClients();
+  const html = h.document.getElementById('clientsGrid').innerHTML;
+
+  assert.ok(html.includes('m-card'), 'mobile client card must carry m-card class');
+  assert.ok(html.includes('2 projects'), 'mobile client card must show linked project count');
+  assert.ok(html.includes(h.T.fmtMoney(350)), 'mobile client card must show billed total formatted from 350');
+  assert.ok(html.includes('href="tel:+919876543210"'), 'tel: href must strip non-digit/non-plus chars');
+  assert.ok(html.includes('href="mailto:hello@prism.co"'), 'mailto: href must keep @ readable');
+  assert.ok(html.includes('data-action="open-client-menu"'), 'mobile client card must include overflow menu button');
+  assert.ok(html.includes('data-action="edit-client"'), 'mobile client card must include Edit Client button');
+  assert.ok(html.includes('data-action="delete-client"'), 'mobile client card must include Delete Client button');
+});
+
+test('mobile client card encodes mailto href so injected query parameters contain no literal ?', () => {
+  const h = createMobileClientsHarness(true);
+  h.T.state.clients = [{ id: 'cli_2', name: 'Injected', email: 'a@b.co?bcc=x@y.co' }];
+  h.T.state.projects = [];
+
+  h.T.clients.renderClients();
+  const html = h.document.getElementById('clientsGrid').innerHTML;
+  const match = html.match(/href="(mailto:[^"]+)"/);
+
+  assert.ok(match, 'mailto href must be present');
+  assert.ok(!match[1].includes('?'), `mailto href must not contain literal ?: got ${match[1]}`);
+  assert.ok(match[1].includes('a@b.co%3Fbcc%3Dx@y.co'), 'mailto href must percent-encode ? and = while keeping @');
+});
+
+test('mobile client card omits tel: and mailto: links when phone and email are absent', () => {
+  const h = createMobileClientsHarness(true);
+  h.T.state.clients = [{ id: 'cli_3', name: 'Minimal Client', company: '', phone: '', email: '' }];
+  h.T.state.projects = [];
+
+  h.T.clients.renderClients();
+  const html = h.document.getElementById('clientsGrid').innerHTML;
+
+  assert.ok(!html.includes('tel:'), 'must not render tel: link when phone is absent');
+  assert.ok(!html.includes('mailto:'), 'must not render mailto: link when email is absent');
+  assert.ok(!html.includes('m-client-chips'), 'must omit chip wrapper when no contact chips exist');
+  assert.ok(!html.includes('m-client-company'), 'must omit company line when company is empty');
+});
+
+test('mobile client card and confirmDeleteClient escape markup payloads in client name', () => {
+  const h = createMobileClientsHarness(true);
+  const evilName = 'Evil"><img src=x>';
+  h.T.state.clients = [{ id: 'cli_4', name: evilName }];
+  h.T.state.projects = [];
+
+  h.T.clients.renderClients();
+  const cardHtml = h.document.getElementById('clientsGrid').innerHTML;
+  assert.ok(!cardHtml.includes('<img src=x>'), 'raw markup must not appear in mobile client card');
+  assert.ok(cardHtml.includes('Evil&quot;&gt;&lt;img src=x&gt;'), 'escaped client name must appear in mobile client card');
+
+  h.T.clients.confirmDeleteClient('cli_4');
+  const confirmHtml = h.document.getElementById('confirmMessage').innerHTML;
+  assert.ok(!confirmHtml.includes('<img src=x>'), 'raw markup must not appear in confirmDeleteClient message');
+  assert.ok(confirmHtml.includes('Evil&quot;&gt;&lt;img src=x&gt;'), 'escaped client name must appear in confirmDeleteClient message');
+  assert.ok(confirmHtml.includes('Linked projects remain intact.'), 'mobile delete client copy must match UI contract');
 });

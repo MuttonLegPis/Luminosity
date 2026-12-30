@@ -18,6 +18,7 @@
     CLIENTS_STORAGE_KEY,
     clientUid,
     escapeHTML,
+    fmtMoney,
     getClientById,
     getClientUsageCounts,
     getFilteredClients,
@@ -52,7 +53,63 @@
     }
   }
 
+  function getClientBilledTotal(clientId) {
+    if (!clientId || !Array.isArray(state.projects)) return 0;
+    return state.projects.reduce((sum, p) => {
+      if (p && p.clientId === clientId) {
+        return sum + (Number(p.payment) || 0);
+      }
+      return sum;
+    }, 0);
+  }
+
+  function renderClientMobileCard(c) {
+    const safeId = escapeHTML(c.id || '');
+    const rawName = c.name || 'Unnamed Client';
+    const safeName = escapeHTML(rawName);
+    const companyText = String(c.company || '').trim();
+    const emailText = String(c.email || '').trim();
+    const phoneText = String(c.phone || '').trim();
+
+    const { projectCount } = getClientUsageCounts(c.id);
+    const projectLabel = projectCount === 1 ? '1 project' : `${projectCount} projects`;
+    const billedTotal = getClientBilledTotal(c.id);
+    const fmt = typeof fmtMoney === 'function' ? fmtMoney : (n) => String(n);
+    const billedFormatted = fmt(billedTotal);
+
+    const telDigits = phoneText.replace(/[^0-9+]/g, '');
+    const telChip = telDigits
+      ? `<a class="m-contact-chip" href="tel:${escapeHTML(telDigits)}">${ICONS.phone}<span>${escapeHTML(phoneText)}</span></a>`
+      : '';
+    const mailtoAddr = emailText ? encodeURIComponent(emailText).replace(/%40/g, '@') : '';
+    const mailChip = mailtoAddr
+      ? `<a class="m-contact-chip" href="mailto:${escapeHTML(mailtoAddr)}">${ICONS.mail}<span>${escapeHTML(emailText)}</span></a>`
+      : '';
+    const chipsHTML = (telChip || mailChip)
+      ? `<div class="m-client-chips">${telChip}${mailChip}</div>`
+      : '';
+
+    return `<article class="client-card m-card" data-client-id="${safeId}">
+      <div class="m-card-head">
+        <h3 class="client-name m-client-name">${safeName}</h3>
+        <button type="button" class="m-icon-btn m-card-more-btn" data-action="open-client-menu" data-client-id="${safeId}" aria-label="More actions for ${safeName}" aria-expanded="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+        </button>
+      </div>
+      ${companyText ? `<div class="m-client-company">${escapeHTML(companyText)}</div>` : ''}
+      <div class="m-client-stats">${escapeHTML(projectLabel)} • ${escapeHTML(billedFormatted)} billed</div>
+      ${chipsHTML}
+      <div class="m-card-actions">
+        <button type="button" class="btn m-card-btn" data-action="edit-client" data-client-id="${safeId}">${ICONS.edit} Edit Client</button>
+        <button type="button" class="btn m-card-btn btn-danger" data-action="delete-client" data-client-id="${safeId}">${ICONS.trash} Delete Client</button>
+      </div>
+    </article>`;
+  }
+
   function renderClientCard(c) {
+    if (typeof T.isMobile === 'function' && T.isMobile()) {
+      return renderClientMobileCard(c);
+    }
     const safeId = escapeHTML(c.id || '');
     const rawName = c.name || 'Unnamed Client';
     const safeName = escapeHTML(rawName);
@@ -110,10 +167,20 @@
     if (!dom.clientsGrid) return;
 
     if (!filtered.length) {
-      const emptyHeading = totalCount === 0 ? 'No clients saved yet' : 'No matching clients';
-      const emptyBody = totalCount === 0
-        ? 'Click "+ Add Client" above to save your first client profile for one-click linking across projects and invoices.'
-        : 'Try clearing your search query or add a new client profile.';
+      const mobile = typeof T.isMobile === 'function' && T.isMobile();
+      let emptyHeading;
+      let emptyBody;
+      if (mobile) {
+        emptyHeading = totalCount === 0 ? 'No clients yet' : 'No matching clients';
+        emptyBody = totalCount === 0
+          ? 'Tap + to add a studio client with contact details and billing history.'
+          : 'Try clearing your search query to view all clients.';
+      } else {
+        emptyHeading = totalCount === 0 ? 'No clients saved yet' : 'No matching clients';
+        emptyBody = totalCount === 0
+          ? 'Click "+ Add Client" above to save your first client profile for one-click linking across projects and invoices.'
+          : 'Try clearing your search query or add a new client profile.';
+      }
       dom.clientsGrid.innerHTML = `<div class="empty-state client-empty-state" style="grid-column:1/-1;">
         <div class="empty-icon">${ICONS.user}</div>
         <div class="empty-title">${emptyHeading}</div>
@@ -267,9 +334,12 @@
 
     const safeId = escapeHTML(c.id);
     const safeName = escapeHTML(c.name || '');
+    const mobile = typeof T.isMobile === 'function' && T.isMobile();
 
     dom.confirmTitle.textContent = 'Delete Client';
-    dom.confirmMessage.innerHTML = `<p>Delete client &ldquo;${safeName}&rdquo;? Linked projects and invoices will keep their saved text details, but the client link will be removed. This action cannot be undone.</p>`;
+    dom.confirmMessage.innerHTML = mobile
+      ? `<p>Remove &ldquo;${safeName}&rdquo; from your client directory? Linked projects remain intact.</p>`
+      : `<p>Delete client &ldquo;${safeName}&rdquo;? Linked projects and invoices will keep their saved text details, but the client link will be removed. This action cannot be undone.</p>`;
     dom.confirmButtons.innerHTML = `
       <button type="button" class="btn btn-ghost" data-action="close-all-modals">Keep Client</button>
       <button type="button" class="btn btn-danger" data-action="execute-delete-client" data-client-id="${safeId}">Delete Client</button>
@@ -373,6 +443,8 @@
 
   T.clients = {
     renderClients,
+    renderClientCard,
+    renderClientMobileCard,
     openClientModal,
     closeClientModal,
     handleClientFormSubmit,

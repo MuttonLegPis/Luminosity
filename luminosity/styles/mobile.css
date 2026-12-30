@@ -1141,6 +1141,123 @@
     min-width: 0;
   }
 
+  /* ---- TRACKER CLIENTS TAB TOOLBAR & CARDS ---- */
+  body.page-tracker .clients-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  body.page-tracker .clients-toolbar-left {
+    justify-content: flex-start;
+  }
+
+  body.page-tracker .clients-heading,
+  body.page-tracker #addClientBtn {
+    display: none;
+  }
+
+  body.page-tracker .clients-toolbar-right {
+    width: 100%;
+  }
+
+  body.page-tracker .client-search-wrapper {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  body.page-tracker #clientSearchInput {
+    min-height: 48px;
+    font-size: 16px;
+    border-radius: 12px;
+    padding: 12px 36px 12px 36px;
+    background: var(--m-surface);
+  }
+
+  body.page-tracker .clients-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  body.page-tracker .client-card.m-card {
+    padding: 16px;
+    gap: 12px;
+    border-radius: 12px;
+    background: var(--m-surface);
+    border: 1px solid var(--m-line);
+    transform: none;
+    box-shadow: none;
+  }
+
+  body.page-tracker .client-card.m-card:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
+  body.page-tracker .m-client-name {
+    margin: 0;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--m-text);
+    overflow-wrap: anywhere;
+  }
+
+  body.page-tracker .m-client-company {
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--m-text-2);
+    overflow-wrap: anywhere;
+  }
+
+  body.page-tracker .m-client-stats {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.33;
+    color: var(--m-text-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  body.page-tracker .m-client-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  body.page-tracker .m-contact-chip {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--m-elevated);
+    border: 1px solid var(--m-line);
+    color: var(--m-text);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  body.page-tracker .m-contact-chip svg {
+    flex-shrink: 0;
+  }
+
+  body.page-tracker .m-card-btn.btn-danger {
+    color: var(--m-danger);
+    border-color: rgba(192, 85, 74, 0.45);
+    background: rgba(192, 85, 74, 0.1);
+  }
+
   /* ---- TOASTS ABOVE TAB BAR (z: 200) ---- */
   body.page-tracker .toast-container {
     left: 16px;

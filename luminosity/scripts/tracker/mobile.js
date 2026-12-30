@@ -446,6 +446,34 @@
     }
   }
 
+  function openClientCardMenu(clientId, opener) {
+    if (!cardSheet || !cardSheetBody) return;
+    const client = typeof T.getClientById === 'function' ? T.getClientById(clientId) : null;
+    activeCardTarget = { type: 'client', id: clientId };
+    if (cardSheetTitle) {
+      cardSheetTitle.textContent = (client && client.name) ? String(client.name) : 'Client actions';
+    }
+    cardSheetBody.innerHTML = `<button type="button" class="m-sheet-item" data-card-action="create-project-for-client">
+        <span class="m-sheet-item-label">Create Project</span>
+      </button>`;
+    if (window.LuminosityMobileSheet && typeof window.LuminosityMobileSheet.open === 'function') {
+      window.LuminosityMobileSheet.open(cardSheet, { opener });
+    }
+  }
+
+  const clientsGrid = $('#clientsGrid');
+  if (clientsGrid && typeof clientsGrid.addEventListener === 'function') {
+    clientsGrid.addEventListener('click', (e) => {
+      if (!T.isMobile()) return;
+      const menuBtn = e && e.target && typeof e.target.closest === 'function'
+        ? e.target.closest('[data-action="open-client-menu"]')
+        : null;
+      if (menuBtn && menuBtn.dataset && menuBtn.dataset.clientId) {
+        openClientCardMenu(menuBtn.dataset.clientId, menuBtn);
+      }
+    });
+  }
+
   const gridView = $('#gridView');
   if (gridView && typeof gridView.addEventListener === 'function') {
     gridView.addEventListener('click', (e) => {
