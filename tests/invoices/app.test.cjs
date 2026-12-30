@@ -782,6 +782,87 @@ test('button label returns to its original text after two flashes within 1400ms'
   assert.equal(btn.textContent, 'Save Invoice', 'label restored from the stored original');
 });
 
+test('print twice on an unchanged invoice keeps one entry and the same id', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  const id = h.el('invoiceIdInput').value;
+  h.el('btnPrint').dispatch('click', { target: h.el('btnPrint') });
+  await h.drain();
+  assert.equal(h.kvJson('invoice-history').length, 1, 'first print saves the invoice');
+  h.el('btnPrint').dispatch('click', { target: h.el('btnPrint') });
+  await h.drain();
+  const history = h.kvJson('invoice-history');
+  assert.equal(history.length, 1, 'second print of the unchanged invoice adds nothing');
+  assert.equal(history[0].id, id, 'same id');
+  assert.equal(h.el('invoiceIdInput').value, id, 'id field unchanged');
+  assert.equal(h.printCalls.length, 2, 'both prints reached the printer');
+});
+
+test('edit then print saves under a new id and shows the Saved as notice', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  const firstId = h.el('invoiceIdInput').value;
+  h.el('btnPrint').dispatch('click', { target: h.el('btnPrint') });
+  await h.drain();
+  setField(h, 'billName', 'Edited Client');
+  h.el('btnPrint').dispatch('click', { target: h.el('btnPrint') });
+  await h.drain();
+  const history = h.kvJson('invoice-history');
+  assert.equal(history.length, 2, 'the edited invoice is saved again');
+  assert.notEqual(history[0].id, firstId, 'under a new id');
+  assert.equal(history[1].id, firstId, 'first entry kept');
+  assert.equal(h.el('invoiceIdInput').value, history[0].id, 'field shows the new id');
+  assert.equal(h.el('invoiceStatusNotice').textContent, 'Saved as #' + history[0].id, 'notice names the new id');
+});
+
+test('loaded invoice exports under its own id without a new entry', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  const originalId = h.el('invoiceIdInput').value;
+  setField(h, 'billName', 'Loaded Client');
+  h.el('btnSaveInvoice').dispatch('click', { target: h.el('btnSaveInvoice') });
+  await h.drain();
+
+  // Load the saved invoice back from the Database view.
+  const search = h.el('dbSearch');
+  search.value = 'Loaded';
+  search.dispatch('input', { target: search });
+  await h.drain();
+  const loadBtn = h.el('dbTableBody').querySelectorAll('[data-load]')[0];
+  assert.ok(loadBtn, 'load button rendered');
+  loadBtn.dispatch('click', { target: loadBtn });
+  await h.drain();
+  assert.equal(h.el('invoiceIdInput').value, originalId, 'load keeps the stored id');
+
+  // Export PDF: identical to the saved copy, so no new entry and its own id.
+  let capturedOpts = null;
+  h.window.html2pdf = function () {
+    return {
+      set(opts) { capturedOpts = opts; return { from: () => ({ save: () => Promise.resolve() }) }; }
+    };
+  };
+  h.el('btnExportPdf').dispatch('click', { target: h.el('btnExportPdf') });
+  await h.drain(10);
+  assert.ok(h.timers.fireMatching(80), 'export delay timer fired');
+  await h.drain(20);
+  assert.ok(capturedOpts, 'html2pdf().set() invoked');
+  assert.equal(capturedOpts.filename, `${originalId} - Loaded Client.pdf`, 'exports under its own id');
+  assert.equal(h.kvJson('invoice-history').length, 1, 'no new entry for the unchanged copy');
+});
+
+test('print queued behind an unfinished save produces one entry', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  const id = h.el('invoiceIdInput').value;
+  h.el('btnSaveInvoice').dispatch('click', { target: h.el('btnSaveInvoice') });
+  h.el('btnPrint').dispatch('click', { target: h.el('btnPrint') });
+  await h.drain();
+  const history = h.kvJson('invoice-history');
+  assert.equal(history.length, 1, 'save and print together produce one entry');
+  assert.equal(history[0].id, id, 'under the current id');
+  assert.equal(h.printCalls.length, 1, 'the print still ran');
+});
+
 test('history is newest-first and drops entries past 500 with storeDelete', async () => {
   const seed = {};
   const entries = [];
