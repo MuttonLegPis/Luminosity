@@ -391,10 +391,12 @@
       }
 
       let invoiceNoticeTimer = null;
-      function showInvoiceNotice(message, variant) {
+      function showInvoiceNotice(message, variant, sticky) {
         const noticeEl = document.getElementById('invoiceStatusNotice');
         if (!noticeEl) return;
         clearTimeout(invoiceNoticeTimer);
+        invoiceNoticeTimer = null;
+        // Assigning textContent also drops any close button from a previous notice.
         noticeEl.textContent = String(message || '');
         if (noticeEl.classList) {
           noticeEl.classList.remove('is-error', 'is-warning');
@@ -402,7 +404,16 @@
           else if (variant === 'warning') noticeEl.classList.add('is-warning');
         }
         noticeEl.hidden = !message;
-        if (message) {
+        if (message && sticky) {
+          // INV-05: the corrupt-handoff notice stays until dismissed.
+          const closeBtn = document.createElement('button');
+          closeBtn.type = 'button';
+          closeBtn.className = 'toast-close';
+          closeBtn.setAttribute('aria-label', 'Dismiss notice');
+          closeBtn.textContent = '×';
+          closeBtn.addEventListener('click', () => { noticeEl.hidden = true; });
+          noticeEl.prepend(closeBtn);
+        } else if (message) {
           invoiceNoticeTimer = setTimeout(() => {
             noticeEl.hidden = true;
           }, 5500);

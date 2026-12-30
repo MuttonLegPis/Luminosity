@@ -1541,11 +1541,29 @@
     .invoice-toast[hidden] {
       display: none;
     }
+    .invoice-toast .toast-close {
+      float: right;
+      margin: -2px -4px 0 8px;
+      padding: 0;
+      min-width: 32px;
+      min-height: 32px;
+      background: none;
+      border: none;
+      color: inherit;
+      font-family: inherit;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
     @media (max-width: 900px) {
       .invoice-toast {
         left: 16px;
         right: 16px;
         bottom: 16px;
         max-width: none;
+      }
+      .invoice-toast .toast-close {
+        min-width: 44px;
+        min-height: 44px;
       }
     }

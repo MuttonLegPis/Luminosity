@@ -217,6 +217,7 @@
           // Check for incoming project from Project Tracker (keep staged until invoice:draft commits)
           let incomingProject = null;
           let incomingLsKey = null;
+          let corruptStaging = false;
           try {
             incomingLsKey = N.getScopedStorageKey('invoiceApp:incoming_project');
             const lsRaw = (incomingLsKey && typeof localStorage !== 'undefined' && localStorage)
@@ -225,22 +226,40 @@
             const ssRaw = (typeof sessionStorage !== 'undefined' && sessionStorage)
               ? sessionStorage.getItem('invoiceApp:incoming_project')
               : null;
-            let lsParsed = null;
-            let ssParsed = null;
-            if (lsRaw) {
-              try { lsParsed = JSON.parse(lsRaw); } catch (e) {}
-            }
-            if (ssRaw) {
-              try { ssParsed = JSON.parse(ssRaw); } catch (e) {}
-            }
-            if (lsParsed && ssParsed) {
-              const lsTs = Number(lsParsed.stagedAt) || 0;
-              const ssTs = Number(ssParsed.stagedAt) || 0;
-              incomingProject = ssTs > lsTs ? ssParsed : lsParsed;
+            // INV-05: a staged copy counts only when it parses to an object with
+            // a string title; anything else is corrupt, never silently skipped.
+            const readStaged = raw => {
+              if (raw === null) return { corrupt: false, payload: null };
+              try {
+                const parsed = JSON.parse(raw);
+                const ok = parsed !== null && typeof parsed === 'object' &&
+                  !Array.isArray(parsed) && typeof parsed.title === 'string';
+                return ok ? { corrupt: false, payload: parsed } : { corrupt: true, payload: null };
+              } catch (e) {
+                return { corrupt: true, payload: null };
+              }
+            };
+            const lsRead = readStaged(lsRaw);
+            const ssRead = readStaged(ssRaw);
+            corruptStaging = lsRead.corrupt || ssRead.corrupt;
+            if (lsRead.payload && ssRead.payload) {
+              const lsTs = Number(lsRead.payload.stagedAt) || 0;
+              const ssTs = Number(ssRead.payload.stagedAt) || 0;
+              incomingProject = ssTs > lsTs ? ssRead.payload : lsRead.payload;
             } else {
-              incomingProject = lsParsed || ssParsed || null;
+              incomingProject = lsRead.payload || ssRead.payload || null;
             }
           } catch(e) {}
+          if (!incomingProject && corruptStaging) {
+            // INV-05: report every unreadable handoff and clear the corrupt copies;
+            // invoice:draft and history are never touched here.
+            clearIncomingProjectStaging(incomingLsKey);
+            N.showInvoiceNotice(
+              'The project sent from the Tracker could not be read, so nothing was imported. Send it again from the Tracker.',
+              'error',
+              true
+            );
+          }
 
           if (incomingProject && typeof incomingProject === 'object') {
             N.invoice.date = incomingProject.date || N.todayISO();
