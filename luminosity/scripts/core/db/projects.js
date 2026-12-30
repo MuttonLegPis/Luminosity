@@ -50,7 +50,7 @@
     return 'prj_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
 
-  function mapDbToProject(row) {
+  function mapDbToProject(row, prior) {
     return {
       id: row.id,
       clientId: row.client_id || '',
@@ -62,6 +62,7 @@
       expenses: Number(row.expenses) || 0,
       expenseItems: Array.isArray(row.expense_items) ? row.expense_items : [],
       status: row.status || 'pending',
+      pendingDate: row.pending_date || (prior && prior.pendingDate) || '',
       paymentRecords: Array.isArray(row.payment_records) ? row.payment_records : [],
       createdAt: Number(row.created_at) || Date.now(),
       updatedAt: Number(row.updated_at) || Date.now()
@@ -76,6 +77,7 @@
       client_id: (p && p.clientId) ? String(p.clientId) : '',
       title: String((p && p.title) || ''),
       start_date: String((p && p.startDate) || ''),
+      pending_date: String((p && p.pendingDate) || ''),
       end_date: String((p && p.endDate) || ''),
       deliverables: String((p && p.deliverables) || ''),
       payment: Number(p && p.payment) || 0,
@@ -90,6 +92,31 @@
       row.user_id = state.userId;
     }
     return row;
+  }
+
+  // shortcut: the retry covers projects tables that have not re-run schema.sql yet; drop it once every deployment has the pending_date column
+  function isMissingPendingDateColumn(error) {
+    if (!error) return false;
+    const code = String(error.code || '');
+    if (code !== 'PGRST204' && code !== '42703') return false;
+    return String(error.message || '').includes('pending_date');
+  }
+
+  function stripPendingDate(row) {
+    const copy = {};
+    Object.keys(row).forEach(key => {
+      if (key !== 'pending_date') copy[key] = row[key];
+    });
+    return copy;
+  }
+
+  async function upsertProjectRows(rows, options) {
+    const { error } = await state.client.from('projects').upsert(rows, options);
+    if (error && isMissingPendingDateColumn(error)) {
+      const stripped = Array.isArray(rows) ? rows.map(stripPendingDate) : stripPendingDate(rows);
+      return await state.client.from('projects').upsert(stripped, options);
+    }
+    return { error };
   }
 
   function writeLocalProjectsCache(projectsList) {
@@ -190,7 +217,7 @@
       setStatus('syncing', 'Syncing to cloud...');
       dbRows.forEach(row => recordLocalProjectWrite(row.id, row.updated_at));
 
-      const { error } = await state.client.from('projects').upsert(dbRows, { onConflict: 'user_id,id' });
+      const { error } = await upsertProjectRows(dbRows, { onConflict: 'user_id,id' });
       if (error) throw error;
 
       safeLSRemove(userKey(LS_PROJECTS_DIRTY_KEY));
@@ -277,10 +304,14 @@
             if (throwOnError) throw new Error(error.message || 'Failed to load from Supabase');
           } else if (Array.isArray(data)) {
             const activeTombstones = new Set(readPendingDeletes());
+            const priorById = new Map();
+            readLocalProjectsCache().forEach(p => {
+              if (p && p.id) priorById.set(p.id, p);
+            });
             const mapped = clearedThisSync
               ? []
               : data
-                  .map(mapDbToProject)
+                  .map(row => mapDbToProject(row, priorById.get(row.id)))
                   .filter(p => !activeTombstones.has(p.id) && (!flushedDeleteIds.has(p.id) || pendingLocalIds.has(p.id)));
 
             writeLocalProjectsCache(mapped);
@@ -349,7 +380,7 @@
         setStatus('syncing', 'Syncing project...');
         recordLocalProjectWrite(row.id, row.updated_at);
 
-        const { error } = await state.client.from('projects').upsert(row, { onConflict: 'user_id,id' });
+        const { error } = await upsertProjectRows(row, { onConflict: 'user_id,id' });
         if (error) throw error;
 
         if (!wasDirtyBefore && readPendingDeletes().length === 0 && safeLSGet(userKey(LS_CLEAR_PENDING_KEY)) !== '1') {
@@ -429,7 +460,7 @@
             if (delErr) throw delErr;
           }
 
-          const { error: upErr } = await state.client.from('projects').upsert(dbRows, { onConflict: 'user_id,id' });
+          const { error: upErr } = await upsertProjectRows(dbRows, { onConflict: 'user_id,id' });
           if (upErr) throw upErr;
         }
 

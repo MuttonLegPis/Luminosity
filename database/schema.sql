@@ -44,6 +44,7 @@ create table if not exists public.projects (
     client_id text default '',                           -- Optional linked client ID (cli_*)
     title text not null,                                 -- Project / Shoot title
     start_date text default '',                          -- YYYY-MM-DD
+    pending_date text default '',                        -- Date the project became Pending
     end_date text default '',                            -- YYYY-MM-DD
     deliverables text default '',                        -- Scope / Deliverables
     payment numeric default 0,                           -- Agreed fee / Total quotation
@@ -58,6 +59,7 @@ create table if not exists public.projects (
 
 alter table public.projects add column if not exists user_id uuid references auth.users(id) on delete cascade;
 alter table public.projects add column if not exists client_id text default '';
+alter table public.projects add column if not exists pending_date text default '';
 
 create index if not exists idx_projects_status on public.projects(status);
 create index if not exists idx_projects_created_at on public.projects(created_at desc);
@@ -578,7 +580,7 @@ begin
     );
 
     insert into public.projects (
-        id, user_id, client_id, title, start_date, end_date, deliverables,
+        id, user_id, client_id, title, start_date, pending_date, end_date, deliverables,
         payment, expenses, expense_items, status,
         payment_records, created_at, updated_at
     )
@@ -588,6 +590,7 @@ begin
         coalesce(r.client_id, ''),
         coalesce(r.title, ''),
         coalesce(r.start_date, ''),
+        coalesce(r.pending_date, ''),
         coalesce(r.end_date, ''),
         coalesce(r.deliverables, ''),
         coalesce(r.payment, 0),
@@ -602,6 +605,7 @@ begin
         client_id text,
         title text,
         start_date text,
+        pending_date text,
         end_date text,
         deliverables text,
         payment numeric,
@@ -617,6 +621,7 @@ begin
         client_id = excluded.client_id,
         title = excluded.title,
         start_date = excluded.start_date,
+        pending_date = excluded.pending_date,
         end_date = excluded.end_date,
         deliverables = excluded.deliverables,
         payment = excluded.payment,

@@ -251,8 +251,9 @@
               return;
             }
 
-            const mapped = mapDbToProject(row);
             const cached = readLocalProjectsCache();
+            const prior = cached.find(p => p && p.id === rowId);
+            const mapped = mapDbToProject(row, prior);
             const idx = cached.findIndex(p => p && p.id === mapped.id);
             if (idx >= 0) {
               cached[idx] = mapped;
