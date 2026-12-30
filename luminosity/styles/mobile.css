@@ -868,8 +868,13 @@
     background: var(--m-surface);
     border: 1px solid var(--m-line);
     border-left: 4px solid var(--card-status-color, var(--m-line));
+    animation: none;
     transform: none;
     box-shadow: none;
+  }
+
+  body.page-tracker .project-card.m-card:has(.status-navbar-popup.open) {
+    z-index: 20;
   }
 
   body.page-tracker .project-card.m-card:hover {
