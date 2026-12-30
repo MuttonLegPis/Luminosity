@@ -76,7 +76,7 @@
       email: (linkedClient && linkedClient.email) ? linkedClient.email : '',
       deliverables: p.deliverables || '',
       projectScope: p.deliverables ? `${p.title}\nScope: ${p.deliverables}` : p.title,
-      date: start || new Date().toISOString().slice(0, 10),
+      date: p.pendingDate || start || new Date().toISOString().slice(0, 10),
       payment: Number(p.payment) || 0,
       paid: paid,
       stagedAt: Date.now()

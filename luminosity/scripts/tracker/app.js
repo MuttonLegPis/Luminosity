@@ -20,6 +20,7 @@
     uid,
     HASH_TO_VIEW,
     getDefaultViewForOrientation,
+    getLocalTodayISO,
     persistActiveView,
     loadProjects,
     saveProject,
@@ -99,6 +100,7 @@
     if (state.editingId) {
       const p = state.projects.find(x => x.id === state.editingId);
       if (p) {
+        const becamePending = status === 'pending' && p.status !== 'pending';
         Object.assign(p, {
           title,
           clientId,
@@ -111,6 +113,7 @@
           status,
           updatedAt: Date.now()
         });
+        if (becamePending) p.pendingDate = getLocalTodayISO();
         savedProject = p;
       }
       showToast('Project details updated');
@@ -130,6 +133,7 @@
         createdAt: Date.now(),
         updatedAt: Date.now()
       };
+      if (status === 'pending') newProject.pendingDate = getLocalTodayISO();
       state.projects.push(newProject);
       savedProject = newProject;
       showToast('New project created successfully', 'success');

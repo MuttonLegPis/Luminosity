@@ -24,6 +24,7 @@
     fmtMoney,
     fmtDateSingle,
     fmtDateRange,
+    getLocalTodayISO,
     getProjectExpensesTotal,
     getProjectDates,
     getProjectPaidTotal,
@@ -523,6 +524,7 @@
     const p = state.projects.find(x => x.id === id);
     if (p && p.status !== st) {
       p.status = st;
+      if (st === 'pending') p.pendingDate = getLocalTodayISO();
       p.updatedAt = Date.now();
       await saveProject(p);
       renderAll();

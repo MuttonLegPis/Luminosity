@@ -3,13 +3,14 @@
 // Characterization tests for the tracker render + handoff layer (TEST-03):
 //   - render.js: table row / grid card escaping, updateProjectStatus
 //   - modals.js: openInInvoiceGenerator staging payload + navigation
+//   - app.js: form-submit pendingDate stamping (Phase 12 INV-01)
 // Loads state.js, render.js and modals.js in order in one vm realm, per
 // tests/push/deeplink.test.cjs conventions.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { TRACKER_STATE_JS, TRACKER_RENDER_JS, TRACKER_MODALS_JS, runScripts } = require('../_paths.cjs');
+const { TRACKER_STATE_JS, TRACKER_RENDER_JS, TRACKER_MODALS_JS, TRACKER_APP_JS, runScripts } = require('../_paths.cjs');
 
 const INCOMING_KEY = 'invoiceApp:incoming_project';
 const SCOPED_INCOMING_KEY = 'user-alpha::' + INCOMING_KEY;
@@ -115,6 +116,9 @@ function createTrackerHarness(options) {
   const T = windowObj.TrackerApp;
   const saveCalls = [];
   T.saveProject = async function (project) { saveCalls.push(project); return true; };
+  // render.js destructures getLocalTodayISO at load time; a fixed date keeps
+  // the PINNED INV-01 assertions deterministic.
+  if (opts.today) T.getLocalTodayISO = () => opts.today;
   runScripts(ctx, [TRACKER_RENDER_JS, TRACKER_MODALS_JS]);
 
   return {
@@ -170,12 +174,11 @@ test('table row and grid card escape a markup-laden title and deliverables', () 
 // render.js — updateProjectStatus (PINNED INV-01)
 // ---------------------------------------------------------------------------
 
-test('updateProjectStatus sets status + updatedAt, saves once, toasts; no pending date is recorded', async () => {
-  const h = createTrackerHarness();
+test('updateProjectStatus stamps the Pending day, keeps it when leaving, replaces it on re-entry (PINNED INV-01)', async () => {
+  const h = createTrackerHarness({ today: '2026-12-30' });
   const p = { id: 'p1', title: 'Status Job', status: 'ongoing', payment: '100' };
   h.T.state.projects = [p];
   h.T.state.currentView = 'table';
-  const keysBefore = Object.keys(p).slice().sort();
 
   await h.window.updateProjectStatus('p1', 'completed');
   assert.equal(p.status, 'completed');
@@ -183,29 +186,31 @@ test('updateProjectStatus sets status + updatedAt, saves once, toasts; no pendin
   assert.ok(p.updatedAt > 0);
   assert.deepEqual(h.saveCalls, [p], 'saved exactly once with the project');
   assert.ok(h.toasts.some(t => t.textContent === 'Status changed to Completed'), 'toast rendered');
+  assert.equal(p.pendingDate, undefined, 'moving to Completed records no pending date');
 
-  // PINNED (Phase 12 INV-01): moving a project to "Payment Pending" records no
-  // date anywhere — the moment payment became pending is lost. Pin the current
-  // key set so a future split cannot accidentally add (or drop) fields.
+  // PINNED (Phase 12 INV-01): moving a project into "Payment Pending" records
+  // the local today; leaving Pending keeps the recorded day (D-05); re-entering
+  // Pending replaces an older value with today (D-04).
   await h.window.updateProjectStatus('p1', 'pending');
   assert.equal(p.status, 'pending');
-  assert.deepEqual(
-    Object.keys(p).slice().sort(),
-    [...keysBefore, 'updatedAt'].sort(),
-    'no pending-date field is recorded (INV-01)'
-  );
-  assert.equal(p.pendingDate, undefined);
-  assert.equal(p.pendingSince, undefined);
-  assert.equal(p.dueDate, undefined);
-  assert.equal(h.saveCalls.length, 2, 'second status change saves again');
+  assert.equal(p.pendingDate, '2026-12-30', 'the day payment became Pending is recorded');
+
+  await h.window.updateProjectStatus('p1', 'completed');
+  assert.equal(p.pendingDate, '2026-12-30', 'leaving Pending keeps the recorded day (D-05)');
+
+  p.pendingDate = '2020-01-01';
+  await h.window.updateProjectStatus('p1', 'pending');
+  assert.equal(p.pendingDate, '2026-12-30', 're-entering Pending replaces the older day with today');
+
+  assert.equal(h.saveCalls.length, 4, 'each status change saves again');
 
   // Same status is a no-op.
   await h.window.updateProjectStatus('p1', 'pending');
-  assert.equal(h.saveCalls.length, 2, 'unchanged status does not save');
+  assert.equal(h.saveCalls.length, 4, 'unchanged status does not save');
 
   // Unknown id is a no-op.
   await h.window.updateProjectStatus('nope', 'completed');
-  assert.equal(h.saveCalls.length, 2);
+  assert.equal(h.saveCalls.length, 4);
 });
 
 // ---------------------------------------------------------------------------
@@ -268,6 +273,24 @@ test('openInInvoiceGenerator stages the exact 13-key payload in both storages an
   assert.equal(h.window.location.href, '/luminosity/invoices');
 });
 
+test('openInInvoiceGenerator stages pendingDate over startDate as the invoice date (INV-01)', () => {
+  const h = createTrackerHarness();
+  h.T.state.projects = [{
+    id: 'p1',
+    title: 'Neon Nights',
+    deliverables: '4 shoot days + edit',
+    payment: '1500',
+    startDate: '2026-12-15',
+    pendingDate: '2026-12-20'
+  }];
+  h.T.state.clients = [];
+
+  h.window.openInInvoiceGenerator('p1');
+  const { ls } = stagedPayloads(h);
+  assert.deepEqual(Object.keys(ls), PAYLOAD_KEYS, 'still exactly 13 keys, in source order');
+  assert.equal(ls.date, '2026-12-20', 'the recorded Pending day wins over the start date');
+});
+
 test('openInInvoiceGenerator falls back to project data when no client is linked', () => {
   const h = createTrackerHarness();
   h.T.state.projects = [{
@@ -326,4 +349,170 @@ test('PINNED (INV-05): storage that throws still navigates to the invoice page',
   assert.equal(h.sessionStorage.getItem(INCOMING_KEY), null, 'session copy skipped after the throw');
   assert.equal(h.timers.fireMatching(360), true);
   assert.equal(h.window.location.href, '/luminosity/invoices', 'navigation happens regardless');
+});
+
+// ---------------------------------------------------------------------------
+// app.js — form submit pendingDate stamping (PINNED INV-01)
+// Runs the real tracker/app.js in a vm with a stubbed TrackerApp, the way
+// tests/push/deeplink.test.cjs does, and drives the 'submit' listener that
+// app.js registers on dom.projectForm.
+// ---------------------------------------------------------------------------
+
+function createAppFormHarness(options) {
+  const opts = options || {};
+  const toasts = [];
+  const saveCalls = [];
+
+  const stubEl = (value) => ({
+    value: value === undefined ? '' : value,
+    addEventListener() {},
+    setAttribute() {},
+    classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+    style: {},
+    textContent: '',
+    innerHTML: ''
+  });
+
+  let submitHandler = null;
+  const projectFormStub = {
+    addEventListener(type, fn) { if (type === 'submit') submitHandler = fn; },
+    reset() {}
+  };
+
+  const dom = new Proxy({
+    viewBtns: [],
+    projectForm: projectFormStub,
+    titleInput: stubEl(opts.title === undefined ? 'Form Job' : opts.title),
+    projectClientSelect: stubEl(opts.clientId || ''),
+    modalStartDate: stubEl(opts.startDate === undefined ? '2026-12-01' : opts.startDate),
+    modalEndDate: stubEl(opts.endDate === undefined ? '2026-12-05' : opts.endDate),
+    deliverablesInput: stubEl('4 shoot days'),
+    paymentInput: stubEl('500')
+  }, {
+    get(target, prop) {
+      if (prop in target) return target[prop];
+      return stubEl();
+    }
+  });
+
+  const state = {
+    projects: (opts.projects || []).map(p => Object.assign({}, p)),
+    clients: [],
+    currentView: 'table',
+    lastListView: 'table',
+    editingId: opts.editingId || '',
+    reminderPrefs: { leadDays: 3, dismissed: {} }
+  };
+
+  const T = {
+    state,
+    $: () => stubEl(),
+    $$: () => [],
+    initDom: () => {},
+    dom,
+    uid: () => 'prj_new',
+    HASH_TO_VIEW: {},
+    getDefaultViewForOrientation: () => 'table',
+    persistActiveView: () => {},
+    loadProjects: async () => {},
+    saveProject: async (project) => { saveCalls.push(project); return true; },
+    saveProjects: async () => true,
+    loadClients: async () => {},
+    hydrateReminderPrefsFromCache: () => {},
+    loadReminderPrefs: async () => {},
+    getLocalTodayISO: () => opts.today || '2026-12-30',
+    showToast: (msg, type) => toasts.push({ msg, type }),
+    modals: {
+      closeDropletModal: () => {},
+      handleProjectClientSelectChange: () => {},
+      addExpenseItemRow: () => {},
+      getModalExpenseItems: () => [],
+      updateModalCalculations: () => {},
+      getModalStatus: () => opts.status || 'upcoming',
+      setModalStatus: () => {},
+      renderPaymentsModal: () => {},
+      closeAllModalsInternal: () => {}
+    },
+    render: {
+      closeStatusFilterDropdown: () => {},
+      syncActiveViewUI: () => {},
+      renderAll: () => {}
+    }
+  };
+
+  const localStorage = createStorageStub();
+  const win = {
+    TrackerApp: T,
+    localStorage,
+    location: { search: '', pathname: '/luminosity/tracker', hash: '' },
+    history: { replaceState() {} },
+    addEventListener() {},
+    removeEventListener() {},
+    LuminosityAuth: {
+      clearPendingProject() { localStorage.removeItem('luminosity:pending_project_id'); }
+    }
+  };
+  win.window = win;
+
+  const ctx = vm.createContext({
+    window: win,
+    document: {
+      addEventListener() {},
+      removeEventListener() {},
+      getElementById() { return null; },
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      body: { classList: { add() {}, remove() {}, contains() { return false; } } }
+    },
+    navigator: { serviceWorker: { addEventListener() {} } },
+    localStorage,
+    sessionStorage: createStorageStub(),
+    URLSearchParams,
+    console: { log() {}, warn() {}, error() {} },
+    setTimeout,
+    clearTimeout
+  });
+
+  runScripts(ctx, [TRACKER_APP_JS]);
+
+  return { T, state, saveCalls, toasts, submit: submitHandler };
+}
+
+test('form submit: a new Pending project records today as pendingDate, a new Upcoming one does not', async () => {
+  const pending = createAppFormHarness({ status: 'pending', today: '2026-12-30' });
+  await pending.submit({ preventDefault() {} });
+  assert.equal(pending.state.projects.length, 1);
+  assert.equal(pending.state.projects[0].status, 'pending');
+  assert.equal(pending.state.projects[0].pendingDate, '2026-12-30', 'a new Pending project gets the local today');
+  assert.deepEqual(pending.saveCalls, [pending.state.projects[0]], 'saved once with the project');
+
+  const upcoming = createAppFormHarness({ status: 'upcoming', today: '2026-12-30' });
+  await upcoming.submit({ preventDefault() {} });
+  assert.equal(upcoming.state.projects.length, 1);
+  assert.equal(upcoming.state.projects[0].status, 'upcoming');
+  assert.equal(upcoming.state.projects[0].pendingDate, undefined, 'a new Upcoming project records no pending date');
+});
+
+test('form submit: editing Upcoming to Pending stamps pendingDate; editing Pending to Pending keeps the earlier day', async () => {
+  const stamped = createAppFormHarness({
+    status: 'pending',
+    today: '2026-12-30',
+    editingId: 'p1',
+    projects: [{ id: 'p1', title: 'Old Job', status: 'upcoming', startDate: '2026-11-01', payment: '10' }]
+  });
+  await stamped.submit({ preventDefault() {} });
+  const moved = stamped.state.projects[0];
+  assert.equal(moved.status, 'pending');
+  assert.equal(moved.pendingDate, '2026-12-30', 'the move into Pending is recorded');
+
+  const kept = createAppFormHarness({
+    status: 'pending',
+    today: '2026-12-30',
+    editingId: 'p1',
+    projects: [{ id: 'p1', title: 'Old Job', status: 'pending', pendingDate: '2026-01-15', payment: '10' }]
+  });
+  await kept.submit({ preventDefault() {} });
+  const reSaved = kept.state.projects[0];
+  assert.equal(reSaved.status, 'pending');
+  assert.equal(reSaved.pendingDate, '2026-01-15', 're-saving a Pending project keeps the earlier day (D-04)');
 });
