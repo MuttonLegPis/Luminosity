@@ -128,8 +128,70 @@ function loginEnv(overrides) {
   }, overrides || {});
 }
 
-function postReq(body) {
-  return { method: 'POST', body: body };
+function postReq(body, headers) {
+  return { method: 'POST', body: body, headers: headers || {} };
+}
+
+function createInMemoryLockoutRouter(store) {
+  const rows = store || new Map();
+
+  return function handleLockout(url, opts, method) {
+    if (url.includes('/rest/v1/auth_lockouts')) {
+      const match = url.match(/lock_key=eq\.([^&]+)/);
+      const lockKey = match ? decodeURIComponent(match[1]) : '';
+      if (method === 'GET') {
+        const entry = rows.get(lockKey);
+        return makeJsonResponse(200, entry ? [entry] : []);
+      }
+      if (method === 'DELETE') {
+        rows.delete(lockKey);
+        return makeJsonResponse(204, null);
+      }
+    }
+    if (url.includes('/rest/v1/rpc/record_auth_failure') && method === 'POST') {
+      const payload = JSON.parse(opts.body);
+      const lockKey = payload.p_lock_key;
+      const maxAttempts = payload.p_max_attempts || 5;
+      const windowSeconds = payload.p_window_seconds || 900;
+      const lockoutSeconds = payload.p_lockout_seconds || 900;
+      const nowMs = Date.now();
+      let entry = rows.get(lockKey);
+
+      if (entry && entry.locked_until && Date.parse(entry.locked_until) > nowMs) {
+        // Keep existing lock window
+      } else if (
+        !entry ||
+        (entry.locked_until && Date.parse(entry.locked_until) <= nowMs) ||
+        Date.parse(entry.first_failed_at) < nowMs - windowSeconds * 1000
+      ) {
+        entry = {
+          lock_key: lockKey,
+          failed_attempts: 1,
+          first_failed_at: new Date(nowMs).toISOString(),
+          locked_until: maxAttempts <= 1 ? new Date(nowMs + lockoutSeconds * 1000).toISOString() : null
+        };
+      } else {
+        const nextCount = entry.failed_attempts + 1;
+        entry = {
+          lock_key: lockKey,
+          failed_attempts: nextCount,
+          first_failed_at: entry.first_failed_at,
+          locked_until: nextCount >= maxAttempts ? new Date(nowMs + lockoutSeconds * 1000).toISOString() : null
+        };
+      }
+
+      rows.set(lockKey, entry);
+      const retryAfterSeconds = entry.locked_until && Date.parse(entry.locked_until) > nowMs
+        ? Math.ceil((Date.parse(entry.locked_until) - nowMs) / 1000)
+        : 0;
+      return makeJsonResponse(200, [{
+        failed_attempts: entry.failed_attempts,
+        locked_until: entry.locked_until,
+        retry_after_seconds: retryAfterSeconds
+      }]);
+    }
+    return null;
+  };
 }
 
 const INVALID_CREDENTIALS = 'Invalid Studio User ID or password. Verify your credentials with a studio administrator and try again.';
@@ -308,12 +370,18 @@ test('403 when the profile row says the account is disabled', async (t) => {
   stubFetch(t, spy);
   applyEnv(loginEnv({ SUPABASE_SERVICE_ROLE_KEY: FAKE_SERVICE_ROLE_KEY }));
   spy.setImpl(async (url, opts, method) => {
-    if (method === 'POST') return makeJsonResponse(200, tokenSuccess());
-    return makeJsonResponse(200, [{
-      studio_user_id: 'maya',
-      display_name: 'Maya R',
-      is_active: false
-    }]);
+    if (url.includes('/rest/v1/auth_lockouts')) {
+      return method === 'DELETE' ? makeJsonResponse(204, null) : makeJsonResponse(200, []);
+    }
+    if (url.includes('/auth/v1/token')) return makeJsonResponse(200, tokenSuccess());
+    if (url.includes('/rest/v1/studio_profiles')) {
+      return makeJsonResponse(200, [{
+        studio_user_id: 'maya',
+        display_name: 'Maya R',
+        is_active: false
+      }]);
+    }
+    throw new Error(`Unexpected URL: ${method} ${url}`);
   });
 
   const res = createMockRes();
@@ -325,13 +393,16 @@ test('403 when the profile row says the account is disabled', async (t) => {
   assert.equal(res._body.error, 'Your studio account has been disabled. Contact a studio administrator.');
   assert.equal(res._headers['cache-control'], 'no-store');
 
-  assert.equal(spy.calls.length, 2);
-  const profileCall = spy.calls[1];
+  const profileCall = spy.calls.find((c) => c.url.includes('/rest/v1/studio_profiles'));
+  assert.ok(profileCall, 'expected studio_profiles lookup');
   assert.equal(profileCall.method, 'GET');
   assert.equal(profileCall.url,
     `${FAKE_SUPABASE_URL}/rest/v1/studio_profiles?user_id=eq.${TEST_USER_UUID}&select=studio_user_id,display_name,is_active&limit=1`);
   assert.equal(profileCall.headers.apikey, FAKE_SERVICE_ROLE_KEY);
   assert.equal(profileCall.headers.Authorization, `Bearer ${FAKE_SERVICE_ROLE_KEY}`);
+
+  assert.ok(spy.calls.some((c) => c.method === 'GET' && c.url.includes('/rest/v1/auth_lockouts')));
+  assert.ok(spy.calls.some((c) => c.method === 'DELETE' && c.url.includes('/rest/v1/auth_lockouts')));
 });
 
 test('200 pins the session payload and the profile enrichment', async (t) => {
@@ -340,12 +411,18 @@ test('200 pins the session payload and the profile enrichment', async (t) => {
   stubFetch(t, spy);
   applyEnv(loginEnv({ SUPABASE_SERVICE_ROLE_KEY: FAKE_SERVICE_ROLE_KEY }));
   spy.setImpl(async (url, opts, method) => {
-    if (method === 'POST') return makeJsonResponse(200, tokenSuccess());
-    return makeJsonResponse(200, [{
-      studio_user_id: 'maya-primary',
-      display_name: 'Maya Primary',
-      is_active: true
-    }]);
+    if (url.includes('/rest/v1/auth_lockouts')) {
+      return method === 'DELETE' ? makeJsonResponse(204, null) : makeJsonResponse(200, []);
+    }
+    if (url.includes('/auth/v1/token')) return makeJsonResponse(200, tokenSuccess());
+    if (url.includes('/rest/v1/studio_profiles')) {
+      return makeJsonResponse(200, [{
+        studio_user_id: 'maya-primary',
+        display_name: 'Maya Primary',
+        is_active: true
+      }]);
+    }
+    throw new Error(`Unexpected URL: ${method} ${url}`);
   });
 
   const res = createMockRes();
@@ -365,7 +442,9 @@ test('200 pins the session payload and the profile enrichment', async (t) => {
     }
   });
   assert.equal(res._headers['cache-control'], 'no-store');
-  assert.equal(spy.calls.length, 2);
+  assert.ok(spy.calls.some((c) => c.method === 'GET' && c.url.includes('/rest/v1/auth_lockouts')));
+  assert.ok(spy.calls.some((c) => c.method === 'DELETE' && c.url.includes('/rest/v1/auth_lockouts')));
+  assert.ok(spy.calls.some((c) => c.method === 'GET' && c.url.includes('/rest/v1/studio_profiles')));
 });
 
 test('200 falls back to metadata and the handle when the profile is thin', async (t) => {
@@ -373,7 +452,7 @@ test('200 falls back to metadata and the handle when the profile is thin', async
   const spy = createFetchSpy();
   stubFetch(t, spy);
 
-  // No service-role key: the profile lookup is skipped entirely.
+  // No service-role key: the profile lookup and lockout queries are skipped entirely.
   applyEnv(loginEnv());
   spy.setImpl(async () => makeJsonResponse(200, tokenSuccess({
     refresh_token: undefined,
@@ -405,8 +484,12 @@ test('200 falls back to metadata and the handle when the profile is thin', async
   // An empty profile list keeps the metadata values.
   applyEnv(loginEnv({ SUPABASE_SERVICE_ROLE_KEY: FAKE_SERVICE_ROLE_KEY }));
   spy.setImpl(async (url, opts, method) => {
-    if (method === 'POST') return makeJsonResponse(200, tokenSuccess());
-    return makeJsonResponse(200, []);
+    if (url.includes('/rest/v1/auth_lockouts')) {
+      return method === 'DELETE' ? makeJsonResponse(204, null) : makeJsonResponse(200, []);
+    }
+    if (url.includes('/auth/v1/token')) return makeJsonResponse(200, tokenSuccess());
+    if (url.includes('/rest/v1/studio_profiles')) return makeJsonResponse(200, []);
+    throw new Error(`Unexpected URL: ${method} ${url}`);
   });
   res = createMockRes();
   await loginHandler(postReq({ userId: 'maya', password: 'password123' }), res);
@@ -417,10 +500,18 @@ test('200 falls back to metadata and the handle when the profile is thin', async
   // A display name that is not a string keeps the metadata value, and a
   // displayName that ends up empty falls back to the studio user id.
   spy.setImpl(async (url, opts, method) => {
-    if (method === 'POST') return makeJsonResponse(200, tokenSuccess({
-      user: { id: TEST_USER_UUID, user_metadata: { studio_user_id: 'maya', display_name: 'Maya R' } }
-    }));
-    return makeJsonResponse(200, [{ studio_user_id: 'maya', display_name: null, is_active: true }]);
+    if (url.includes('/rest/v1/auth_lockouts')) {
+      return method === 'DELETE' ? makeJsonResponse(204, null) : makeJsonResponse(200, []);
+    }
+    if (url.includes('/auth/v1/token')) {
+      return makeJsonResponse(200, tokenSuccess({
+        user: { id: TEST_USER_UUID, user_metadata: { studio_user_id: 'maya', display_name: 'Maya R' } }
+      }));
+    }
+    if (url.includes('/rest/v1/studio_profiles')) {
+      return makeJsonResponse(200, [{ studio_user_id: 'maya', display_name: null, is_active: true }]);
+    }
+    throw new Error(`Unexpected URL: ${method} ${url}`);
   });
   res = createMockRes();
   await loginHandler(postReq({ userId: 'maya', password: 'password123' }), res);
@@ -428,10 +519,18 @@ test('200 falls back to metadata and the handle when the profile is thin', async
   assert.equal(res._body.user.displayName, 'Maya R');
 
   spy.setImpl(async (url, opts, method) => {
-    if (method === 'POST') return makeJsonResponse(200, tokenSuccess({
-      user: { id: TEST_USER_UUID, user_metadata: {} }
-    }));
-    return makeJsonResponse(200, [{ studio_user_id: 'maya', display_name: '', is_active: true }]);
+    if (url.includes('/rest/v1/auth_lockouts')) {
+      return method === 'DELETE' ? makeJsonResponse(204, null) : makeJsonResponse(200, []);
+    }
+    if (url.includes('/auth/v1/token')) {
+      return makeJsonResponse(200, tokenSuccess({
+        user: { id: TEST_USER_UUID, user_metadata: {} }
+      }));
+    }
+    if (url.includes('/rest/v1/studio_profiles')) {
+      return makeJsonResponse(200, [{ studio_user_id: 'maya', display_name: '', is_active: true }]);
+    }
+    throw new Error(`Unexpected URL: ${method} ${url}`);
   });
   res = createMockRes();
   await loginHandler(postReq({ userId: 'maya', password: 'password123' }), res);
@@ -445,7 +544,10 @@ test('sign-in succeeds when the profile lookup throws', async (t) => {
   stubFetch(t, spy);
   applyEnv(loginEnv({ SUPABASE_SERVICE_ROLE_KEY: FAKE_SERVICE_ROLE_KEY }));
   spy.setImpl(async (url, opts, method) => {
-    if (method === 'POST') return makeJsonResponse(200, tokenSuccess());
+    if (url.includes('/rest/v1/auth_lockouts')) {
+      return method === 'DELETE' ? makeJsonResponse(204, null) : makeJsonResponse(200, []);
+    }
+    if (url.includes('/auth/v1/token')) return makeJsonResponse(200, tokenSuccess());
     throw new Error('profile service down');
   });
 
@@ -460,4 +562,47 @@ test('sign-in succeeds when the profile lookup throws', async (t) => {
     displayName: 'Maya R'
   });
   assert.equal(res._headers['cache-control'], 'no-store');
+});
+
+test('SECR-03: 5 wrong-password attempts lock attempt 6 with 429 and Retry-After without calling Supabase Auth', async (t) => {
+  const applyEnv = makeEnvManager(t);
+  const spy = createFetchSpy();
+  stubFetch(t, spy);
+  applyEnv(loginEnv({ SUPABASE_SERVICE_ROLE_KEY: FAKE_SERVICE_ROLE_KEY }));
+
+  const handleLockout = createInMemoryLockoutRouter();
+  spy.setImpl(async (url, opts, method) => {
+    const lockoutRes = handleLockout(url, opts, method);
+    if (lockoutRes) return lockoutRes;
+    if (url.includes('/auth/v1/token')) {
+      return makeJsonResponse(400, { error: 'invalid_grant' });
+    }
+    throw new Error(`Unexpected URL: ${method} ${url}`);
+  });
+
+  const headers = { 'x-vercel-forwarded-for': '203.0.113.10' };
+  for (let i = 1; i <= 5; i += 1) {
+    const res = createMockRes();
+    await loginHandler(postReq({ userId: 'maya', password: 'wrong-password' }, headers), res);
+    assert.equal(res._status, 401, `attempt ${i} should return 401`);
+  }
+
+  const recordCalls = spy.calls.filter((c) => c.url.includes('/rest/v1/rpc/record_auth_failure'));
+  assert.equal(recordCalls.length, 5);
+  assert.equal(JSON.parse(recordCalls[0].body).p_lock_key, 'login:maya:203.0.113.10');
+
+  const tokenCallsBeforeSixth = spy.calls.filter((c) => c.url.includes('/auth/v1/token')).length;
+  assert.equal(tokenCallsBeforeSixth, 5);
+
+  const lockedRes = createMockRes();
+  await loginHandler(postReq({ userId: 'maya', password: 'wrong-password' }, headers), lockedRes);
+  assert.equal(lockedRes._status, 429);
+  assert.ok(lockedRes._headers['retry-after'], 'expected Retry-After header');
+  const retryAfterHeader = Number(lockedRes._headers['retry-after']);
+  assert.ok(retryAfterHeader >= 1 && retryAfterHeader <= 900, `Retry-After out of range: ${retryAfterHeader}`);
+  assert.equal(lockedRes._body.retryAfter, retryAfterHeader);
+  assert.match(lockedRes._body.error, /Too many failed attempts\. Try again in \d+ minutes?\./);
+
+  const tokenCallsAfterSixth = spy.calls.filter((c) => c.url.includes('/auth/v1/token')).length;
+  assert.equal(tokenCallsAfterSixth, 5, '6th attempt must not call /auth/v1/token');
 });

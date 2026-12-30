@@ -1,4 +1,8 @@
 // Vercel Serverless Function: Server-side Studio User ID + Password authentication
+'use strict';
+
+const lockout = require('../_lib/lockout');
+
 const STUDIO_ID_RE = /^[a-z0-9][a-z0-9_-]{1,31}$/;
 const INTERNAL_EMAIL_DOMAIN = 'users.luminosity.internal';
 
@@ -73,8 +77,18 @@ module.exports = async function handler(req, res) {
   }
 
   const authEmail = `${studioUserId}@${INTERNAL_EMAIL_DOMAIN}`;
+  const lockKey = lockout.buildLockKey('login', studioUserId, req);
 
   try {
+    const lockState = await lockout.checkLockout(supabaseUrl, serviceRoleKey, lockKey);
+    if (lockState.locked) {
+      res.setHeader('Retry-After', String(lockState.retryAfter));
+      return res.status(429).json({
+        error: lockout.formatLockoutError(lockState.retryAfter),
+        retryAfter: lockState.retryAfter
+      });
+    }
+
     const authRes = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
       method: 'POST',
       headers: {
@@ -96,6 +110,7 @@ module.exports = async function handler(req, res) {
 
     if (!authRes.ok) {
       if (authRes.status === 400 || authRes.status === 401) {
+        await lockout.recordFailure(supabaseUrl, serviceRoleKey, lockKey);
         return res.status(401).json({
           error: 'Invalid Studio User ID or password. Verify your credentials with a studio administrator and try again.'
         });
@@ -110,6 +125,8 @@ module.exports = async function handler(req, res) {
         error: 'Unable to reach studio authentication service. Refresh the page or check server configuration.'
       });
     }
+
+    await lockout.clearLockout(supabaseUrl, serviceRoleKey, lockKey);
 
     const userId = authData.user.id;
     const meta = authData.user.user_metadata || {};
