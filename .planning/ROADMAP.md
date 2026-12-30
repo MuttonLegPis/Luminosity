@@ -5,7 +5,7 @@
 - ✅ **v1.0 MVP** — Phases 1–4 (shipped 2026-12-18)
 - ✅ **v0.1.1 alpha 0.1.1** — Phases 5–7 (shipped 2026-12-24)
 - ✅ **v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish** — Phases 8–10 (shipped 2026-12-25)
-- 🚧 **v0.1.3 Hardening, Mobile Redesign & Debt Paydown** — Phases 11–14 (in progress)
+- ✅ **v0.1.3 Hardening, Mobile Redesign & Debt Paydown** — Phases 11–14 (shipped 2026-12-30)
 
 ## Phases
 
@@ -170,4 +170,4 @@ Plans:
 | 11. Backup Purge, Test Safety Net & Module Splits | v0.1.3 | 6/6 | Complete    | 2026-12-30 |
 | 12. Invoicing Fixes | v0.1.3 | 3/3 | Complete    | 2026-12-30 |
 | 13. Security Hardening | v0.1.3 | 3/3 | Complete | 2026-12-30 |
-| 14. App-Like Mobile Redesign | v0.1.3 | 5/5 | In Progress | - |
+| 14. App-Like Mobile Redesign | v0.1.3 | 5/5 | Complete | 2026-12-30 |

@@ -21,7 +21,7 @@ Each studio user can securely log in to manage their own projects, clients, paym
 
 ## Current State
 
-- **Latest Shipped Milestone:** `v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish` (2026-12-25) — Studio app relocated under `/luminosity` with domain-organized structure, push/KV tech debt closed, Luminav Films "Coming Soon" landing page at `/`, and rewritten `README.md`.
+- **Latest Shipped Milestone:** `v0.1.3 Hardening, Mobile Redesign & Debt Paydown` (2026-12-30) — History purge & 278-test safety net, module splits, invoicing fixes, `script-src 'self'` CSP + HttpOnly admin cookies + Supabase login lockout, and approved `<= 768px` app-like mobile layouts across all 4 screens.
 
 ## Last Milestone: v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish (shipped 2026-12-25)
 

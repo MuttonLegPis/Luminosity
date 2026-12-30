@@ -1,5 +1,17 @@
 # Milestones
 
+## v0.1.3 Hardening, Mobile Redesign & Debt Paydown (Shipped: 2026-12-30)
+
+**Phases completed:** 4 phases (11–14), 17 plans
+
+**Key accomplishments:**
+- Purged `backups/` and `Exported JSONs/` from git history (preserving hash-verified local copies), added 278 characterization tests across 7 `npm test` suites, split `db.js`, `invoices/app.js`, and `push/client.js`, extracted `admin.html` CSS/JS, and locked secret hygiene and the push-only SW contract.
+- Fixed invoicing: `pendingDate` Official Invoice dating with missing-column retry, `MONXYYX` IDs with history-aware numbering and collision-safe serialized saves, non-silent handoff errors, and the literal "L" logo box across sheet, preview, and PDF.
+- Hardened security: Supabase-backed 5-failure / 15-minute lockout (`public.auth_lockouts` + `public.record_auth_failure`), self-hosted `@supabase/supabase-js@2.120.1` and removed CDN script hosts, zero inline scripts with `script-src 'self'` CSP, and HKDF + HMAC-SHA256 signed `HttpOnly; SameSite=Strict` admin session cookies. Verified 15/15 threats closed and 4/4 UAT passed.
+- Shipped approved `<= 768px` app-like mobile layouts for Tracker, Invoice Studio, Admin, and Portal with desktop unchanged and 17/17 UAT passed (including real Android check).
+
+---
+
 ## v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish (Shipped: 2026-12-25)
 
 **Phases completed:** 3 phases (8–10), 7 plans
