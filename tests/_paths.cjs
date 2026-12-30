@@ -41,7 +41,10 @@ const paths = {
   INVOICES_FORM_JS: path.join(LUMINOSITY_DIR, 'scripts', 'invoices', 'form.js'),
   INVOICES_DATA_JS: path.join(LUMINOSITY_DIR, 'scripts', 'invoices', 'data.js'),
   INVOICES_EXPORT_JS: path.join(LUMINOSITY_DIR, 'scripts', 'invoices', 'export.js'),
-  INVOICES_APP_JS: path.join(LUMINOSITY_DIR, 'scripts', 'invoices', 'app.js')
+  INVOICES_APP_JS: path.join(LUMINOSITY_DIR, 'scripts', 'invoices', 'app.js'),
+  ADMIN_STATE_JS: path.join(LUMINOSITY_DIR, 'scripts', 'admin', 'state.js'),
+  ADMIN_USERS_JS: path.join(LUMINOSITY_DIR, 'scripts', 'admin', 'users.js'),
+  ADMIN_APP_JS: path.join(LUMINOSITY_DIR, 'scripts', 'admin', 'app.js')
 };
 
 // Per-domain load order (D-12): today's entry files only. Later split plans add
@@ -49,7 +52,7 @@ const paths = {
 const DB_SCRIPTS = [paths.DB_STATE_JS, paths.DB_PROJECTS_JS, paths.DB_CLIENTS_JS, paths.DB_KV_JS, paths.DB_JS];
 const INVOICES_SCRIPTS = [paths.INVOICES_STATE_JS, paths.INVOICES_FORM_JS, paths.INVOICES_DATA_JS, paths.INVOICES_EXPORT_JS, paths.INVOICES_APP_JS];
 const PUSH_CLIENT_SCRIPTS = [paths.PUSH_PLATFORM_JS, paths.PUSH_SERVER_JS, paths.PUSH_SUBSCRIPTION_JS, paths.PUSH_CLIENT_JS];
-const ADMIN_SCRIPTS = [paths.ADMIN_HTML];
+const ADMIN_SCRIPTS = [paths.ADMIN_STATE_JS, paths.ADMIN_USERS_JS, paths.ADMIN_APP_JS];
 
 // Inline <script> content of an HTML page (tags without src), in document order.
 function inlineScriptSources(htmlPath) {

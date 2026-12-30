@@ -128,9 +128,21 @@ test('invoices.html loads the pinned push client, db and invoices scripts exactl
   assertListedScriptsPlain(INVOICES_HTML, html, [PUSH_CLIENT_SCRIPTS, DB_SCRIPTS, INVOICES_SCRIPTS]);
 });
 
-test('admin.html loads the pinned admin .js entries (none yet) as plain tags', () => {
+test('admin.html loads the pinned admin .js entries as plain tags', () => {
   const html = fs.readFileSync(ADMIN_HTML, 'utf8');
   assertListedScriptsPlain(ADMIN_HTML, html, [adminJsEntries]);
+});
+
+test('admin.html carries no inline style, script content, style attributes or event handlers', () => {
+  const html = fs.readFileSync(ADMIN_HTML, 'utf8');
+  assert.ok(!/<style\b/i.test(html), 'admin.html must not contain a <style> element');
+  const scriptTagRe = /<script\b[^>]*>/gi;
+  let match;
+  while ((match = scriptTagRe.exec(html)) !== null) {
+    assert.ok(/\bsrc\s*=/i.test(match[0]), `admin.html scripts must load via src only, found: ${match[0]}`);
+  }
+  assert.ok(!/\sstyle\s*=/i.test(html), 'admin.html must not contain style="..." attributes');
+  assert.ok(!/\son[a-z]+\s*=/i.test(html), 'admin.html must not contain inline event handler attributes');
 });
 
 test('no page loads a core/db, push/ (except tray-state.js), invoices/ or admin/ script outside the pinned lists', () => {
