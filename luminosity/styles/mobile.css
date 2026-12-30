@@ -40,6 +40,11 @@
     to { transform: translateY(0); }
   }
 
+  @keyframes mSheetSlideDown {
+    from { transform: translateY(0); }
+    to { transform: translateY(100%); }
+  }
+
   /* ---- SHARED ICON BUTTON (44x44 touch target) ---- */
   .m-icon-btn {
     width: 44px;
@@ -427,6 +432,193 @@
     -webkit-overflow-scrolling: touch;
   }
 
+  /* ---- TRACKER FULL-SCREEN 100dvh FORMS & LEDGERS (z: 100) ---- */
+  body.page-tracker .droplet-morph-overlay,
+  body.page-tracker #clientModalOverlay,
+  body.page-tracker #paymentLedgerModalOverlay,
+  body.page-tracker #invoiceModalOverlay,
+  body.page-tracker #paymentsModalOverlay {
+    padding: 0;
+    z-index: 100;
+    align-items: stretch;
+    justify-content: stretch;
+  }
+
+  body.page-tracker .droplet-morph-dialog,
+  body.page-tracker #clientModalOverlay .modal-container,
+  body.page-tracker #paymentLedgerModalOverlay .modal-container,
+  body.page-tracker #invoiceModalOverlay .modal-container,
+  body.page-tracker #paymentsModalOverlay .payments-modal-window {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
+    background: var(--m-bg);
+    padding: 0 16px;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    transform: none;
+    box-shadow: none;
+  }
+
+  body.page-tracker .droplet-morph-overlay.open .droplet-morph-dialog {
+    opacity: 1;
+    transform: translateY(0);
+    animation: mSheetSlideUp 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  body.page-tracker .droplet-morph-overlay.closing .droplet-morph-dialog {
+    animation: mSheetSlideDown 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  body.page-tracker .droplet-water-sheen {
+    display: none;
+  }
+
+  body.page-tracker .droplet-morph-dialog .modal-head,
+  body.page-tracker #clientModalOverlay .modal-head,
+  body.page-tracker #paymentLedgerModalOverlay .modal-head,
+  body.page-tracker #invoiceModalOverlay .modal-head,
+  body.page-tracker #paymentsModalOverlay .payments-window-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    margin: 0 -16px 16px;
+    padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+    background: rgba(20, 18, 16, 0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--m-line);
+    flex-shrink: 0;
+  }
+
+  body.page-tracker .droplet-morph-dialog .modal-title,
+  body.page-tracker #clientModalOverlay .modal-title,
+  body.page-tracker #paymentLedgerModalOverlay .modal-title,
+  body.page-tracker #invoiceModalOverlay .modal-title,
+  body.page-tracker #paymentsModalOverlay .payments-window-title {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  body.page-tracker .droplet-morph-dialog .modal-actions,
+  body.page-tracker #clientModalOverlay .modal-actions,
+  body.page-tracker #paymentLedgerModalOverlay .modal-actions,
+  body.page-tracker #invoiceModalOverlay .modal-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    margin: auto -16px 0;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: rgba(20, 18, 16, 0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid var(--m-line);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  body.page-tracker .droplet-morph-dialog .modal-actions .btn-primary,
+  body.page-tracker #clientModalOverlay .modal-actions .btn-primary,
+  body.page-tracker #paymentLedgerModalOverlay .modal-actions #mobilePayLedgerRecordBtn,
+  body.page-tracker #invoiceModalOverlay .modal-actions .btn-primary {
+    width: 100%;
+    min-height: 48px;
+    justify-content: center;
+  }
+
+  body.page-tracker .droplet-morph-dialog .modal-actions .btn,
+  body.page-tracker #clientModalOverlay .modal-actions .btn,
+  body.page-tracker #paymentLedgerModalOverlay .modal-actions .btn,
+  body.page-tracker #invoiceModalOverlay .modal-actions .btn {
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  body.page-tracker #payLedgerSubmitBtn {
+    display: none;
+  }
+
+  body.page-tracker #paymentLedgerModalOverlay #payLedgerGenOfficialInvoiceBtn {
+    background: var(--m-elevated);
+    color: var(--m-text);
+    border: 1px solid var(--m-line-strong);
+    box-shadow: none;
+  }
+
+  body.page-tracker .droplet-morph-dialog input,
+  body.page-tracker .droplet-morph-dialog select,
+  body.page-tracker .droplet-morph-dialog textarea,
+  body.page-tracker #clientModalOverlay input,
+  body.page-tracker #clientModalOverlay select,
+  body.page-tracker #clientModalOverlay textarea,
+  body.page-tracker #paymentLedgerModalOverlay input,
+  body.page-tracker #paymentLedgerModalOverlay select,
+  body.page-tracker #paymentLedgerModalOverlay textarea,
+  body.page-tracker #paymentsModalOverlay input {
+    font-size: 16px;
+    min-height: 48px;
+  }
+
+  body.page-tracker .date-range-grid {
+    grid-template-columns: 1fr;
+  }
+
+  body.page-tracker #paymentLedgerModalOverlay div[style*="grid-template-columns"] {
+    grid-template-columns: 1fr !important;
+  }
+
+  body.page-tracker .modal-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* ---- TRACKER QUICK OVERLAYS AS ROUNDED BOTTOM SHEETS (z: 110) ---- */
+  body.page-tracker #dataModalOverlay,
+  body.page-tracker #confirmModalOverlay,
+  body.page-tracker #shortcutsModalOverlay {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+    z-index: 110;
+    background: rgba(0, 0, 0, 0.65);
+  }
+
+  body.page-tracker #dataModalOverlay .modal-container,
+  body.page-tracker #confirmModalOverlay .modal-container,
+  body.page-tracker #shortcutsModalOverlay .modal-container {
+    width: 100%;
+    max-width: 100%;
+    max-height: 85dvh;
+    border-radius: 20px 20px 0 0;
+    border: none;
+    border-top: 1px solid var(--m-line-strong);
+    background: var(--m-surface);
+    padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+    transform: none;
+    animation: mSheetSlideUp 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  body.page-tracker #dataModalOverlay .modal-container::before,
+  body.page-tracker #confirmModalOverlay .modal-container::before,
+  body.page-tracker #shortcutsModalOverlay .modal-container::before {
+    content: '';
+    display: block;
+    width: 32px;
+    height: 4px;
+    border-radius: 9999px;
+    background: var(--m-line-strong);
+    margin: 0 auto 12px;
+  }
+
   /* ---- TOASTS ABOVE TAB BAR (z: 200) ---- */
   body.page-tracker .toast-container {
     left: 16px;
@@ -447,7 +639,12 @@
 
   .m-sheet-panel,
   body.page-tracker #remindersTray,
-  body.page-tracker .reminders-tray {
+  body.page-tracker .reminders-tray,
+  body.page-tracker .droplet-morph-overlay.open .droplet-morph-dialog,
+  body.page-tracker .droplet-morph-overlay.closing .droplet-morph-dialog,
+  body.page-tracker #dataModalOverlay .modal-container,
+  body.page-tracker #confirmModalOverlay .modal-container,
+  body.page-tracker #shortcutsModalOverlay .modal-container {
     animation: none;
   }
 }

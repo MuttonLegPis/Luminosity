@@ -608,7 +608,7 @@
       <div class="droplet-water-sheen"></div>
       <div class="modal-head">
         <div class="modal-title" id="modalTitle">New Project</div>
-        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close dialog">&times;</button>
+        <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close Project Form">&times;</button>
       </div>
       <form id="projectForm">
         <div class="form-group">
@@ -689,7 +689,7 @@
           <div class="modal-title" id="payLedgerTitle">Payment Ledger</div>
           <div style="font-size:12px;color:var(--text-secondary);font-family:var(--font-mono);" id="payLedgerSubtitle">Transaction records and installment tracker</div>
         </div>
-        <button type="button" class="modal-close" data-action="close-payment-ledger" aria-label="Close dialog">&times;</button>
+        <button type="button" class="modal-close" data-action="close-payment-ledger" aria-label="Close Payment Ledger">&times;</button>
       </div>
 
       <div class="payment-stat-strip">
@@ -764,6 +764,7 @@
       </div>
 
       <div class="modal-actions" style="justify-content:space-between;">
+        <button type="button" class="btn btn-primary m-only" id="mobilePayLedgerRecordBtn">Record Payment</button>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-sm btn-primary" id="payLedgerGenOfficialInvoiceBtn" title="Transfer project to Invoice Generator">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
@@ -802,7 +803,7 @@
             <button class="segment-btn" data-pfilter="all">All Projects</button>
             <button class="segment-btn" data-pfilter="settled">Settled</button>
           </div>
-          <button type="button" class="modal-close" data-action="close-payments-modal" aria-label="Close dialog">&times;</button>
+          <button type="button" class="modal-close" data-action="close-payments-modal" aria-label="Close Remaining Payments">&times;</button>
         </div>
       </div>
       <div class="payments-window-body">
@@ -833,7 +834,7 @@
     <div class="modal-container invoice-modal-container" role="dialog">
       <div class="modal-head no-print">
         <div class="modal-title">Project Financial Summary</div>
-        <button type="button" class="modal-close" data-action="close-invoice-modal" aria-label="Close dialog">&times;</button>
+        <button type="button" class="modal-close" data-action="close-invoice-modal" aria-label="Close Financial Summary">&times;</button>
       </div>
       <div id="printableInvoiceArea" class="invoice-paper">
         <div class="invoice-brand">
@@ -899,7 +900,7 @@
     <div class="modal-container" role="dialog">
       <div class="modal-head">
         <div class="modal-title">Studio Data &amp; Export Center</div>
-        <button type="button" class="modal-close" data-action="close-all-modals" aria-label="Close dialog">&times;</button>
+        <button type="button" class="modal-close" data-action="close-all-modals" aria-label="Close Data &amp; Export">&times;</button>
       </div>
       <p style="color:var(--text-secondary);font-size:13.5px;margin-bottom:20px;line-height:1.6;">
         Export your complete studio database (projects, itemized expenses, transaction records, and invoice database) to a unified JSON backup, or export a CSV spreadsheet (Excel / Google Sheets).
@@ -949,7 +950,7 @@
     <div class="modal-container" role="dialog" aria-modal="true" aria-labelledby="clientModalTitle">
       <div class="modal-head">
         <div class="modal-title" id="clientModalTitle">Add Client</div>
-        <button type="button" class="modal-close" id="clientModalCloseBtn" aria-label="Close dialog">&times;</button>
+        <button type="button" class="modal-close" id="clientModalCloseBtn" aria-label="Close Client Form">&times;</button>
       </div>
       <form id="clientForm" novalidate>
         <div class="form-group">

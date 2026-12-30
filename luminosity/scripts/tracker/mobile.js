@@ -262,6 +262,17 @@
     });
   }
 
+  // ---- PAYMENT LEDGER MOBILE RECORD BUTTON ----
+  const mobilePayLedgerRecordBtn = $('#mobilePayLedgerRecordBtn');
+  if (mobilePayLedgerRecordBtn && typeof mobilePayLedgerRecordBtn.addEventListener === 'function') {
+    mobilePayLedgerRecordBtn.addEventListener('click', () => {
+      const submitBtn = $('#payLedgerSubmitBtn');
+      if (submitBtn && typeof submitBtn.click === 'function') {
+        submitBtn.click();
+      }
+    });
+  }
+
   // ---- MUTATION OBSERVERS FOR CLOUD DOT & REMINDERS BADGE ----
   if (typeof window.MutationObserver === 'function') {
     const cloudDot = $('#headerCloudDot');

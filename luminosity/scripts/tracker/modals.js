@@ -788,12 +788,21 @@
     const p = state.projects.find(x => x.id === id);
     if (!p) return;
     const safeId = escapeHTML(id);
+    const safeTitle = escapeHTML(p.title);
     dom.confirmTitle.textContent = 'Delete Project';
-    dom.confirmMessage.innerHTML = `<p>Are you sure you want to permanently delete <strong>"${escapeHTML(p.title)}"</strong>?</p><p style="color:var(--text-muted);font-size:12px;margin-top:6px;">This will remove all associated itemized expenses and payment records.</p>`;
-    dom.confirmButtons.innerHTML = `
+    if (typeof T.isMobile === 'function' && T.isMobile()) {
+      dom.confirmMessage.innerHTML = `<p>Permanently delete "${safeTitle}" and its payment records? This cannot be undone.</p>`;
+      dom.confirmButtons.innerHTML = `
+      <button type="button" class="btn btn-ghost" data-action="close-all-modals">Keep Project</button>
+      <button type="button" class="btn btn-danger" data-action="execute-delete" data-project-id="${safeId}">Delete Project</button>
+    `;
+    } else {
+      dom.confirmMessage.innerHTML = `<p>Are you sure you want to permanently delete <strong>"${safeTitle}"</strong>?</p><p style="color:var(--text-muted);font-size:12px;margin-top:6px;">This will remove all associated itemized expenses and payment records.</p>`;
+      dom.confirmButtons.innerHTML = `
       <button type="button" class="btn btn-ghost" data-action="close-all-modals">Cancel</button>
       <button type="button" class="btn btn-danger" data-action="execute-delete" data-project-id="${safeId}">Delete Forever</button>
     `;
+    }
     dom.confirmModalOverlay.classList.add('open');
     document.body.classList.add('modal-open');
   };

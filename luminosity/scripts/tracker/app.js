@@ -674,15 +674,24 @@
   // ---- RESET (SKULL) BUTTON ----
   $('#resetBtn').addEventListener('click', () => {
     if (!state.projects.length) { showToast('Database is already empty'); return; }
-    dom.confirmTitle.textContent = 'Wipe Studio Database?';
-    dom.confirmMessage.innerHTML = `
+    if (typeof T.isMobile === 'function' && T.isMobile()) {
+      dom.confirmTitle.textContent = 'Reset All Studio Data';
+      dom.confirmMessage.innerHTML = `<p>Clear all local and cloud projects? Export a JSON backup first.</p>`;
+      dom.confirmButtons.innerHTML = `
+      <button type="button" class="btn btn-ghost" data-action="close-all-modals">Keep Data</button>
+      <button type="button" class="btn btn-danger" data-action="execute-reset">Reset Data</button>
+    `;
+    } else {
+      dom.confirmTitle.textContent = 'Wipe Studio Database?';
+      dom.confirmMessage.innerHTML = `
       <p style="color:#fca5a5;font-weight:600;">Danger Zone: Permanent Reset</p>
       <p style="margin-top:6px;">This will irrevocably erase all projects, expenses, and payment records from your browser.</p>
     `;
-    dom.confirmButtons.innerHTML = `
+      dom.confirmButtons.innerHTML = `
       <button type="button" class="btn btn-ghost" data-action="close-all-modals">Cancel</button>
       <button type="button" class="btn btn-danger" data-action="execute-reset">Yes, Clear Everything</button>
     `;
+    }
     dom.confirmModalOverlay.classList.add('open');
     document.body.classList.add('modal-open');
   });

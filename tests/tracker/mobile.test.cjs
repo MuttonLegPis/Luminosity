@@ -11,6 +11,7 @@ const {
   TRACKER_HTML,
   TRACKER_STATE_JS,
   TRACKER_RENDER_JS,
+  TRACKER_MODALS_JS,
   TRACKER_APP_JS,
   TRACKER_MOBILE_JS,
   runScripts
@@ -404,4 +405,43 @@ test('FAB click opens client modal on mobile clients view, project modal on mobi
   const desktopClients = runFabScenario(false, 'clients');
   assert.equal(desktopClients.project, 1);
   assert.equal(desktopClients.clientArgs.length, 0);
+});
+
+test('confirmDeleteProject uses mobile copy and escapes markup on mobile, preserving desktop copy', () => {
+  function runConfirmDelete(mobile, title) {
+    const h = createMobileTrackerHarness({ mobile, initialView: 'grid' });
+    const ctx = vm.createContext({
+      window: h.window,
+      document: h.document,
+      console: { log() {}, warn() {}, error() {} }
+    });
+    // Load modals.js into the same realm as state/render
+    runScripts(ctx, [TRACKER_MODALS_JS]);
+    h.T.state.projects = [{ id: 'prj_1', title }];
+    h.window.confirmDeleteProject('prj_1');
+    return {
+      title: h.document.getElementById('confirmTitle').textContent,
+      message: h.document.getElementById('confirmMessage').innerHTML,
+      buttons: h.document.getElementById('confirmButtons').innerHTML
+    };
+  }
+
+  const mobileOut = runConfirmDelete(true, 'Shoot <img src=x> Alpha');
+  assert.equal(mobileOut.title, 'Delete Project');
+  assert.ok(mobileOut.message.includes('Shoot &lt;img src=x&gt; Alpha'), 'project title must be escaped in mobile confirm message');
+  assert.ok(!mobileOut.message.includes('<img src=x>'), 'raw HTML must not appear in mobile confirm message');
+  assert.ok(mobileOut.buttons.includes('Keep Project'), 'mobile confirm must have Keep Project button');
+  assert.ok(mobileOut.buttons.includes('Delete Project'), 'mobile confirm must have Delete Project button');
+  assert.ok(!mobileOut.buttons.includes('Delete Forever'), 'mobile confirm must not use desktop Delete Forever button');
+
+  const desktopOut = runConfirmDelete(false, 'Shoot Beta');
+  assert.ok(desktopOut.buttons.includes('Delete Forever'), 'desktop confirm must preserve Delete Forever button');
+  assert.ok(desktopOut.buttons.includes('Cancel'), 'desktop confirm must preserve Cancel button');
+});
+
+test('tracker.html includes mobilePayLedgerRecordBtn with m-only class', () => {
+  const html = fs.readFileSync(TRACKER_HTML, 'utf8');
+  const match = html.match(/<button\b[^>]*id="mobilePayLedgerRecordBtn"[^>]*>/i);
+  assert.ok(match, 'tracker.html must include #mobilePayLedgerRecordBtn');
+  assert.match(match[0], /\bclass="[^"]*\bm-only\b[^"]*"/i, '#mobilePayLedgerRecordBtn must carry m-only class');
 });
