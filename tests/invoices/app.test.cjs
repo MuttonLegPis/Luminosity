@@ -695,7 +695,8 @@ test('money fields coerce via Number()||0; Total Due label with discount/advance
   assert.equal(saved.items[0].qty, 'abc', 'raw input string is stored; coercion happens at compute time');
 
   // Decimals: valid qty restores a fractional subtotal shown with 2 decimals,
-  // label flips back to "Total", and the second save replaces the entry.
+  // label flips back to "Total", and the second save lands under a new id
+  // without touching the first entry (D-02).
   qty.value = '2';
   qty.dispatch('input', { target: qty });
   setField(h, 'invoiceDiscount', '0');
@@ -705,8 +706,80 @@ test('money fields coerce via Number()||0; Total Due label with discount/advance
   h.el('btnSaveInvoice').dispatch('click', { target: h.el('btnSaveInvoice') });
   await h.drain();
   history = h.kvJson('invoice-history');
-  assert.equal(history.length, 1, 're-saving the same id replaces, not appends');
+  assert.equal(history.length, 2, 'second save appends under a new id instead of replacing');
+  assert.notEqual(history[0].id, history[1].id, 'the two entries have distinct ids');
+  assert.equal(history[1].total, -70, 'first entry untouched');
   assert.ok(Math.abs(history[0].total - 24.68) < 1e-9, 'decimal total stored');
+});
+
+test('hand-typed id that already exists is replaced on save with a visible new id', async () => {
+  const mon = MONTHS[new Date().getMonth()];
+  const existing = `${mon}0142`;
+  const h = createInvoiceHarness({
+    random: [0.1, 0.42, 0.55],
+    seedStudio: { 'invoice-history': JSON.stringify([historyEntry(existing, 5)]) }
+  });
+  await h.waitForHydration();
+  setField(h, 'invoiceIdInput', existing);
+  h.el('btnSaveInvoice').textContent = 'Save Invoice';
+  h.el('btnSaveInvoice').dispatch('click', { target: h.el('btnSaveInvoice') });
+  await h.drain();
+  const history = h.kvJson('invoice-history');
+  const newId = history[0].id;
+  assert.notEqual(newId, existing, 'the colliding id was replaced');
+  assert.equal(history.length, 2, 'old entry kept, new one unshifted');
+  assert.equal(history[1].id, existing, 'old entry untouched');
+  assert.equal(h.el('invoiceIdInput').value, newId, 'id field shows the new id');
+  assert.equal(h.el('metaId').textContent, '#' + newId, 'sheet shows the new id');
+  assert.equal(h.el('chipId').textContent, newId, 'chip shows the new id');
+  assert.equal(h.el('btnSaveInvoice').textContent, 'Saved as #' + newId, 'confirmation names the new id');
+});
+
+test('cloud-refused save flashes Saved Locally with the regenerated id', async () => {
+  const mon = MONTHS[new Date().getMonth()];
+  const existing = `${mon}0142`;
+  const h = createInvoiceHarness({
+    random: [0.1, 0.42, 0.55],
+    seedStudio: { 'invoice-history': JSON.stringify([historyEntry(existing, 5)]) }
+  });
+  await h.waitForHydration();
+  setField(h, 'invoiceIdInput', existing);
+  h.setStoreSetInterceptor((key) => (key === 'invoice-history' ? false : undefined));
+  h.el('btnSaveInvoice').dispatch('click', { target: h.el('btnSaveInvoice') });
+  await h.drain();
+  const localIndex = JSON.parse(h.localStorage.getItem('user-alpha::invoiceApp:invoice-history'));
+  const newId = localIndex[0].id;
+  assert.notEqual(newId, existing, 'the colliding id was replaced');
+  assert.equal(h.el('btnSaveInvoice').textContent, 'Saved Locally as #' + newId);
+  assert.equal(h.el('invoiceIdInput').value, newId, 'the form still shows the regenerated id');
+});
+
+test('two save clicks before the first finishes add one entry', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  const btn = h.el('btnSaveInvoice');
+  btn.dispatch('click', { target: btn });
+  assert.equal(btn.disabled, true, 'button disables for the duration of the save');
+  btn.dispatch('click', { target: btn });
+  await h.drain();
+  assert.equal(h.kvJson('invoice-history').length, 1, 'the second click was ignored while the save ran');
+  assert.equal(btn.disabled, false, 'button re-enabled after the save');
+});
+
+test('button label returns to its original text after two flashes within 1400ms', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  const btn = h.el('btnSaveInvoice');
+  btn.textContent = 'Save Invoice';
+  btn.dispatch('click', { target: btn });
+  await h.drain();
+  assert.equal(btn.textContent, 'Saved', 'first save flashes Saved (id unchanged)');
+  btn.dispatch('click', { target: btn });
+  await h.drain();
+  assert.ok(btn.textContent.startsWith('Saved as #'), 'second save flashes the regenerated id');
+  assert.ok(h.timers.fireMatching(1400), 'first restore timer fired');
+  assert.ok(h.timers.fireMatching(1400), 'second restore timer fired');
+  assert.equal(btn.textContent, 'Save Invoice', 'label restored from the stored original');
 });
 
 test('history is newest-first and drops entries past 500 with storeDelete', async () => {
@@ -1009,13 +1082,18 @@ test('PDF export names the file "ID - sanitized billName.pdf"; falls back to cle
   assert.ok(capturedOpts, 'html2pdf().set() invoked');
   assert.equal(capturedOpts.filename, `${id} - ABC.pdf`, 'non-word characters stripped from filename');
 
-  // Empty sanitized name falls back to "invoice".
+  // Empty sanitized name falls back to "invoice". The first export already
+  // saved this invoice, so this export collides and regenerates: the filename
+  // uses the id now in #invoiceIdInput.
   setField(h, 'billName', '!!!');
+  const idBeforeSecond = h.el('invoiceIdInput').value;
   h.el('btnExportPdf').dispatch('click', { target: h.el('btnExportPdf') });
   await h.drain(10);
   assert.ok(h.timers.fireMatching(80));
   await h.drain(20);
-  assert.equal(capturedOpts.filename, `${id} - invoice.pdf`);
+  const currentId = h.el('invoiceIdInput').value;
+  assert.notEqual(currentId, idBeforeSecond, 'the colliding save regenerated the id');
+  assert.equal(capturedOpts.filename, `${currentId} - invoice.pdf`);
   assert.equal(h.printCalls.length, 0, 'no print fallback while html2pdf exists');
 
   // No html2pdf: window.print() with a temporarily retitled document.
