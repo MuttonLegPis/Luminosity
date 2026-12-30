@@ -7,8 +7,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const PATHS = require('../_paths.cjs');
+const { PUSH_CLIENT_SCRIPTS, readScripts, runScripts } = PATHS;
 const AUTH_JS = fs.readFileSync(PATHS.AUTH_JS, 'utf8');
-const PUSH_JS = fs.readFileSync(PATHS.PUSH_CLIENT_JS, 'utf8');
 
 function createStorageMock(initial) {
   const map = new Map(Object.entries(initial || {}));
@@ -265,7 +265,7 @@ function createBrowserEnv(options) {
   }));
 
   vm.runInContext(AUTH_JS, context, { filename: 'luminosity/scripts/core/auth.js' });
-  vm.runInContext(PUSH_JS, context, { filename: 'luminosity/scripts/push/client.js' });
+  runScripts(context, PUSH_CLIENT_SCRIPTS);
 
   return {
     window: windowObj,
@@ -757,7 +757,7 @@ test('service worker rotation message syncs new subscription, deletes old endpoi
   assert.equal(JSON.parse(deleteCall.body).endpoint, oldEndpoint);
   assert.equal(env.localStorage.getItem('luminosity:push_registered_endpoint'), newEndpoint);
   assert.equal(env.indexedDbAccessed, false);
-  assert.equal(PUSH_JS.includes('indexedDB'), false);
+  assert.equal(readScripts(PUSH_CLIENT_SCRIPTS).includes('indexedDB'), false);
 });
 
 test('HTML entry points link manifest/Apple icons, load push/client.js only on authenticated pages before requireSession, and isolate root index.html', () => {
@@ -1410,5 +1410,40 @@ test('DEBT-04: initOnBoot degrades gracefully when getRegistrations is missing, 
   const state3 = await env3.window.LuminosityPush.initOnBoot();
   assert.equal(state3.status, 'default');
   assert.equal(env3.swRegistrations.length, 1);
+});
+
+test('window.LuminosityPush exposes exactly the 23 pinned public keys', () => {
+  const env = createBrowserEnv();
+  const expected = [
+    'initOnBoot',
+    'cleanupLegacyRootServiceWorker',
+    'registerServiceWorker',
+    'loadPushConfig',
+    'reconcile',
+    'subscribe',
+    'unsubscribe',
+    'sendTest',
+    'getPreferences',
+    'savePreferences',
+    'syncTimezone',
+    'cleanupOnLogout',
+    'getState',
+    'isSupported',
+    'isIosDevice',
+    'isStandaloneDisplayMode',
+    'isIosNeedsInstall',
+    'getPermission',
+    'urlBase64ToUint8Array',
+    'PUSH_OWNER_USER_KEY',
+    'PUSH_REGISTERED_ENDPOINT_KEY',
+    'LOGOUT_PUSH_DELETE_TIMEOUT_MS',
+    'TEST_COOLDOWN_MS'
+  ];
+  assert.equal(expected.length, 23);
+  assert.deepEqual(
+    Object.keys(env.window.LuminosityPush).slice().sort(),
+    expected.slice().sort(),
+    'the LuminosityPush public surface is pinned; update this list deliberately when the API changes'
+  );
 });
 

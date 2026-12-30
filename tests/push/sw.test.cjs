@@ -144,8 +144,15 @@ test('sw.js registers strictly push-focused listeners with zero fetch or Cache/I
   assert.equal((listeners.get('pushsubscriptionchange') || []).length, 1);
   assert.equal((listeners.get('fetch') || []).length, 0, 'sw.js must register zero fetch listeners');
 
+  assert.deepEqual(
+    Array.from(listeners.keys()).sort(),
+    ['activate', 'install', 'notificationclick', 'push', 'pushsubscriptionchange'],
+    'sw.js must register exactly these five listener types and nothing else'
+  );
+
   assert.doesNotMatch(SW_SOURCE, /\bindexedDB\b/);
-  assert.doesNotMatch(SW_SOURCE, /\bcaches\s*\./);
+  assert.doesNotMatch(SW_SOURCE, /\bcaches\b/, 'sw.js must never reference the Cache API at all');
+  assert.doesNotMatch(SW_SOURCE, /\bonfetch\b/, 'sw.js must never define an onfetch handler');
   assert.doesNotMatch(SW_SOURCE, /\bconsole\.log\b/);
   assert.equal(calls.consoleLog.length, 0);
 });

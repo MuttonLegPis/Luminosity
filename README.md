@@ -34,7 +34,7 @@ luminosity/
   sw.js               Service worker (push)
   images/  scripts/  styles/
 database/schema.sql   Idempotent Supabase schema
-tests/                push/, site/, _paths.cjs
+tests/                core/, invoices/, tracker/, admin/, auth/, push/, site/, _paths.cjs
 vercel.json           Routing, headers, cron
 package.json
 ```
@@ -91,7 +91,7 @@ A static server serves the pages only. Use `vercel dev` to exercise the `api/` r
 ## Testing
 
 ```bash
-npm test              # runs push and site suites
+npm test              # runs every suite
 npm run test:push     # Web Push tests
 npm run test:site     # landing page and README accuracy tests
 ```

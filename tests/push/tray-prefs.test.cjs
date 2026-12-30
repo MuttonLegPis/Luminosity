@@ -7,8 +7,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const PATHS = require('../_paths.cjs');
+const { PUSH_CLIENT_SCRIPTS, runScripts } = PATHS;
 const AUTH_JS = fs.readFileSync(PATHS.AUTH_JS, 'utf8');
-const PUSH_JS = fs.readFileSync(PATHS.PUSH_CLIENT_JS, 'utf8');
 const TRAY_STATE_JS = fs.readFileSync(PATHS.PUSH_TRAY_STATE_JS, 'utf8');
 const REMINDERS_JS = fs.readFileSync(PATHS.TRACKER_REMINDERS_JS, 'utf8');
 const TRACKER_HTML = fs.readFileSync(PATHS.TRACKER_HTML, 'utf8');
@@ -71,7 +71,7 @@ function makeEnv(fetchHandler) {
     decodeURIComponent, setTimeout, clearTimeout, AbortController, fetch: fetchMock
   }));
   vm.runInContext(AUTH_JS, ctx, { filename: 'luminosity/scripts/core/auth.js' });
-  vm.runInContext(PUSH_JS, ctx, { filename: 'luminosity/scripts/push/client.js' });
+  runScripts(ctx, PUSH_CLIENT_SCRIPTS);
   return { push: win.LuminosityPush, calls };
 }
 
