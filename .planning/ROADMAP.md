@@ -44,7 +44,7 @@ Archive: [v0.1.2-ROADMAP.md](milestones/v0.1.2-ROADMAP.md) · [v0.1.2-REQUIREMEN
 </details>
 
 - [x] **Phase 11: Backup Purge, Test Safety Net & Module Splits** - Client data leaves git history; tests are written, then the large files are split with no behaviour change (completed 2026-12-30)
-- [ ] **Phase 12: Invoicing Fixes** - Pending-day invoice date, "L" logo box, `MONXYYX` IDs, no silent handoff failure
+- [x] **Phase 12: Invoicing Fixes** - Pending-day invoice date, "L" logo box, `MONXYYX` IDs, no silent handoff failure (completed 2026-12-30)
 - [ ] **Phase 13: Security Hardening** - Admin cookie session, login throttling, no inline or CDN scripts
 - [ ] **Phase 14: App-Like Mobile Redesign** - Approved design contract, then phone layouts for all four screens
 
@@ -91,7 +91,7 @@ Plans:
   4. Numbering continues from the highest number found in cloud or history, and saving an ID already in history produces a new one
   5. If a project cannot be staged, the user stays on the Tracker with an error; a malformed payload is reported on the invoice page
 **Notes**: Old IDs (`MON` + sequence + 2 random characters) can look identical to new ones, so the "highest number" logic must not read an old ID with the new digit positions. Current IDs start with `#` and the requirement examples do not: confirm which to keep when discussing the phase
-**Plans**: 3/3 plans executed
+**Plans**: 3/3 plans complete
 
 Plans:
 **Wave 1**
@@ -143,6 +143,6 @@ Plans:
 | 9. Push & KV Tech-Debt Fixes & Legacy SW Cleanup | v0.1.2 | 2/2 | Complete    | 2026-12-24 |
 | 10. Root Landing Page & Documentation Rewrite | v0.1.2 | 2/2 | Complete    | 2026-12-30 |
 | 11. Backup Purge, Test Safety Net & Module Splits | v0.1.3 | 6/6 | Complete    | 2026-12-30 |
-| 12. Invoicing Fixes | v0.1.3 | 3/3 | In Progress | - |
+| 12. Invoicing Fixes | v0.1.3 | 3/3 | Complete    | 2026-12-30 |
 | 13. Security Hardening | v0.1.3 | 0/TBD | Not started | - |
 | 14. App-Like Mobile Redesign | v0.1.3 | 0/TBD | Not started | - |

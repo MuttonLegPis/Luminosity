@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 12
-current_phase_name: Invoicing Fixes
-status: verifying
-stopped_at: Completed 12-03-PLAN.md
-last_updated: "2026-12-30T11:51:16.023Z"
+current_phase: 13
+current_phase_name: Security Hardening
+status: planning
+stopped_at: Phase 12 complete, ready to plan Phase 13
+last_updated: "2026-12-30T12:55:41.556Z"
 last_activity: 2026-12-30
-last_activity_desc: Phase 12 execution resumed (wave continue)
-state_head: fd2078be426efa7a29527c520ab817142434325a
+last_activity_desc: Phase 12 complete, transitioned to Phase 13
+state_head: eaec41c81ec48df381021f19b22bdad29a2b5910
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 9
   completed_plans: 9
-  percent: 25
+  percent: 50
 milestone_name: Hardening, Mobile Redesign & Debt Paydown
 milestone: null
 ---
@@ -25,21 +25,21 @@ milestone: null
 See: .planning/PROJECT.md (updated 2026-12-30)
 
 **Core value:** Each studio user can securely log in to manage their own projects, clients, payments, expenses, and invoices reliably across desktop and mobile without data loss, leaks, or sync corruption.
-**Current focus:** Phase 12 — Invoicing Fixes
+**Current focus:** Phase 13 — Security Hardening
 
 ## Current Position
 
-Phase: 12 (Invoicing Fixes) — EXECUTING
-Plan: 3 of 3
-Status: Phase complete — ready for verification
-Last activity: 2026-12-30 — Phase 12 execution resumed (wave continue)
+Phase: 13 — Security Hardening
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-12-30 — Phase 12 complete, transitioned to Phase 13
 
-Progress: [███░░░░░░░] 25%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 37
+- Total plans completed: 40
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -58,6 +58,7 @@ Progress: [███░░░░░░░] 25%
 | 9 | 2 | - | - |
 | 10 | 2 | - | - |
 | 11 | 6 | - | - |
+| 12 | 3 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -130,10 +131,10 @@ None yet.
 ### Blockers/Concerns
 
 - [Phase 11]: History purge is complete; other clones must re-clone
-- [Phase 12]: Old and new invoice ID shapes are ambiguous when reading sequences; `#` prefix (keep or drop) is unconfirmed
-- [Phase 13]: User must re-run `database/schema.sql` on the live Supabase project for the lockout table
+- User must re-run `database/schema.sql` on the live Supabase project — `projects.pending_date` for cross-device invoice dates (`12-USER-SETUP.md`; until then saves retry without the column and stay device-local) and the lockout table for Phase 13
 - `CONCERNS.md` is stale on html2pdf (already vendored, with SRI-pinned CDN fallback) and on line counts — its pre-Phase-11 numbers (`db.js` 2103, `invoices/app.js` 1872, `push/client.js` 1390, `admin.html` 1268) no longer match the facade/helper layout
 - [Phase 13]: UI review advisories (`11-UI-REVIEW.md`, 18/24): extract the inline `style=` attributes in `invoices.html` (simplifies future CSP work; `style-src 'unsafe-inline'` removal itself stays out of scope), offline-save "Saved Locally" flash should use the `is-warning` variant, off-palette hex literals in `admin.css`/`invoices.html`
+- [Phase 13]: UI review advisories (`12-UI-REVIEW.md`, 15/24): total save failure mislabeled as success (`writeInvoiceToHistory` discards `savedLocally`; `form.js` flashes "Saved Locally" with no error notice — data-loss adjacent), 'Fraunces' declared in `invoices.css` but never loaded, off-palette hex literals (`#f5222d`, `#3d63c9`) competing with color tokens
 
 ### Quick Tasks Completed
 
@@ -149,11 +150,12 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-30T11:51:15.951Z
-Stopped at: Completed 12-03-PLAN.md
+Last session: 2026-12-30T12:56:57Z
+Stopped at: Phase 12 complete, ready to plan Phase 13
 Resume file: None
 
 ## Operator Next Steps
 
-- Phase 11 is complete: 6/6 plans, UAT 8/8 passed, security cleared (22/22 threats closed), UI review 18/24 (advisories only)
-- Next: `/gsd-discuss-phase 12` or `/gsd-plan-phase 12` — Phase 12 has no CONTEXT.md yet
+- Phase 12 is complete: 3/3 plans, UAT 10/10 passed, verification passed, security gate cleared (0 open threats), UI review 15/24 (advisories only)
+- User setup pending: re-run `database/schema.sql` on the live Supabase project (`12-USER-SETUP.md`) so `pending_date` syncs across devices
+- Next: `/gsd-discuss-phase 13` or `/gsd-plan-phase 13` — Phase 13 (Security Hardening) has no CONTEXT.md yet

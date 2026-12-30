@@ -68,6 +68,9 @@ Each studio user can securely log in to manage their own projects, clients, paym
 - ✓ Secret-file hygiene guard: automated test proves env/client-data files stay gitignored and excluded from deploys (`SECR-06`) — v0.1.3 (Phase 11)
 - ✓ Characterization test safety net written before refactors: seven `npm test` suites pin `db.js` sync/pending-deletes/migration/RPC-errors, invoice money math/IDs/settings, tracker state/render/handoff, and the admin console + `api/admin/users.js` + `api/auth/*` contracts; current defects PINNED for Phases 12–14 (`TEST-01`–`TEST-04`) — v0.1.3 (Phase 11)
 - ✓ Module splits with unchanged public surfaces: `db.js`, `invoices/app.js` and `push/client.js` split by responsibility behind facade/entry files; `admin.html` externalized to `luminosity/styles/admin.css` + `luminosity/scripts/admin/{state,users,app}.js` with zero inline content; push-only SW contract test-locked (`DEBT-05`–`DEBT-09`) — v0.1.3 (Phase 11)
+- ✓ Pending-date invoicing: the day a project becomes Pending is recorded (`pendingDate`) and used as the Official Invoice date; persisted to `public.projects.pending_date` with a missing-column upsert retry and cached-prior preservation, so saves never break before `schema.sql` is re-run (`INV-01`) — v0.1.3 (Phase 12)
+- ✓ `MONXYYX` invoice IDs with history-aware monthly numbering (cloud counter + history), collision-safe serialized saves that never overwrite, "Saved as #<id>" confirmations, and unchanged reprints that keep their id (`INV-03`, `INV-04`) — v0.1.3 (Phase 12)
+- ✓ Non-silent handoff: a failed Tracker→Invoice staging keeps the user on the Tracker with an error toast, and corrupt staged copies are cleared and reported with a sticky dismissible notice; empty or unsafe logos render the literal "L" box across sheet, preview and PDF (`INV-05`, `INV-02`) — v0.1.3 (Phase 12)
 
 ### Active
 
@@ -117,6 +120,9 @@ v0.1.3 scope — see `.planning/REQUIREMENTS.md`.
 | Gated history purge + per-ref `--force-with-lease` push | Client backup JSONs had to leave published git history without destroying local copies or clobbering remote refs | ✓ Good — scratch-repo `filter-branch` rewrite, hash-verified safety copies outside the repo, fresh-clone remote verification, push only after the verbatim user gate reply; GitHub-side residual cleanup handed to the user (`SECR-01`, v0.1.3 Phase 11) |
 | Characterization tests before any split | Refactoring 2k-line files without behavior pins risks silent regressions | ✓ Good — seven-suite net pins behavior first; `PINNED:` markers register current defects for Phases 12–14 instead of fixing them inside the safety-net phase (`TEST-01`–`TEST-04`, v0.1.3 Phase 11) |
 | Verbatim module splits behind unchanged window globals | Pay down file-size debt with zero behavior or API change | ✓ Good — code moved by exact line ranges with reference + line-preservation checks; namespace facades (`StudioDBInternal` / `InvoiceStudio` / `LuminosityPushInternal` / `LuminosityAdmin`); `admin.html` zero inline content (`DEBT-05`–`DEBT-09`, v0.1.3 Phase 11) |
+| Offline-first pending-date persistence with missing-column retry | `pendingDate` must survive saves before the live database has re-run `schema.sql` | ✓ Good — `upsertProjectRows` retries once without the column on PGRST204/42703; `mapDbToProject(row, prior)` never erases the cached day on cloud pull or realtime (INV-01, v0.1.3 Phase 12) |
+| MONXYYX ids with history-aware sequence + serialized collision-safe saves | Invoice ids must never overwrite history, and legacy ids must not skew the monthly sequence | ✓ Good — old-id regex bounded to 3 digits and month-scoped; page-level save chain captures the invoice at call time; unchanged reprints keep their id via a fixed-key-order content fingerprint (INV-03/INV-04, v0.1.3 Phase 12) |
+| Non-silent handoff + literal-L logo fallback | A broken handoff must never fail silently, and the empty-logo box must not depend on the company name | ✓ Good — either-store-accepts staging blocks only on double failure (D-09); shape-gated corrupt copies are cleared and reported with a sticky notice (D-10); `span.mono` 'L' covers sheet, preview and PDF (INV-02/INV-05, v0.1.3 Phase 12) |
 
 ## Evolution
 
@@ -136,4 +142,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-30 — Phase 11 complete (v0.1.3 transition)*
+*Last updated: 2026-12-30 — Phase 12 complete (v0.1.3 transition)*

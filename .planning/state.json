@@ -61,7 +61,7 @@
     {
       "number": "12",
       "name": "Invoicing Fixes",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "13",
@@ -76,8 +76,8 @@
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 2 of 4 · 25% · planned"
+    "label": "Advance to the next step (plan phase 13)",
+    "reason": "Phase 3 of 4 — needs a plan"
   },
-  "updated_at": "2026-12-30T08:47:12.303Z"
+  "updated_at": "2026-12-30T12:55:41.617Z"
 }
