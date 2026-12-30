@@ -4,10 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { SCHEMA_SQL, DB_JS } = require('../_paths.cjs');
+const { SCHEMA_SQL, DB_SCRIPTS, readScripts, runScripts } = require('../_paths.cjs');
 
 const schemaSql = fs.readFileSync(SCHEMA_SQL, 'utf8');
-const dbSource = fs.readFileSync(DB_JS, 'utf8');
 
 function createStorage(seed = {}) {
   const map = new Map(Object.entries(seed));
@@ -227,7 +226,7 @@ function loadStudioDb({ userId = 'user-A', localSeed = {}, rpcImpl, dbTables } =
   };
 
   vm.createContext(sandbox);
-  vm.runInContext(dbSource, sandbox, { filename: 'db.js' });
+  runScripts(sandbox, DB_SCRIPTS);
 
   // Pre-wire state so ensureReady() uses our mock client directly.
   sandbox.window.StudioDB.state.client = mockClient;

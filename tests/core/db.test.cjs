@@ -113,6 +113,7 @@ function makeQuery(tableName, dbTables, errors, deferred, log) {
     },
     async then(resolve, reject) {
       try {
+        log.opLog.push({ table: tableName, mode });
         const gate = deferred[`${tableName}:${mode}`];
         if (gate) await gate;
 
@@ -175,7 +176,8 @@ function loadStudioDb({ userId = 'user-A', localSeed = {}, rpcImpl, tables, erro
     invoices: []
   };
 
-  const log = { deleteCalls, upsertCalls };
+  const opLog = [];
+  const log = { deleteCalls, upsertCalls, opLog };
 
   const mockClient = {
     auth: {
@@ -302,7 +304,8 @@ function loadStudioDb({ userId = 'user-A', localSeed = {}, rpcImpl, tables, erro
     upsertCalls,
     tables: dbTables,
     channelHandlers,
-    dispatchedEvents
+    dispatchedEvents,
+    opLog
   };
 }
 
@@ -362,4 +365,565 @@ test('loadProjects maps one cloud row to the app shape and caches it under the u
 
   const cached = JSON.parse(localStorage.getItem('luminosity:u:user-A:projects-data'));
   assert.deepEqual(cached, [mapped]);
+});
+
+// ===========================================================================
+// Task 2 characterization tests: migration, pending deletes, sync fallbacks,
+// RPC error branches, realtime echo and empty input. Driven only through
+// window.StudioDB, localStorage and the mock. Fixture values are invented.
+// ===========================================================================
+
+test('migration adopts shoots-data when canonical is absent, removes both legacy keys, and a second run is a no-op', async () => {
+  const legacyProjects = [{ id: 'prj-legacy-1', title: 'Legacy Reel', clientId: 'cli-legacy-9' }];
+  const { StudioDB, localStorage } = loadStudioDb({
+    localSeed: {
+      luminosity_cloud_disabled: '1',
+      'luminosity:u:user-A:shoots-data': JSON.stringify(legacyProjects),
+      'luminosity:u:user-A:projects-data-backup': JSON.stringify([{ id: 'prj-backup-1', title: 'Backup Reel' }])
+    }
+  });
+  StudioDB.state.client = null;
+
+  const first = await StudioDB.loadProjects();
+  assert.deepEqual(first.map(p => p.id), ['prj-legacy-1']);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:projects-data'), JSON.stringify(legacyProjects));
+  assert.equal(localStorage.getItem('luminosity:u:user-A:shoots-data'), null);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:projects-data-backup'), null);
+
+  const second = await StudioDB.loadProjects();
+  assert.deepEqual(second.map(p => p.id), ['prj-legacy-1']);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:projects-data'), JSON.stringify(legacyProjects));
+  assert.equal(localStorage.getItem('luminosity:u:user-A:shoots-data'), null);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:projects-data-backup'), null);
+});
+
+test('migration falls back to projects-data-backup only when the legacy key is blank', async () => {
+  const backupProjects = [{ id: 'prj-backup-1', title: 'Backup Reel' }];
+  const { StudioDB, localStorage } = loadStudioDb({
+    localSeed: {
+      luminosity_cloud_disabled: '1',
+      'luminosity:u:user-A:shoots-data': '   ',
+      'luminosity:u:user-A:projects-data-backup': JSON.stringify(backupProjects)
+    }
+  });
+  StudioDB.state.client = null;
+
+  const projects = await StudioDB.loadProjects();
+  assert.deepEqual(projects.map(p => p.id), ['prj-backup-1']);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:projects-data'), JSON.stringify(backupProjects));
+  assert.equal(localStorage.getItem('luminosity:u:user-A:shoots-data'), null);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:projects-data-backup'), null);
+});
+
+test('migration keeps an existing canonical cache value and still removes the legacy keys', async () => {
+  const canonicalProjects = [{ id: 'prj-canonical-1', title: 'Canonical Reel' }];
+  const { StudioDB, localStorage } = loadStudioDb({
+    localSeed: {
+      luminosity_cloud_disabled: '1',
+      'luminosity:u:user-A:projects-data': JSON.stringify(canonicalProjects),
+      'luminosity:u:user-A:shoots-data': JSON.stringify([{ id: 'prj-legacy-1', title: 'Legacy Reel' }]),
+      'luminosity:u:user-A:projects-data-backup': JSON.stringify([{ id: 'prj-backup-1', title: 'Backup Reel' }])
+    }
+  });
+  StudioDB.state.client = null;
+
+  const projects = await StudioDB.loadProjects();
+  assert.deepEqual(projects.map(p => p.id), ['prj-canonical-1']);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:projects-data'), JSON.stringify(canonicalProjects));
+  assert.equal(localStorage.getItem('luminosity:u:user-A:shoots-data'), null);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:projects-data-backup'), null);
+});
+
+test('failing project delete tombstones the id and marks dirty; the next load flushes it before selecting and a further load issues no delete', async () => {
+  const errors = { projects: { delete: { message: 'pin: network down' } } };
+  const { StudioDB, localStorage, deleteCalls, opLog } = loadStudioDb({
+    errors,
+    tables: {
+      projects: [
+        { id: 'prj-tomb-1', user_id: 'user-A', title: 'Tomb Target', created_at: 1700000000000, updated_at: 1700000000001 }
+      ],
+      clients: [],
+      studio_kv: [],
+      invoices: []
+    }
+  });
+
+  assert.equal(await StudioDB.deleteProject('prj-tomb-1'), false);
+  assert.deepEqual(JSON.parse(localStorage.getItem('luminosity:u:user-A:luminosity_deleted_projects')), ['prj-tomb-1']);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:luminosity_projects_dirty'), '1');
+
+  // Heal the cloud, then reload: the tombstone flush must issue the `in` delete
+  // before the canonical select, and clear the tombstone.
+  delete errors.projects.delete;
+  const marker = opLog.length;
+  const projects = await StudioDB.loadProjects();
+
+  assert.deepEqual(projects.map(p => p.id), []);
+  const opsAfter = opLog.slice(marker);
+  const flushDeleteIdx = opsAfter.findIndex(op => op.table === 'projects' && op.mode === 'delete');
+  const lastSelectIdx = opsAfter.findLastIndex(op => op.table === 'projects' && op.mode === 'select');
+  assert.ok(flushDeleteIdx >= 0, 'expected a projects delete flush after healing');
+  assert.ok(lastSelectIdx > flushDeleteIdx, 'expected the flush delete before the select');
+  assert.equal(localStorage.getItem('luminosity:u:user-A:luminosity_deleted_projects'), null);
+
+  const flushFilter = deleteCalls
+    .flatMap(call => call.filters)
+    .find(f => f.op === 'in' && f.col === 'id');
+  assert.ok(flushFilter, 'expected the flush to use an in() id filter');
+  // PINNED: vals originates inside the vm realm; round-trip to compare prototypes.
+  assert.deepEqual(JSON.parse(JSON.stringify(flushFilter.vals)), ['prj-tomb-1']);
+
+  // A further load has nothing left to flush.
+  const deletesAfterFlush = deleteCalls.length;
+  await StudioDB.loadProjects();
+  assert.equal(deleteCalls.length, deletesAfterFlush);
+});
+
+test('failing client delete follows the same tombstone-and-flush path', async () => {
+  const errors = { clients: { delete: { message: 'pin: network down' } } };
+  const { StudioDB, localStorage, deleteCalls } = loadStudioDb({
+    errors,
+    tables: {
+      clients: [
+        { id: 'cli-tomb-1', user_id: 'user-A', name: 'Tomb Target', created_at: 1700000000000, updated_at: 1700000000001 }
+      ],
+      projects: [],
+      studio_kv: [],
+      invoices: []
+    }
+  });
+
+  assert.equal(await StudioDB.deleteClient('cli-tomb-1'), false);
+  assert.deepEqual(JSON.parse(localStorage.getItem('luminosity:u:user-A:luminosity_deleted_clients')), ['cli-tomb-1']);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:luminosity_clients_dirty'), '1');
+
+  delete errors.clients.delete;
+  const clients = await StudioDB.loadClients();
+  assert.deepEqual(clients.map(c => c.id), []);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:luminosity_deleted_clients'), null);
+
+  const flushFilter = deleteCalls
+    .flatMap(call => call.filters)
+    .find(f => f.op === 'in' && f.col === 'id');
+  assert.ok(flushFilter, 'expected the client flush to use an in() id filter');
+  // PINNED: vals originates inside the vm realm; round-trip to compare prototypes.
+  assert.deepEqual(JSON.parse(JSON.stringify(flushFilter.vals)), ['cli-tomb-1']);
+});
+
+test('clearAllProjects that fails in the cloud records clear-pending and the next successful load flushes it', async () => {
+  let cloudFails = true;
+  const rpcImpl = (fnName) => {
+    if (fnName === 'clear_all_projects' && cloudFails) {
+      return { data: null, error: { message: 'pin: cloud unavailable' } };
+    }
+    return { data: null, error: null };
+  };
+  const { StudioDB, localStorage, rpcCalls } = loadStudioDb({ rpcImpl });
+  localStorage.setItem('luminosity:u:user-A:projects-data', JSON.stringify([
+    { id: 'prj-clear-1', title: 'Clear One' },
+    { id: 'prj-clear-2', title: 'Clear Two' }
+  ]));
+
+  assert.equal(await StudioDB.clearAllProjects(), false);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:luminosity_projects_clear_pending'), '1');
+  assert.deepEqual(JSON.parse(localStorage.getItem('luminosity:u:user-A:luminosity_deleted_projects')), ['prj-clear-1', 'prj-clear-2']);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:luminosity_projects_dirty'), '1');
+  assert.equal(localStorage.getItem('luminosity:u:user-A:projects-data'), '[]');
+
+  // Heal the RPC and reload: the pending clear is flushed and the load returns [].
+  cloudFails = false;
+  const projects = await StudioDB.loadProjects();
+  // PINNED: the cleared-sync empty literal is created inside the vm realm.
+  assert.deepEqual(JSON.parse(JSON.stringify(projects)), []);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:luminosity_projects_clear_pending'), null);
+  assert.equal(rpcCalls.filter(c => c.fnName === 'clear_all_projects').length, 2);
+});
+
+test('failing upsert marks dirty and error status; the next load upserts cached rows before selecting', async () => {
+  const errors = { projects: { upsert: { message: 'pin: offline' } } };
+  const { StudioDB, localStorage, opLog } = loadStudioDb({ errors });
+
+  const ok = await StudioDB.saveProject({ id: 'prj-offline-1', title: 'Offline Reel', updatedAt: 1700000300000 });
+  assert.equal(ok, false);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:luminosity_projects_dirty'), '1');
+  assert.equal(StudioDB.state.status, 'error');
+  assert.deepEqual(JSON.parse(localStorage.getItem('luminosity:u:user-A:projects-data')).map(p => p.id), ['prj-offline-1']);
+
+  delete errors.projects.upsert;
+  const marker = opLog.length;
+  await StudioDB.loadProjects();
+
+  const opsAfter = opLog.slice(marker);
+  const upsertIdx = opsAfter.findIndex(op => op.table === 'projects' && op.mode === 'upsert');
+  const lastSelectIdx = opsAfter.findLastIndex(op => op.table === 'projects' && op.mode === 'select');
+  assert.ok(upsertIdx >= 0, 'expected the dirty cached row to be pushed');
+  assert.ok(lastSelectIdx > upsertIdx, 'expected the dirty push before the select');
+});
+
+test('a load that fails falls back to the cache without tombstoned rows, and throwOnError rejects', async () => {
+  const errors = {
+    projects: {
+      select: { message: 'pin: cloud read failed' },
+      delete: { message: 'pin: cloud delete failed' }
+    }
+  };
+  const { StudioDB, localStorage } = loadStudioDb({ errors });
+  localStorage.setItem('luminosity:u:user-A:projects-data', JSON.stringify([
+    { id: 'prj-fallback-keep', title: 'Keep Me' },
+    { id: 'prj-fallback-gone', title: 'Tombstoned' }
+  ]));
+  localStorage.setItem('luminosity:u:user-A:luminosity_deleted_projects', JSON.stringify(['prj-fallback-gone']));
+
+  const projects = await StudioDB.loadProjects();
+  assert.deepEqual(projects.map(p => p.id), ['prj-fallback-keep']);
+
+  const strict = loadStudioDb({ errors: { projects: { select: { message: 'pin: cloud read failed' } } } });
+  strict.localStorage.setItem('luminosity:u:user-A:projects-data', JSON.stringify([{ id: 'prj-strict-1', title: 'Strict' }]));
+  await assert.rejects(
+    () => strict.StudioDB.loadProjects({ throwOnError: true }),
+    /cloud read failed/
+  );
+});
+
+test('a second saveProject does not reach the database until the first upsert resolves', async () => {
+  let releaseGate;
+  const gate = new Promise(resolve => { releaseGate = resolve; });
+  const { StudioDB, upsertCalls, opLog } = loadStudioDb({ deferred: { 'projects:upsert': gate } });
+
+  const first = StudioDB.saveProject({ id: 'prj-conc-1', title: 'First' });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const second = StudioDB.saveProject({ id: 'prj-conc-2', title: 'Second' });
+  await new Promise(resolve => setTimeout(resolve, 0));
+
+  // The first upsert is held on the gate; the second must not reach the DB yet.
+  assert.equal(opLog.filter(op => op.table === 'projects' && op.mode === 'upsert').length, 1);
+  assert.equal(upsertCalls.length, 0);
+
+  releaseGate();
+  const results = await Promise.all([first, second]);
+  assert.deepEqual(results, [true, true]);
+  assert.equal(upsertCalls.length, 2);
+  assert.deepEqual(upsertCalls.map(call => call.rows[0].id), ['prj-conc-1', 'prj-conc-2']);
+});
+
+// ===========================================================================
+// RPC error branches: missing-function table fallbacks vs hard failures.
+// ===========================================================================
+
+test('replaceAllProjects with a missing-function RPC error takes the select-then-delete-then-upsert table fallback', async () => {
+  const rpcImpl = (fnName) => {
+    if (fnName === 'replace_all_projects') {
+      return { data: null, error: { code: 'PGRST202', message: 'could not find the function public.replace_all_projects' } };
+    }
+    return { data: null, error: null };
+  };
+  const { StudioDB, tables, deleteCalls, upsertCalls } = loadStudioDb({
+    rpcImpl,
+    tables: {
+      projects: [
+        { id: 'prj-keep-1', user_id: 'user-A', title: 'Keep' },
+        { id: 'prj-stale-1', user_id: 'user-A', title: 'Stale' }
+      ],
+      clients: [],
+      studio_kv: [],
+      invoices: []
+    }
+  });
+
+  const ok = await StudioDB.replaceAllProjects([{ id: 'prj-keep-1', title: 'Keep' }]);
+  assert.equal(ok, true);
+
+  const staleDelete = deleteCalls.find(call =>
+    call.table === 'projects' && call.filters.some(f => f.op === 'in' && f.col === 'id')
+  );
+  assert.ok(staleDelete, 'expected the fallback to delete stale rows');
+  const inFilter = staleDelete.filters.find(f => f.op === 'in');
+  assert.deepEqual(inFilter.vals, ['prj-stale-1']);
+
+  const upsert = upsertCalls.find(call => call.table === 'projects');
+  assert.ok(upsert, 'expected the fallback to upsert the kept rows');
+  assert.deepEqual(upsert.rows.map(r => r.id), ['prj-keep-1']);
+  assert.deepEqual(tables.projects.map(r => r.id), ['prj-keep-1']);
+});
+
+test('replaceAllProjects with a non-missing RPC error returns false and marks dirty', async () => {
+  const rpcImpl = (fnName) => {
+    if (fnName === 'replace_all_projects') {
+      return { data: null, error: { message: 'pin: server exploded' } };
+    }
+    return { data: null, error: null };
+  };
+  const { StudioDB, localStorage } = loadStudioDb({ rpcImpl });
+
+  const ok = await StudioDB.replaceAllProjects([{ id: 'prj-hard-1', title: 'Hard Fail' }]);
+  assert.equal(ok, false);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:luminosity_projects_dirty'), '1');
+  assert.equal(StudioDB.state.status, 'error');
+});
+
+test('clearAllProjects with a 42883 missing-function error falls back to a user-scoped table delete', async () => {
+  const rpcImpl = (fnName) => {
+    if (fnName === 'clear_all_projects') {
+      return { data: null, error: { code: '42883', message: 'function clear_all_projects(text) does not exist' } };
+    }
+    return { data: null, error: null };
+  };
+  const { StudioDB, localStorage, tables, deleteCalls } = loadStudioDb({
+    rpcImpl,
+    tables: {
+      projects: [
+        { id: 'prj-mine-1', user_id: 'user-A', title: 'Mine' },
+        { id: 'prj-theirs-1', user_id: 'user-B', title: 'Not Mine' }
+      ],
+      clients: [],
+      studio_kv: [],
+      invoices: []
+    }
+  });
+  localStorage.setItem('luminosity:u:user-A:projects-data', JSON.stringify([
+    { id: 'prj-mine-1', title: 'Mine' }
+  ]));
+
+  const ok = await StudioDB.clearAllProjects();
+  assert.equal(ok, true);
+
+  const fallbackDelete = deleteCalls.find(call => call.table === 'projects');
+  assert.ok(fallbackDelete, 'expected the fallback table delete');
+  assert.ok(fallbackDelete.filters.some(f => f.op === 'eq' && f.col === 'user_id' && f.val === 'user-A'));
+  assert.ok(!fallbackDelete.filters.some(f => f.op === 'in'), 'the clear fallback must not scope by id list');
+
+  assert.deepEqual(tables.projects.map(r => r.id), ['prj-theirs-1']);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:luminosity_projects_clear_pending'), null);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:luminosity_deleted_projects'), null);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:projects-data'), '[]');
+});
+
+test('storeSet of an invoice key with a missing-function RPC error upserts studio_kv and the invoices table', async () => {
+  const rpcImpl = (fnName) => {
+    if (fnName === 'upsert_invoice_kv') {
+      return { data: null, error: { code: 'PGRST202', message: 'could not find the function public.upsert_invoice_kv' } };
+    }
+    return { data: null, error: null };
+  };
+  const { StudioDB, localStorage, tables, rpcCalls } = loadStudioDb({ rpcImpl });
+  const invoice = { id: 'inv-test-1', clientId: 'cli-1', date: '2026-01-15', items: [{ qty: 2, price: 50 }], discount: 10, advance: 5 };
+
+  const ok = await StudioDB.storeSet('invoice:inv-test-1', JSON.stringify(invoice));
+  assert.equal(ok, true);
+  assert.ok(rpcCalls.some(c => c.fnName === 'upsert_invoice_kv'));
+
+  const kvRow = tables.studio_kv.find(r => r.key === 'invoice:inv-test-1');
+  assert.ok(kvRow, 'expected the kv fallback row');
+  assert.equal(kvRow.user_id, 'user-A');
+
+  const invRow = tables.invoices.find(r => r.id === 'inv-test-1');
+  assert.ok(invRow, 'expected the invoice fallback row');
+  assert.equal(invRow.total, 85); // 2*50 - 10 - 5
+
+  assert.equal(localStorage.getItem('luminosity:u:user-A:invoiceApp:invoice:inv-test-1'), JSON.stringify(invoice));
+});
+
+test('storeSet of an invoice key with a non-missing RPC error fails and keeps the local copy', async () => {
+  const rpcImpl = (fnName) => {
+    if (fnName === 'upsert_invoice_kv') {
+      return { data: null, error: { message: 'pin: kv exploded' } };
+    }
+    return { data: null, error: null };
+  };
+  const { StudioDB, localStorage } = loadStudioDb({ rpcImpl });
+  const invoice = { id: 'inv-test-2', items: [] };
+
+  const ok = await StudioDB.storeSet('invoice:inv-test-2', JSON.stringify(invoice));
+  assert.equal(ok, false);
+  assert.equal(StudioDB.state.status, 'error');
+  assert.equal(localStorage.getItem('luminosity:u:user-A:invoiceApp:invoice:inv-test-2'), JSON.stringify(invoice));
+});
+
+test('storeSet of invoice:draft skips the invoice RPC branch and upserts studio_kv directly', async () => {
+  const { StudioDB, tables, rpcCalls } = loadStudioDb();
+  const ok = await StudioDB.storeSet('invoice:draft', JSON.stringify({ id: 'draft-1', items: [] }));
+  assert.equal(ok, true);
+  assert.equal(rpcCalls.length, 0);
+  const kvRow = tables.studio_kv.find(r => r.key === 'invoice:draft');
+  assert.ok(kvRow, 'expected the draft kv row via the plain branch');
+});
+
+test('storeDelete of an invoice key with a missing-function RPC error deletes from studio_kv and invoices', async () => {
+  const rpcImpl = (fnName) => {
+    if (fnName === 'delete_invoice_kv') {
+      return { data: null, error: { code: '42883', message: 'function delete_invoice_kv does not exist' } };
+    }
+    return { data: null, error: null };
+  };
+  const { StudioDB, localStorage, deleteCalls } = loadStudioDb({ rpcImpl });
+  localStorage.setItem('luminosity:u:user-A:invoiceApp:invoice:inv-del-1', '{"id":"inv-del-1"}');
+
+  const ok = await StudioDB.storeDelete('invoice:inv-del-1');
+  assert.equal(ok, true);
+
+  const kvDelete = deleteCalls.find(call => call.table === 'studio_kv');
+  assert.ok(kvDelete, 'expected the kv delete');
+  assert.ok(kvDelete.filters.some(f => f.op === 'eq' && f.col === 'key' && f.val === 'invoice:inv-del-1'));
+
+  const invDelete = deleteCalls.find(call => call.table === 'invoices');
+  assert.ok(invDelete, 'expected the invoice row delete');
+  assert.ok(invDelete.filters.some(f => f.op === 'eq' && f.col === 'id' && f.val === 'inv-del-1'));
+
+  assert.equal(localStorage.getItem('luminosity:u:user-A:invoiceApp:invoice:inv-del-1'), null);
+});
+
+test('storeDelete of an invoice key with a non-missing RPC error fails with error status', async () => {
+  const rpcImpl = (fnName) => {
+    if (fnName === 'delete_invoice_kv') {
+      return { data: null, error: { message: 'pin: del exploded' } };
+    }
+    return { data: null, error: null };
+  };
+  const { StudioDB } = loadStudioDb({ rpcImpl });
+
+  const ok = await StudioDB.storeDelete('invoice:inv-del-2');
+  assert.equal(ok, false);
+  assert.equal(StudioDB.state.status, 'error');
+});
+
+test('nextInvoiceSeq returns the RPC number and caches it locally', async () => {
+  const rpcImpl = (fnName) => {
+    if (fnName === 'next_invoice_seq') return { data: 7, error: null };
+    return { data: null, error: null };
+  };
+  const { StudioDB, localStorage } = loadStudioDb({ rpcImpl });
+
+  const seq = await StudioDB.nextInvoiceSeq('seq-invoice');
+  assert.equal(seq, 7);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:invoiceApp:seq-invoice'), '7');
+});
+
+test('nextInvoiceSeq uses storeGet plus storeSet when the function is missing', async () => {
+  const rpcImpl = (fnName) => {
+    if (fnName === 'next_invoice_seq') {
+      return { data: null, error: { code: 'PGRST202', message: 'could not find the function' } };
+    }
+    return { data: null, error: null };
+  };
+  const { StudioDB, localStorage, upsertCalls } = loadStudioDb({ rpcImpl });
+  localStorage.setItem('luminosity:u:user-A:invoiceApp:seq-invoice', '4');
+
+  const seq = await StudioDB.nextInvoiceSeq('seq-invoice');
+  assert.equal(seq, 5);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:invoiceApp:seq-invoice'), '5');
+
+  const kvUpsert = upsertCalls.find(call => call.table === 'studio_kv');
+  assert.ok(kvUpsert, 'expected storeSet to push the new sequence to studio_kv');
+  assert.equal(kvUpsert.rows[0].key, 'seq-invoice');
+  assert.equal(kvUpsert.rows[0].value, '5');
+});
+
+test('nextInvoiceSeq increments locally when the RPC fails with another error', async () => {
+  const rpcImpl = (fnName) => {
+    if (fnName === 'next_invoice_seq') {
+      return { data: null, error: { message: 'pin: seq exploded' } };
+    }
+    return { data: null, error: null };
+  };
+  const { StudioDB, localStorage, upsertCalls } = loadStudioDb({ rpcImpl });
+  localStorage.setItem('luminosity:u:user-A:invoiceApp:seq-invoice', '6');
+
+  const seq = await StudioDB.nextInvoiceSeq('seq-invoice');
+  assert.equal(seq, 7);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:invoiceApp:seq-invoice'), '7');
+  assert.equal(upsertCalls.length, 0);
+});
+
+test('replaceInvoiceKV reports cloudSynced false with the error message on a non-missing RPC error', async () => {
+  const rpcImpl = (fnName) => {
+    if (fnName === 'replace_invoice_kv') {
+      return { data: null, error: { message: 'pin: kv replace exploded' } };
+    }
+    return { data: null, error: null };
+  };
+  const { StudioDB, localStorage } = loadStudioDb({ rpcImpl });
+  localStorage.setItem('luminosity:u:user-A:invoiceApp:invoice-history', JSON.stringify([
+    { id: 'inv-hist-1' },
+    { id: 'inv-hist-2' }
+  ]));
+  const invoice = { id: 'inv-test-3', items: [{ qty: 1, price: 25 }] };
+
+  const result = await StudioDB.replaceInvoiceKV({ 'invoice:inv-test-3': JSON.stringify(invoice) }, false);
+
+  assert.equal(result.count, 2);
+  assert.equal(result.cloudSynced, false);
+  assert.equal(result.error, 'pin: kv replace exploded');
+  assert.equal(StudioDB.state.status, 'error');
+  assert.equal(localStorage.getItem('luminosity:u:user-A:invoiceApp:invoice:inv-test-3'), JSON.stringify(invoice));
+});
+
+// ===========================================================================
+// Realtime echo suppression and empty-input guards.
+// ===========================================================================
+
+test('realtime projects updates ignore foreign users, echo local writes, and dispatch for everything else', async () => {
+  const { StudioDB, channelHandlers, dispatchedEvents, localStorage, tables } = loadStudioDb();
+
+  const initOk = await StudioDB.init();
+  assert.equal(initOk, true);
+
+  const handler = channelHandlers.find(h => h.type === 'postgres_changes' && h.filter && h.filter.table === 'projects');
+  assert.ok(handler, 'expected a captured projects postgres_changes handler');
+
+  const remoteEvents = () => dispatchedEvents.filter(ev => ev.type === 'studio:remote-project-change');
+
+  // A successful local save tracks the write so the echo can be suppressed.
+  const ok = await StudioDB.saveProject({ id: 'prj-echo-1', title: 'Echo Reel', updatedAt: 1700000500000 });
+  assert.equal(ok, true);
+  const writtenRow = tables.projects.find(r => r.id === 'prj-echo-1');
+  assert.ok(writtenRow, 'expected the local save to reach the mock table');
+
+  // Echo of the local write: same updated_at is ignored.
+  handler.cb({
+    eventType: 'UPDATE',
+    new: { id: 'prj-echo-1', user_id: 'user-A', title: 'Echo Reel', updated_at: writtenRow.updated_at }
+  });
+  assert.equal(remoteEvents().length, 0, 'echo of a local write must not dispatch');
+
+  // A row belonging to another user is ignored.
+  handler.cb({
+    eventType: 'UPDATE',
+    new: { id: 'prj-other-1', user_id: 'user-B', title: 'Someone Else', updated_at: 1700000600000 }
+  });
+  assert.equal(remoteEvents().length, 0, 'another user row must not dispatch');
+
+  // A genuine remote change dispatches and updates the local cache.
+  handler.cb({
+    eventType: 'UPDATE',
+    new: { id: 'prj-remote-1', user_id: 'user-A', title: 'Remote Reel', updated_at: 1700000700000 }
+  });
+  const events = remoteEvents();
+  assert.equal(events.length, 1);
+  assert.equal(events[0].detail.eventType, 'UPDATE');
+  assert.equal(events[0].detail.id, 'prj-remote-1');
+  assert.equal(events[0].detail.project.id, 'prj-remote-1');
+
+  const cached = JSON.parse(localStorage.getItem('luminosity:u:user-A:projects-data'));
+  assert.deepEqual(cached.map(p => p.id), ['prj-remote-1', 'prj-echo-1']);
+});
+
+test('saveProjects with an empty list routes through clearAllProjects', async () => {
+  const { StudioDB, localStorage, rpcCalls } = loadStudioDb();
+  localStorage.setItem('luminosity:u:user-A:projects-data', JSON.stringify([
+    { id: 'prj-gone-1', title: 'Gone' }
+  ]));
+
+  const ok = await StudioDB.saveProjects([]);
+  assert.equal(ok, true);
+  assert.equal(rpcCalls.filter(c => c.fnName === 'clear_all_projects').length, 1);
+  assert.equal(localStorage.getItem('luminosity:u:user-A:projects-data'), '[]');
+  assert.equal(localStorage.getItem('luminosity:u:user-A:luminosity_projects_clear_pending'), null);
+});
+
+test('deleteProject with a blank id returns false before touching storage', async () => {
+  const { StudioDB, localStorage } = loadStudioDb();
+
+  assert.equal(await StudioDB.deleteProject(''), false);
+  assert.equal(await StudioDB.deleteProject('   '), false);
+  assert.deepEqual(localStorage._dump(), {});
 });
