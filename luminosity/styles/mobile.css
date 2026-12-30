@@ -1373,6 +1373,99 @@
     max-width: none;
     z-index: 200;
   }
+
+  body.page-invoices[data-mobile-tab="edit"] .invoice-toast,
+  body.page-invoices[data-mobile-tab="preview"] .invoice-toast {
+    bottom: calc(144px + env(safe-area-inset-bottom));
+  }
+
+  body.page-invoices #panel-invoice .action-stack,
+  body.page-invoices .stage-toolbar .toolbar-actions {
+    display: none;
+  }
+
+  body.page-invoices[data-mobile-mode="preview"] .stage {
+    padding: 16px;
+    overflow-x: hidden;
+  }
+
+  body.page-invoices #mobileActionBar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    z-index: 55;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    background: rgba(20, 18, 16, 0.92);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-top: 1px solid var(--m-line);
+  }
+
+  body.page-invoices #mobileActionBar[hidden] {
+    display: none;
+  }
+
+  body.page-invoices #mobileActionBar .m-action-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.25;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body.page-invoices #mobileActionBar .m-action-btn[hidden] {
+    display: none;
+  }
+
+  body.page-invoices #mobileActionBar .m-action-btn:disabled {
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  body.page-invoices #mobileActionBar .m-action-primary {
+    background: var(--m-accent);
+    color: #12100e;
+    border: 1px solid transparent;
+  }
+
+  body.page-invoices #mobileActionBar .m-action-secondary {
+    background: var(--m-elevated);
+    color: var(--m-text);
+    border: 1px solid var(--m-line-strong);
+  }
+
+  body.page-invoices #mobileActionBar .m-action-ghost {
+    background: transparent;
+    color: var(--m-text-2);
+    border: 1px solid var(--m-line);
+  }
+
+  body.page-invoices #mobileLogoutBtn {
+    min-height: 48px;
+    margin-top: 8px;
+    justify-content: center;
+    align-items: center;
+    border: 1px solid rgba(192, 85, 74, 0.45);
+    border-radius: 10px;
+    background: rgba(192, 85, 74, 0.08);
+    color: var(--m-danger);
+    font-size: 16px;
+    font-weight: 700;
+  }
 }
 
 @media screen and (max-width: 768px) and (prefers-reduced-motion: reduce) {

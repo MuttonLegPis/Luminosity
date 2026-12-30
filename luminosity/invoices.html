@@ -343,6 +343,7 @@
             <button class="btn btn-ghost btn-block" id="btnResetSeq">Reset invoice counter</button>
             <button class="btn btn-ghost btn-block" id="btnResetAll" style="color:#c0554a;">Reset all settings &amp; storage</button>
           </div>
+          <button type="button" id="mobileLogoutBtn" class="m-only btn btn-ghost btn-block m-logout-btn">Log Out</button>
 
         </section>
 
@@ -378,6 +379,14 @@
       </div>
     </aside>
 
+  </div>
+
+  <div id="mobileActionBar" class="m-only m-actionbar" role="region" aria-label="Invoice quick actions">
+    <button type="button" id="mobileSaveBtn" class="m-action-btn m-action-secondary">Save Invoice</button>
+    <button type="button" id="mobilePreviewBtn" class="m-action-btn m-action-primary">Preview Invoice</button>
+    <button type="button" id="mobileNewBtn" class="m-action-btn m-action-ghost" hidden>New Draft</button>
+    <button type="button" id="mobilePrintBtn" class="m-action-btn m-action-secondary" hidden>Print Invoice</button>
+    <button type="button" id="mobileExportBtn" class="m-action-btn m-action-primary" hidden>Export PDF</button>
   </div>
 
   <nav id="mobileTabBar" class="m-only m-tabbar" role="tablist" aria-label="Invoice Studio sections">

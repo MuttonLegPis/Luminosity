@@ -1405,3 +1405,47 @@ test('D-12: mobile with a corrupt staged handoff stays on controls with mobile e
   );
   assert.equal(h.el('invoiceStatusNotice').hidden, false);
 });
+
+test('D-10: clicking #mobileSaveBtn on mobile after hydration saves one entry to invoice-history', async () => {
+  const h = createInvoiceHarness({ mobile: true });
+  await h.waitForHydration();
+  await h.drain();
+
+  h.el('billName').value = 'Maya Rao';
+  h.el('billName').dispatch('input', { target: h.el('billName') });
+  h.el('mobileSaveBtn').click();
+  await h.drain();
+
+  const history = h.kvJson('invoice-history');
+  assert.ok(Array.isArray(history) && history.length === 1, 'one invoice saved to history');
+  assert.equal(history[0].billName, 'Maya Rao');
+});
+
+test('D-10: mobile action bar visibility tracks edit, preview, saved and defaults tabs', async () => {
+  const h = createInvoiceHarness({ mobile: true });
+  await h.waitForHydration();
+  await h.drain();
+
+  // Direct visit starts on Edit: Save and Preview visible only.
+  assert.equal(h.el('mobileActionBar').hidden, false);
+  assert.equal(h.el('mobileSaveBtn').hidden, false);
+  assert.equal(h.el('mobilePreviewBtn').hidden, false);
+  assert.equal(h.el('mobileNewBtn').hidden, true);
+  assert.equal(h.el('mobilePrintBtn').hidden, true);
+  assert.equal(h.el('mobileExportBtn').hidden, true);
+
+  // Switch to Preview via #mobilePreviewBtn: New, Print, Export visible only.
+  h.el('mobilePreviewBtn').click();
+  assert.equal(h.el('mobileActionBar').hidden, false);
+  assert.equal(h.el('mobileSaveBtn').hidden, true);
+  assert.equal(h.el('mobilePreviewBtn').hidden, true);
+  assert.equal(h.el('mobileNewBtn').hidden, false);
+  assert.equal(h.el('mobilePrintBtn').hidden, false);
+  assert.equal(h.el('mobileExportBtn').hidden, false);
+
+  // Saved and Defaults hide the action bar completely.
+  h.window.InvoiceStudio.showMobileTab('saved');
+  assert.equal(h.el('mobileActionBar').hidden, true);
+  h.window.InvoiceStudio.showMobileTab('defaults');
+  assert.equal(h.el('mobileActionBar').hidden, true);
+});

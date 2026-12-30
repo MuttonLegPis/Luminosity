@@ -30,7 +30,7 @@
         document.querySelectorAll(
           '#panel-invoice input, #panel-invoice textarea, #panel-invoice select, #panel-invoice button, ' +
           '#panel-settings input, #panel-settings textarea, #panel-settings button, ' +
-          '#btnNewInvoiceTop, #btnPrint, #btnExportPdf'
+          '#btnNewInvoiceTop, #btnPrint, #btnExportPdf, #mobileActionBar button'
         ).forEach(el => {
           el.disabled = Boolean(hydrating);
         });

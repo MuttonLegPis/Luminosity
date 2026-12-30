@@ -36,6 +36,24 @@
         }
       });
     }
+
+    const actionBar = document.getElementById('mobileActionBar');
+    const showEdit = current === 'edit';
+    const showPreview = current === 'preview';
+    if (actionBar) {
+      actionBar.hidden = !(showEdit || showPreview);
+    }
+
+    const saveBtn = document.getElementById('mobileSaveBtn');
+    const previewBtn = document.getElementById('mobilePreviewBtn');
+    const newBtn = document.getElementById('mobileNewBtn');
+    const printBtn = document.getElementById('mobilePrintBtn');
+    const exportBtn = document.getElementById('mobileExportBtn');
+    if (saveBtn) saveBtn.hidden = !showEdit;
+    if (previewBtn) previewBtn.hidden = !showEdit;
+    if (newBtn) newBtn.hidden = !showPreview;
+    if (printBtn) printBtn.hidden = !showPreview;
+    if (exportBtn) exportBtn.hidden = !showPreview;
   }
 
   function showMobileTab(tab, shouldPlayNav) {
@@ -106,6 +124,40 @@
     }
   }
 
+  function bindProxyButton(mobileId, desktopId) {
+    const mobileBtn = document.getElementById(mobileId);
+    if (!mobileBtn || typeof mobileBtn.addEventListener !== 'function') return;
+    mobileBtn.addEventListener('click', () => {
+      const target = document.getElementById(desktopId);
+      if (target && typeof target.click === 'function') target.click();
+    });
+  }
+
+  function observeButtonMirror(desktopId, mobileId, defaultMobileLabel, options) {
+    if (typeof window.MutationObserver !== 'function') return;
+    const desktopBtn = document.getElementById(desktopId);
+    const mobileBtn = document.getElementById(mobileId);
+    if (!desktopBtn || !mobileBtn) return;
+
+    const opts = options || {};
+    const originalDesktopLabel = String(desktopBtn.textContent || '').trim();
+    const syncLabel = () => {
+      const next = String(desktopBtn.textContent || '').trim();
+      if (!next || next === originalDesktopLabel) {
+        mobileBtn.textContent = defaultMobileLabel;
+        if (opts.disableWhile) mobileBtn.disabled = false;
+      } else {
+        mobileBtn.textContent = next;
+        if (opts.disableWhile) {
+          mobileBtn.disabled = next === opts.disableWhile;
+        }
+      }
+    };
+
+    const observer = new window.MutationObserver(syncLabel);
+    observer.observe(desktopBtn, { childList: true, characterData: true, subtree: true });
+  }
+
   function bindMobileChrome() {
     const tabBar = document.getElementById('mobileTabBar');
     if (tabBar && typeof tabBar.addEventListener === 'function') {
@@ -118,6 +170,20 @@
         showMobileTab(btn.dataset.mobileTab, true);
       });
     }
+
+    bindProxyButton('mobileSaveBtn', 'btnSaveInvoice');
+    bindProxyButton('mobileNewBtn', 'btnNewInvoiceTop');
+    bindProxyButton('mobilePrintBtn', 'btnPrint');
+    bindProxyButton('mobileExportBtn', 'btnExportPdf');
+    bindProxyButton('mobileLogoutBtn', 'logoutBtn');
+
+    const previewBtn = document.getElementById('mobilePreviewBtn');
+    if (previewBtn && typeof previewBtn.addEventListener === 'function') {
+      previewBtn.addEventListener('click', () => showMobileTab('preview', true));
+    }
+
+    observeButtonMirror('btnSaveInvoice', 'mobileSaveBtn', 'Save Invoice');
+    observeButtonMirror('btnExportPdf', 'mobileExportBtn', 'Export PDF', { disableWhile: 'Generating...' });
 
     const cloudBtn = document.getElementById('mobileCloudBtn');
     if (cloudBtn && typeof cloudBtn.addEventListener === 'function') {
