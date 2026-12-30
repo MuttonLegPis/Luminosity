@@ -1076,16 +1076,77 @@ test('PINNED (INV-05): handoff with refusing cloud store still drafts locally an
   assert.equal(h.el('settingsSaveStatus').textContent, 'Cloud sync offline — staged invoice draft saved on this device.');
 });
 
-test('PINNED (INV-05): unparseable staging JSON is ignored silently and the page still boots', async () => {
+test('PINNED (INV-05): every malformed staged payload is reported, cleared from both stores, and the page boots', async () => {
+  const scopedKey = 'user-alpha::invoiceApp:incoming_project';
+  const corruptValues = ['{not json', '[]', 'null', '"x"', '{"payment":5}', ''];
+  for (const bad of corruptValues) {
+    const h = createInvoiceHarness({
+      seedLocalStorage: { [scopedKey]: bad },
+      seedSessionStorage: { 'invoiceApp:incoming_project': bad }
+    });
+    const id = await h.waitForHydration();
+    assert.match(id, /^[A-Z]{3}\d01\d$/, 'fresh invoice boots with a generated id for ' + JSON.stringify(bad));
+    assert.equal(h.el('billName').value, '', 'no handoff data applied for ' + JSON.stringify(bad));
+    const notice = h.el('invoiceStatusNotice');
+    assert.equal(
+      notice.textContent,
+      'The project sent from the Tracker could not be read, so nothing was imported. Send it again from the Tracker.',
+      'fixed error text for ' + JSON.stringify(bad)
+    );
+    assert.ok(notice.classList.contains('is-error'), 'error styling for ' + JSON.stringify(bad));
+    assert.equal(notice.hidden, false, 'notice is visible');
+    assert.equal(h.localStorage.getItem(scopedKey), null, 'localStorage copy cleared');
+    assert.equal(h.sessionStorage.getItem('invoiceApp:incoming_project'), null, 'sessionStorage copy cleared');
+  }
+});
+
+test('a corrupt copy never hides a valid one: the valid payload applies and no error notice shows', async () => {
   const scopedKey = 'user-alpha::invoiceApp:incoming_project';
   const h = createInvoiceHarness({
     seedLocalStorage: { [scopedKey]: '{not json' },
-    seedSessionStorage: { 'invoiceApp:incoming_project': 'also broken' }
+    seedSessionStorage: { 'invoiceApp:incoming_project': JSON.stringify({ title: 'Valid Copy', stagedAt: 10, payment: 50 }) }
   });
-  const id = await h.waitForHydration();
-  assert.match(id, /^[A-Z]{3}\d01\d$/, 'fresh invoice boots with a generated id');
-  assert.equal(h.el('billName').value, '', 'no handoff data applied');
-  assert.equal(h.el('invoiceStatusNotice').textContent, '', 'no error notice for malformed staging');
+  await h.waitForHydration();
+  assert.equal(h.el('billName').value, 'Valid Copy', 'valid copy applies despite the corrupt localStorage copy');
+  assert.equal(h.el('invoiceStatusNotice').textContent, '', 'no error notice when a valid copy exists');
+  assert.ok(h.kvJson('invoice:draft'), 'staged draft committed');
+});
+
+test('the corrupt-handoff notice is sticky: no auto-hide timer and the close button dismisses it', async () => {
+  const scopedKey = 'user-alpha::invoiceApp:incoming_project';
+  const h = createInvoiceHarness({ seedLocalStorage: { [scopedKey]: '{not json' } });
+  await h.waitForHydration();
+  const notice = h.el('invoiceStatusNotice');
+  assert.equal(notice.hidden, false, 'notice visible');
+  assert.ok(!h.timers.pending.some(t => t.ms === 5500), 'no auto-hide timer for the sticky notice');
+  const closeBtn = notice.children[0];
+  assert.ok(closeBtn, 'close button prepended to the notice');
+  assert.equal(closeBtn.tagName, 'BUTTON');
+  assert.ok(closeBtn.classList.contains('toast-close'), 'toast-close class');
+  assert.equal(closeBtn.getAttribute('aria-label'), 'Dismiss notice');
+  assert.equal(closeBtn.textContent, '×');
+  closeBtn.dispatch('click', { target: closeBtn });
+  assert.equal(notice.hidden, true, 'close button hides the notice');
+});
+
+test('a seeded draft is restored unchanged after a corrupt handoff', async () => {
+  const scopedKey = 'user-alpha::invoiceApp:incoming_project';
+  const h = createInvoiceHarness({
+    seedStudio: {
+      'invoice:draft': JSON.stringify({
+        id: 'NOV26071',
+        date: '2026-11-05',
+        billName: 'Draft Client',
+        items: [{ key: 'k1', description: 'Draft line', qty: 1, price: 100 }],
+        advance: 0,
+        discount: 0
+      })
+    },
+    seedLocalStorage: { [scopedKey]: '{not json' }
+  });
+  await h.waitForHydration();
+  assert.equal(h.el('billName').value, 'Draft Client', 'seeded draft restored after the corrupt handoff');
+  assert.ok(h.el('invoiceStatusNotice').classList.contains('is-error'), 'corrupt handoff still reported');
 });
 
 test('flushPendingDraftSave writes the pending draft and cancels the autosave timer', async () => {
