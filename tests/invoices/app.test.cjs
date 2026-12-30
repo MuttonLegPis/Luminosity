@@ -371,6 +371,18 @@ function createInvoiceHarness(options) {
       revokeObjectURL() {}
     }
   };
+  if (opts.mobile !== undefined) {
+    const matchesMobile = Boolean(opts.mobile);
+    sandbox.innerWidth = matchesMobile ? 390 : 1440;
+    sandbox.matchMedia = (query) => ({
+      matches: matchesMobile && String(query).includes('768px'),
+      media: String(query),
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {}
+    });
+  }
   sandbox.window = sandbox;
 
   // Pre-load seeding so init() sees the same starting state a real page load would.
@@ -1333,4 +1345,63 @@ test('PINNED (INV-05): slideTransitionToTracker navigates even when storage thro
   await nav;
   await h.drain(5);
   assert.equal(h.sandbox.location.href, '/luminosity/tracker', 'navigation happens regardless of storage failure');
+});
+
+test('D-12: mobile with a staged incoming project opens on preview tab', async () => {
+  const h = createInvoiceHarness({
+    mobile: true,
+    seedLocalStorage: {
+      'user-alpha::invoiceApp:incoming_project': JSON.stringify({
+        title: 'Commercial Shoot',
+        clientName: 'Asha Mehta',
+        payment: 45000,
+        paid: 10000
+      })
+    }
+  });
+  await h.waitForHydration();
+  await h.drain();
+  assert.equal(h.document.body.getAttribute('data-mobile-mode'), 'preview');
+  assert.equal(h.document.body.getAttribute('data-mobile-tab'), 'preview');
+});
+
+test('D-12: mobile with no staged project stays on controls (Edit tab)', async () => {
+  const h = createInvoiceHarness({ mobile: true });
+  await h.waitForHydration();
+  await h.drain();
+  assert.equal(h.document.body.getAttribute('data-mobile-mode'), 'controls');
+  assert.equal(h.document.body.getAttribute('data-mobile-tab'), 'edit');
+});
+
+test('D-12: desktop with a staged incoming project stays on controls', async () => {
+  const h = createInvoiceHarness({
+    mobile: false,
+    seedLocalStorage: {
+      'user-alpha::invoiceApp:incoming_project': JSON.stringify({
+        title: 'Desktop Shoot',
+        clientName: 'Rohan',
+        payment: 30000
+      })
+    }
+  });
+  await h.waitForHydration();
+  await h.drain();
+  assert.equal(h.document.body.getAttribute('data-mobile-mode'), 'controls');
+});
+
+test('D-12: mobile with a corrupt staged handoff stays on controls with mobile error notice', async () => {
+  const h = createInvoiceHarness({
+    mobile: true,
+    seedLocalStorage: {
+      'user-alpha::invoiceApp:incoming_project': '{corrupt-json'
+    }
+  });
+  await h.waitForHydration();
+  await h.drain();
+  assert.equal(h.document.body.getAttribute('data-mobile-mode'), 'controls');
+  assert.equal(
+    h.el('invoiceStatusNotice').textContent,
+    'Could not load project handoff data. Start a new invoice or retry from Tracker.'
+  );
+  assert.equal(h.el('invoiceStatusNotice').hidden, false);
 });

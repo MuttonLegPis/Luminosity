@@ -245,6 +245,7 @@
         if (shouldPlayNav && window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
           window.LuminosityAudio.play('nav');
         }
+        if (typeof N.syncMobileTabs === 'function') N.syncMobileTabs();
       }
       window.setMobileMode = setMobileMode;
 
@@ -286,6 +287,7 @@
          TABS
       --------------------------------------------------------------- */
       function switchTab(name, shouldPlayNav) {
+        N.activeTab = name;
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
         document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
         const showDb = name === 'database';
@@ -304,6 +306,7 @@
         if (shouldPlayNav && window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
           window.LuminosityAudio.play('nav');
         }
+        if (typeof N.syncMobileTabs === 'function') N.syncMobileTabs();
       }
       function bindTabs() {
         document.querySelectorAll('.tab-btn').forEach(btn => {

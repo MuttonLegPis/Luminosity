@@ -10,7 +10,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { MOBILE_CSS, TRACKER_HTML } = require('../_paths.cjs');
+const { MOBILE_CSS, TRACKER_HTML, INVOICES_HTML } = require('../_paths.cjs');
 
 const WIRED = [
   {
@@ -18,6 +18,12 @@ const WIRED = [
     htmlPath: TRACKER_HTML,
     bodyClass: 'page-tracker',
     desktopCss: '/luminosity/styles/tracker.css'
+  },
+  {
+    name: 'invoices.html',
+    htmlPath: INVOICES_HTML,
+    bodyClass: 'page-invoices',
+    desktopCss: '/luminosity/styles/invoices.css'
   }
 ];
 
@@ -108,3 +114,33 @@ for (const page of WIRED) {
     }
   });
 }
+
+test('mobile.css page-invoices rules never target inside #sheet', () => {
+  const css = fs.readFileSync(MOBILE_CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const forbidden = [
+    '#sheet',
+    '.sheet-body',
+    '.sheet-header',
+    '.items-table',
+    '.parties',
+    '.company-block',
+    '.totals-row',
+    '.notes-block'
+  ];
+  const selectorRe = /([^{}]+)\{/g;
+  let match;
+  while ((match = selectorRe.exec(css)) !== null) {
+    const rawSelector = match[1].trim();
+    if (!rawSelector.includes('page-invoices')) continue;
+    for (const part of rawSelector.split(',')) {
+      if (!part.includes('page-invoices')) continue;
+      for (const token of forbidden) {
+        const tokenRe = new RegExp(`(^|[\\s>+~])${token.replace(/[.#]/g, '\\$&')}(?=$|[\\s>+~:.[,\\]])`);
+        assert.ok(
+          !tokenRe.test(part),
+          `mobile.css selector "${part.trim()}" must not target "${token}" (breaks PDF/print output)`
+        );
+      }
+    }
+  }
+});

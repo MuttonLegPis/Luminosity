@@ -142,6 +142,7 @@
         setFormHydrating(true);
 
         let authFailed = false;
+        let incomingProject = null;
         try {
           if (auth && typeof auth.verifyServerSession === 'function') {
             const nearExpiry = typeof auth.isSessionNearExpiry === 'function' && auth.isSessionNearExpiry(60);
@@ -215,7 +216,6 @@
           N.populateSettingsForm();
 
           // Check for incoming project from Project Tracker (keep staged until invoice:draft commits)
-          let incomingProject = null;
           let incomingLsKey = null;
           let corruptStaging = false;
           try {
@@ -254,11 +254,10 @@
             // INV-05: report every unreadable handoff and clear the corrupt copies;
             // invoice:draft and history are never touched here.
             clearIncomingProjectStaging(incomingLsKey);
-            N.showInvoiceNotice(
-              'The project sent from the Tracker could not be read, so nothing was imported. Send it again from the Tracker.',
-              'error',
-              true
-            );
+            const corruptMsg = (typeof N.isMobile === 'function' && N.isMobile())
+              ? 'Could not load project handoff data. Start a new invoice or retry from Tracker.'
+              : 'The project sent from the Tracker could not be read, so nothing was imported. Send it again from the Tracker.';
+            N.showInvoiceNotice(corruptMsg, 'error', true);
           }
 
           if (incomingProject && typeof incomingProject === 'object') {
@@ -346,6 +345,9 @@
           if (!authFailed) {
             N.isHydrated = true;
             setFormHydrating(false);
+            if (incomingProject && typeof N.showMobileTab === 'function') {
+              N.showMobileTab('preview');
+            }
           }
         }
       }

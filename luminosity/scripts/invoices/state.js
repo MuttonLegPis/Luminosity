@@ -146,6 +146,13 @@
       };
 
       N.savedClients = [];
+      N.activeTab = 'invoice';
+
+      function isMobile() {
+        return typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(max-width: 768px)').matches;
+      }
 
 
       function todayISO() {
@@ -316,4 +323,5 @@
       N.renderLogoImage = renderLogoImage;
       N.mergeSettingsFromJson = mergeSettingsFromJson;
       N.initials = initials;
+      N.isMobile = isMobile;
 })();

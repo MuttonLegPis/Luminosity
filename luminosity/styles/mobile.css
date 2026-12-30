@@ -1269,6 +1269,110 @@
   body.page-tracker .toast {
     max-width: 100%;
   }
+
+  /* =========================================================================
+     INVOICE STUDIO MOBILE CHROME & LAYOUT (<= 768px, D-09..D-12)
+     Never style anything inside #sheet so PDF/print output is untouched.
+     ========================================================================= */
+  body.page-invoices {
+    background: var(--m-bg);
+    color: var(--m-text);
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+
+  body.page-invoices[data-mobile-tab="edit"],
+  body.page-invoices[data-mobile-tab="preview"] {
+    padding-bottom: calc(144px + env(safe-area-inset-bottom));
+  }
+
+  body.page-invoices .shell {
+    background: var(--m-bg);
+  }
+
+  body.page-invoices #mobileModeBar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    min-height: calc(56px + env(safe-area-inset-top));
+    padding: calc(6px + env(safe-area-inset-top)) 16px 6px;
+    background: rgba(20, 18, 16, 0.84);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--m-line);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  body.page-invoices #mobileModeBar .m-screen-title {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--m-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  body.page-invoices #mobileCloudBtn {
+    flex-shrink: 0;
+  }
+
+  body.page-invoices #mobileCloudDot {
+    width: 8px;
+    height: 8px;
+  }
+
+  body.page-invoices .mobile-mode-segmented,
+  body.page-invoices .sidebar .brand,
+  body.page-invoices .sidebar .tabs,
+  body.page-invoices .persist-note {
+    display: none;
+  }
+
+  body.page-invoices .sidebar {
+    background: var(--m-bg);
+  }
+
+  body.page-invoices .tab-panels {
+    padding: 16px;
+  }
+
+  body.page-invoices .panel.active {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  body.page-invoices .panel .field-group,
+  body.page-invoices .panel .field-row,
+  body.page-invoices .panel .section-title,
+  body.page-invoices .panel .action-stack {
+    margin: 0;
+  }
+
+  body.page-invoices .panel .field-row {
+    gap: 16px;
+  }
+
+  body.page-invoices .sidebar input,
+  body.page-invoices .sidebar textarea,
+  body.page-invoices .sidebar select {
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  body.page-invoices .invoice-toast {
+    left: 16px;
+    right: 16px;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    transform: none;
+    max-width: none;
+    z-index: 200;
+  }
 }
 
 @media screen and (max-width: 768px) and (prefers-reduced-motion: reduce) {

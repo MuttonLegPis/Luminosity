@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#12100e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -31,10 +31,11 @@
   <script src="/luminosity/scripts/core/db/kv.js"></script>
   <script src="/luminosity/scripts/core/db.js"></script>
   <link rel="stylesheet" href="/luminosity/styles/invoices.css">
+  <link rel="stylesheet" href="/luminosity/styles/mobile.css">
 
 </head>
 
-<body>
+<body class="page-invoices">
 
   <!-- =========================================================================
        LEFT FRAME HOVER STRIP (SLIDE TO PROJECT TRACKER)
@@ -74,10 +75,14 @@
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
         <span>Tracker</span>
       </a>
+      <div class="m-only m-screen-title">Invoice Studio</div>
       <div class="mobile-mode-segmented" role="tablist" aria-label="Invoice Studio workspace view">
         <button type="button" id="mobileModeControlsBtn" class="mobile-mode-btn active" role="tab" aria-selected="true" data-mobile-mode="controls" aria-label="Switch to invoice controls">Controls</button>
         <button type="button" id="mobileModePreviewBtn" class="mobile-mode-btn" role="tab" aria-selected="false" data-mobile-mode="preview" aria-label="Switch to A4 invoice preview">A4 Preview</button>
       </div>
+      <button type="button" id="mobileCloudBtn" class="m-only m-icon-btn" aria-label="Cloud sync status: Offline">
+        <span id="mobileCloudDot" class="cloud-status-dot unconfigured" aria-hidden="true"></span>
+      </button>
       <button type="button" class="btn btn-ghost sound-toggle-btn" id="mobileSoundToggleBtn" data-sound-toggle aria-pressed="true" aria-label="Mute UI sounds" title="UI Sounds: On">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
       </button>
@@ -375,10 +380,31 @@
 
   </div>
 
+  <nav id="mobileTabBar" class="m-only m-tabbar" role="tablist" aria-label="Invoice Studio sections">
+    <button type="button" class="m-tab active" role="tab" aria-selected="true" data-mobile-tab="edit">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      <span>Edit</span>
+    </button>
+    <button type="button" class="m-tab" role="tab" aria-selected="false" data-mobile-tab="preview">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      <span>Preview</span>
+    </button>
+    <button type="button" class="m-tab" role="tab" aria-selected="false" data-mobile-tab="saved">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      <span>Saved</span>
+    </button>
+    <button type="button" class="m-tab" role="tab" aria-selected="false" data-mobile-tab="defaults">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Defaults</span>
+    </button>
+  </nav>
+
+  <script src="/luminosity/scripts/core/mobile-sheet.js"></script>
   <script src="/luminosity/scripts/invoices/state.js"></script>
   <script src="/luminosity/scripts/invoices/form.js"></script>
   <script src="/luminosity/scripts/invoices/data.js"></script>
   <script src="/luminosity/scripts/invoices/export.js"></script>
+  <script src="/luminosity/scripts/invoices/mobile.js"></script>
   <script src="/luminosity/scripts/invoices/app.js"></script>
 
 </body>
