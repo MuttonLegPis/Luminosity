@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 13
-current_phase_name: Security Hardening
-status: planned
-stopped_at: Phase 12 complete, ready to plan Phase 13
-last_updated: "2026-12-30T13:18:13.861Z"
+current_phase: 14
+current_phase_name: App-Like Mobile Redesign
+status: ready_to_plan
+stopped_at: Phase 13 complete, ready to discuss/plan Phase 14
+last_updated: "2026-12-30T13:38:00.000Z"
 last_activity: 2026-12-30
-last_activity_desc: Phase 12 complete, transitioned to Phase 13
-state_head: 5bb61f6e4bec23add8f6d86c714c2d99ec443af2
+last_activity_desc: Phase 13 complete, transitioned to Phase 14
+state_head: 0e0563e
 progress:
   total_phases: 4
-  completed_phases: 1
+  completed_phases: 3
   total_plans: 12
-  completed_plans: 9
-  percent: 50
+  completed_plans: 12
+  percent: 75
 milestone_name: Hardening, Mobile Redesign & Debt Paydown
 milestone: null
 ---
@@ -25,21 +25,21 @@ milestone: null
 See: .planning/PROJECT.md (updated 2026-12-30)
 
 **Core value:** Each studio user can securely log in to manage their own projects, clients, payments, expenses, and invoices reliably across desktop and mobile without data loss, leaks, or sync corruption.
-**Current focus:** Phase 13 — Security Hardening
+**Current focus:** Phase 14 — App-Like Mobile Redesign
 
 ## Current Position
 
-Phase: 13 (Security Hardening) — READY TO EXECUTE
+Phase: 14 (App-Like Mobile Redesign) — READY TO DISCUSS/PLAN
 Plan: Not started
-Status: Ready to execute
-Last activity: 2026-12-30 — Phase 12 complete, transitioned to Phase 13
+Status: Ready to plan
+Last activity: 2026-12-30 — Phase 13 complete, transitioned to Phase 14
 
-Progress: [█████░░░░░] 50%
+Progress: [███████░░░] 75%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 40
+- Total plans completed: 43
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -59,6 +59,7 @@ Progress: [█████░░░░░] 50%
 | 10 | 2 | - | - |
 | 11 | 6 | - | - |
 | 12 | 3 | - | - |
+| 13 | 3 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -96,6 +97,9 @@ Progress: [█████░░░░░] 50%
 | Phase 12 P01 | 104min | 2 tasks | 8 files |
 | Phase 12 P02 | 30min | 3 tasks | 5 files |
 | Phase 12 P03 | 10min | 3 tasks | 7 files |
+| Phase 13 P01 | - | 2 tasks | 4 files |
+| Phase 13 P02 | - | 3 tasks | 12 files |
+| Phase 13 P03 | - | 3 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -131,7 +135,8 @@ None yet.
 ### Blockers/Concerns
 
 - [Phase 11]: History purge is complete; other clones must re-clone
-- [Phase 13]: Login-lockout table (SECR-03) is not in `database/schema.sql` yet — Phase 13 adds it, then the user re-runs the schema on the live Supabase project (`pending_date` re-run done 2026-12-30)
+- [Phase 13]: Login-lockout table (SECR-03) added to `database/schema.sql` Section 11 — user must re-run `database/schema.sql` (idempotent) on the live Supabase project so `public.auth_lockouts` and `public.record_auth_failure` are active (fails open with `console.error` until applied)
+- [Phase 13]: Code review advisories (`13-REVIEW.md`, 0 critical / 1 high / 4 medium / 4 info): `WR-01` (High: `lockConsole` fires `DELETE /api/admin/session` without `keepalive: true`/await), `WR-02` (Medium: silent lockout bypass if Supabase env vars missing in `/api/admin/session`), `WR-03` (Medium: check-then-record TOCTOU window), `WR-04` (Medium: no TTL pruning on `public.auth_lockouts`), `WR-05` (Medium: `parseCookies` duplicate-name precedence / array header handling)
 - `CONCERNS.md` is stale on html2pdf (already vendored, with SRI-pinned CDN fallback) and on line counts — its pre-Phase-11 numbers (`db.js` 2103, `invoices/app.js` 1872, `push/client.js` 1390, `admin.html` 1268) no longer match the facade/helper layout
 - [Phase 13]: UI review advisories (`11-UI-REVIEW.md`, 18/24): extract the inline `style=` attributes in `invoices.html` (simplifies future CSP work; `style-src 'unsafe-inline'` removal itself stays out of scope), offline-save "Saved Locally" flash should use the `is-warning` variant, off-palette hex literals in `admin.css`/`invoices.html`
 - [Phase 13]: UI review advisories (`12-UI-REVIEW.md`, 15/24): total save failure mislabeled as success (`writeInvoiceToHistory` discards `savedLocally`; `form.js` flashes "Saved Locally" with no error notice — data-loss adjacent), 'Fraunces' declared in `invoices.css` but never loaded, off-palette hex literals (`#f5222d`, `#3d63c9`) competing with color tokens
@@ -151,11 +156,12 @@ None yet.
 ## Session Continuity
 
 Last session: 2026-12-30T12:56:57Z
-Stopped at: Phase 12 complete, ready to plan Phase 13
+Stopped at: Phase 13 complete, ready to discuss/plan Phase 14
 Resume file: None
 
 ## Operator Next Steps
 
-- Phase 12 is complete: 3/3 plans, UAT 10/10 passed, verification passed, security gate cleared (0 open threats), UI review 15/24 (advisories only)
-- Supabase schema re-run done (2026-12-30): `pending_date` is live; cross-device sync check optional (`12-USER-SETUP.md` verification)
-- Next: `/gsd-discuss-phase 13` or `/gsd-plan-phase 13` — Phase 13 (Security Hardening) has no CONTEXT.md yet
+- Phase 13 is complete: 3/3 plans, all 7 `npm test` suites green, security gate **SECURED** (15/15 threats closed, 0 open), code review **ISSUES FOUND** (0 critical, 1 high `WR-01`, 4 medium `WR-02`–`WR-05`, 4 info)
+- **Required Supabase SQL step:** Re-run `database/schema.sql` (idempotent) in Supabase Dashboard → SQL Editor so Section 11 (`public.auth_lockouts` + `public.record_auth_failure`) is live
+- Optional: fix `13-REVIEW.md` findings (`WR-01`–`WR-05`) before moving to Phase 14
+- Next: `/gsd-discuss-phase 14` or `/gsd-plan-phase 14` (Phase 14 has `UI hint: yes`)
