@@ -61,7 +61,7 @@ Archive: [v0.1.2-ROADMAP.md](milestones/v0.1.2-ROADMAP.md) · [v0.1.2-REQUIREMEN
   4. `db.js`, `invoices/app.js` and `push/client.js` are each split by responsibility, `admin.html` loads its CSS and JS from external files, and public globals such as `window.StudioDB` are unchanged
   5. A test fails if a secret or backup file stops being git-ignored or excluded from deploys, or if `sw.js` gains a fetch handler or cache
 **Plan order**: (1) Purge first, as a standalone gated plan: copy `backups/` outside the repo, untrack, ignore, rewrite history, confirm, force-push. (2) Characterization tests, passing against the unsplit code and resolving source paths through `tests/_paths.cjs`. (3) Admin extraction and module splits, with no behaviour changes
-**Plans**: 3/6 plans executed
+**Plans**: 4/6 plans executed
 
 Plans:
 **Wave 1**
@@ -72,7 +72,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [x] 11-03-PLAN.md — Invoice and tracker characterization tests (wave 3)
-- [ ] 11-04-PLAN.md — Admin console, admin API and auth API characterization tests (wave 3)
+- [x] 11-04-PLAN.md — Admin console, admin API and auth API characterization tests (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 11-05-PLAN.md — Split `db.js` and the push client (wave 4)
@@ -134,7 +134,7 @@ Plans:
 | 8. Subfolder Migration, Domain Restructure & Edge Routing | v0.1.2 | 3/3 | Complete    | 2026-12-24 |
 | 9. Push & KV Tech-Debt Fixes & Legacy SW Cleanup | v0.1.2 | 2/2 | Complete    | 2026-12-24 |
 | 10. Root Landing Page & Documentation Rewrite | v0.1.2 | 2/2 | Complete    | 2026-12-30 |
-| 11. Backup Purge, Test Safety Net & Module Splits | v0.1.3 | 3/6 | In Progress | - |
+| 11. Backup Purge, Test Safety Net & Module Splits | v0.1.3 | 4/6 | In Progress | - |
 | 12. Invoicing Fixes | v0.1.3 | 0/TBD | Not started | - |
 | 13. Security Hardening | v0.1.3 | 0/TBD | Not started | - |
 | 14. App-Like Mobile Redesign | v0.1.3 | 0/TBD | Not started | - |

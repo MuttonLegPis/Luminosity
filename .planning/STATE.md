@@ -5,16 +5,16 @@ milestone_name: Hardening, Mobile Redesign & Debt Paydown
 current_phase: 11
 current_phase_name: Backup Purge, Test Safety Net & Module Splits
 status: executing
-stopped_at: Completed 11-03-PLAN.md
-last_updated: "2026-12-30T01:13:51.642Z"
+stopped_at: Completed 11-04-PLAN.md
+last_updated: "2026-12-30T01:24:52.820Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 11 execution started
-state_head: 1dba7dfc2be0b6cd70e0f8ef177204666ec5fa25
+state_head: 9a93b79175ac007fcabca320fa568bb7b8565502
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 6
-  completed_plans: 3
+  completed_plans: 4
 ---
 
 # Project State
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 11 (Backup Purge, Test Safety Net & Module Splits) — EXECUTING
-Plan: 4 of 6
+Plan: 5 of 6
 Status: Ready to execute
 Last activity: 2026-12-30 — Phase 11 execution started
 
@@ -87,6 +87,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 11 P01 | 46min | 4 tasks | 2 files |
 | Phase 11 P02 | 25min | 3 tasks | 10 files |
 | Phase 11 P03 | 15min | 3 tasks | 3 files |
+| Phase 11 P04 | 9min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -113,6 +114,9 @@ Recent decisions affecting current work:
 - [Phase 11]: Tracker harness overrides (saveProject stub) land between state.js and render.js loads because render.js destructures TrackerApp at load time
 - [Phase 11]: vm-realm objects/arrays normalized through JSON before deepStrictEqual (foreign prototypes fail strict equality)
 - [Phase 11]: Desc-sort quirk (undated projects jump to the front) pinned as-is after reading the comparator at state.js:445-449
+- [Phase 11]: Characterization only: admin/auth quirks pinned as-is and listed for later phases instead of fixed inside the safety-net plan
+- [Phase 11]: No seams added to admin.html or api/ - API tests stub process.env and globalThis.fetch per test and restore both (T-11-14 fake values only)
+- [Phase 11]: Console row-action pins dispatch clicks on usersTableBody with a closest()-returning button stub; no assertion reads a closure variable
 
 ### Pending Todos
 
@@ -139,8 +143,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-30T01:13:51.591Z
-Stopped at: Completed 11-03-PLAN.md
+Last session: 2026-12-30T01:24:52.772Z
+Stopped at: Completed 11-04-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

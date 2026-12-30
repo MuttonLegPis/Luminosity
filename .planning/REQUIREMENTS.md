@@ -13,7 +13,7 @@ Written before the code they cover is refactored. `node --test`, `.test.cjs`, st
 - [x] **TEST-01**: Sync, pending-delete, legacy-migration and RPC-error behaviour of `db.js` is covered by characterization tests
 - [x] **TEST-02**: Invoice money math, ID generation and settings persistence are covered
 - [x] **TEST-03**: Tracker state, render and invoice handoff are covered
-- [ ] **TEST-04**: Admin console, `api/admin/users.js` and `api/auth/*` are covered
+- [x] **TEST-04**: Admin console, `api/admin/users.js` and `api/auth/*` are covered
 
 ### Invoicing
 
@@ -68,7 +68,7 @@ No build step; public globals such as `window.StudioDB` keep the same surface.
 | TEST-01 | Phase 11 | Complete |
 | TEST-02 | Phase 11 | Complete |
 | TEST-03 | Phase 11 | Complete |
-| TEST-04 | Phase 11 | Pending |
+| TEST-04 | Phase 11 | Complete |
 | INV-01 | Phase 12 | Pending |
 | INV-02 | Phase 12 | Pending |
 | INV-03 | Phase 12 | Pending |
