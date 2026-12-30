@@ -135,7 +135,7 @@ None yet.
 ### Blockers/Concerns
 
 - [Phase 11]: History purge is complete; other clones must re-clone
-- [Phase 13]: Login-lockout table (SECR-03) added to `database/schema.sql` Section 11 — user must re-run `database/schema.sql` (idempotent) on the live Supabase project so `public.auth_lockouts` and `public.record_auth_failure` are active (fails open with `console.error` until applied)
+- [Phase 13]: Login-lockout table (SECR-03) added to `database/schema.sql` Section 11 and applied to live Supabase (`gtffdgujtkoqaprkohca`) on 2026-12-30 (`public.auth_lockouts`, `public.record_auth_failure`, `rls_enabled: true`)
 - [Phase 13]: Code review advisories (`13-REVIEW.md`, 0 critical / 1 high / 4 medium / 4 info): `WR-01` (High: `lockConsole` fires `DELETE /api/admin/session` without `keepalive: true`/await), `WR-02` (Medium: silent lockout bypass if Supabase env vars missing in `/api/admin/session`), `WR-03` (Medium: check-then-record TOCTOU window), `WR-04` (Medium: no TTL pruning on `public.auth_lockouts`), `WR-05` (Medium: `parseCookies` duplicate-name precedence / array header handling)
 - `CONCERNS.md` is stale on html2pdf (already vendored, with SRI-pinned CDN fallback) and on line counts — its pre-Phase-11 numbers (`db.js` 2103, `invoices/app.js` 1872, `push/client.js` 1390, `admin.html` 1268) no longer match the facade/helper layout
 - [Phase 13]: UI review advisories (`11-UI-REVIEW.md`, 18/24): extract the inline `style=` attributes in `invoices.html` (simplifies future CSP work; `style-src 'unsafe-inline'` removal itself stays out of scope), offline-save "Saved Locally" flash should use the `is-warning` variant, off-palette hex literals in `admin.css`/`invoices.html`
@@ -162,6 +162,6 @@ Resume file: None
 ## Operator Next Steps
 
 - Phase 13 is complete: 3/3 plans, all 7 `npm test` suites green, security gate **SECURED** (15/15 threats closed, 0 open), code review **ISSUES FOUND** (0 critical, 1 high `WR-01`, 4 medium `WR-02`–`WR-05`, 4 info)
-- **Required Supabase SQL step:** Re-run `database/schema.sql` (idempotent) in Supabase Dashboard → SQL Editor so Section 11 (`public.auth_lockouts` + `public.record_auth_failure`) is live
+- **Supabase SQL migration done (2026-12-30):** `database/schema.sql` re-run on live project `gtffdgujtkoqaprkohca` via Supabase CLI `v3.8.0` (`public.auth_lockouts` + `public.record_auth_failure` verified with RLS enabled)
 - Optional: fix `13-REVIEW.md` findings (`WR-01`–`WR-05`) before moving to Phase 14
 - Next: `/gsd-discuss-phase 14` or `/gsd-plan-phase 14` (Phase 14 has `UI hint: yes`)
