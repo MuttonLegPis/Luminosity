@@ -383,6 +383,7 @@
 
   /* ---- TRACKER REMINDERS BOTTOM SHEET (z: 110) ---- */
   body.page-tracker.reminders-open .header {
+    z-index: 110;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     background: #141210;
