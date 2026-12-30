@@ -1,256 +1,15 @@
 (function () {
       "use strict";
 
-      /* ---------------------------------------------------------------
-         STORAGE LAYER
-         Uses localStorage so everything saved here stays on this PC,
-         in this browser, across sessions — meant for running the file
-         locally rather than inside Claude.ai.
-      --------------------------------------------------------------- */
-      const STORAGE_PREFIX = 'invoiceApp:';
-      const memoryStore = {};
+      const N = window.InvoiceStudio;
 
-      function lsAvailable() {
-        try {
-          const t = '__ledgerline_test__';
-          localStorage.setItem(t, '1');
-          localStorage.removeItem(t);
-          return true;
-        } catch (e) { return false; }
-      }
-      const hasLocalStorage = lsAvailable();
+      // getHistoryIndex lives below until the data-file split; state.js
+      // reaches it through the namespace.
+      N.getHistoryIndex = getHistoryIndex;
 
-      function getScopedStorageKey(baseKey) {
-        if (!baseKey) return null;
-        if (window.LuminosityAuth && typeof window.LuminosityAuth.getUserStorageKey === 'function') {
-          return window.LuminosityAuth.getUserStorageKey(baseKey);
-        }
-        return baseKey;
-      }
-
-      function getScopedStoragePrefix(basePrefix) {
-        if (window.LuminosityAuth && typeof window.LuminosityAuth.getUserStoragePrefix === 'function') {
-          const userPrefix = window.LuminosityAuth.getUserStoragePrefix();
-          return userPrefix ? (userPrefix + basePrefix) : null;
-        }
-        return basePrefix;
-      }
-
-      async function storeGet(key) {
-        if (window.StudioDB) {
-          const val = await window.StudioDB.storeGet(key);
-          if (val !== null && val !== undefined) return val;
-        }
-        if (hasLocalStorage) {
-          const scopedKey = getScopedStorageKey(STORAGE_PREFIX + key);
-          return scopedKey ? localStorage.getItem(scopedKey) : null;
-        }
-        return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
-      }
-      async function storeSet(key, value) {
-        if (value === undefined || value === null) return false;
-        const valStr = typeof value === 'string' ? value : JSON.stringify(value);
-        if (typeof valStr !== 'string') return false;
-
-        if (window.StudioDB) {
-          return await window.StudioDB.storeSet(key, valStr);
-        }
-        if (hasLocalStorage) {
-          const scopedKey = getScopedStorageKey(STORAGE_PREFIX + key);
-          if (!scopedKey) return false;
-          try { localStorage.setItem(scopedKey, valStr); return true; } catch (e) { return false; }
-        }
-        memoryStore[key] = valStr; return true;
-      }
-      function ensureLocalStoreValue(key, valStr) {
-        if (!key || typeof valStr !== 'string') return false;
-        if (hasLocalStorage) {
-          const scopedKey = getScopedStorageKey(STORAGE_PREFIX + key);
-          if (!scopedKey) return false;
-          try {
-            if (localStorage.getItem(scopedKey) === valStr) return true;
-            localStorage.setItem(scopedKey, valStr);
-            return localStorage.getItem(scopedKey) === valStr;
-          } catch (e) {
-            return false;
-          }
-        }
-        memoryStore[key] = valStr;
-        return true;
-      }
-      async function storeDelete(key) {
-        if (window.StudioDB) {
-          return await window.StudioDB.storeDelete(key);
-        }
-        if (hasLocalStorage) {
-          const scopedKey = getScopedStorageKey(STORAGE_PREFIX + key);
-          if (scopedKey) localStorage.removeItem(scopedKey);
-          return true;
-        }
-        delete memoryStore[key]; return true;
-      }
-      async function listAllKeys() {
-        if (window.StudioDB) {
-          return await window.StudioDB.listAllKeys();
-        }
-        if (hasLocalStorage) {
-          const scopedPrefix = getScopedStoragePrefix(STORAGE_PREFIX);
-          if (!scopedPrefix) return [];
-          const keys = [];
-          for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
-            if (k && k.indexOf(scopedPrefix) === 0) keys.push(k.slice(scopedPrefix.length));
-          }
-          return keys;
-        }
-        return Object.keys(memoryStore);
-      }
-
-      /* ---------------------------------------------------------------
-         STATE
-      --------------------------------------------------------------- */
-      const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-
-      let settings = {
-        currency: '₹',
-        companyName: '',
-        companyAddress: '',
-        companyPhone: '',
-        companyEmail: '',
-        logoDataUrl: '',
-        terms: 'All deliverables are provided as per the agreed project scope.\nAny additional revisions or services beyond the agreed scope may be charged separately.\nThis invoice confirms that full payment has been received and the project has been successfully completed.'
-      };
-
-      let invoice = {
-        id: '',
-        date: todayISO(),
-        clientId: '',
-        billName: '',
-        billCompany: '',
-        billPhone: '',
-        billEmail: '',
-        project: '',
-        items: [],
-        discount: 0,
-        advance: 0
-      };
-
-      let savedClients = [];
-
+      // dbSort/dbSearch serve the history view and move to the data file.
       let dbSort = { key: 'dateIso', dir: 'desc' };
       let dbSearch = '';
-
-      function todayISO() {
-        const d = new Date();
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        return `${d.getFullYear()}-${m}-${day}`;
-      }
-
-      function newItem() {
-        return { key: Math.random().toString(36).slice(2, 9), description: '', qty: 1, price: 0 };
-      }
-
-      /* ---------------------------------------------------------------
-         INVOICE ID GENERATION — #MON + SEQ(2) + RAND(2)
-      --------------------------------------------------------------- */
-      async function generateInvoiceId(isoDate) {
-        const d = parseISO(isoDate);
-        const monKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        const seqStorageKey = `seq:${monKey}`;
-        let seq;
-        if (window.StudioDB && typeof window.StudioDB.nextInvoiceSeq === 'function') {
-          seq = await window.StudioDB.nextInvoiceSeq(seqStorageKey);
-        } else {
-          seq = parseInt(await storeGet(seqStorageKey), 10);
-          if (isNaN(seq)) seq = 0;
-          seq += 1;
-          await storeSet(seqStorageKey, String(seq));
-        }
-        const mon = MONTHS[d.getMonth()];
-        const seqStr = String(seq).padStart(2, '0');
-        let existingIds = new Set();
-        try {
-          const hist = await getHistoryIndex();
-          if (Array.isArray(hist)) {
-            existingIds = new Set(hist.map(it => it && it.id).filter(Boolean));
-          }
-        } catch (e) {}
-
-        let candidate = '';
-        for (let attempt = 0; attempt < 5; attempt++) {
-          const rand = String(Math.floor(Math.random() * 100)).padStart(2, '0');
-          candidate = `${mon}${seqStr}${rand}`;
-          if (!existingIds.has(candidate)) break;
-        }
-        return candidate;
-      }
-
-      function parseISO(iso) {
-        if (typeof iso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
-          return new Date();
-        }
-        const [y, m, day] = iso.split('-').map(Number);
-        return new Date(y, m - 1, day);
-      }
-
-      function formatDisplayDate(iso) {
-        const d = parseISO(iso);
-        return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
-      }
-
-      function formatCurrency(n) {
-        n = Number(n) || 0;
-        const opts = (n % 1 !== 0) ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 };
-        return (settings.currency || '₹') + ' ' + n.toLocaleString(undefined, opts);
-      }
-
-      function escapeHtml(str) {
-        if (str === undefined || str === null) return '';
-        return String(str).replace(/[&<>"']/g, function (c) {
-          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-        });
-      }
-
-      function isSafeLogoDataUrl(dataUrl) {
-        return typeof dataUrl === 'string' &&
-          /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl);
-      }
-
-      function renderLogoImage(container, dataUrl) {
-        if (!container) return;
-        container.textContent = '';
-        const img = document.createElement('img');
-        if (isSafeLogoDataUrl(dataUrl)) {
-          img.src = dataUrl;
-          img.alt = 'logo';
-        } else {
-          img.src = '/luminosity/images/logo-dark.png';
-          img.alt = 'Luminav Logo';
-          img.className = 'brand-logo-img';
-        }
-        container.appendChild(img);
-      }
-
-      function mergeSettingsFromJson(raw) {
-        try {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') {
-            settings = Object.assign(settings, parsed);
-            if (!isSafeLogoDataUrl(settings.logoDataUrl)) {
-              settings.logoDataUrl = '';
-            }
-          }
-        } catch (e) {}
-      }
-
-      function initials(name) {
-        if (!name) return 'L';
-        const parts = name.trim().split(/\s+/).filter(Boolean);
-        if (!parts.length) return 'L';
-        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-        return (parts[0][0] + parts[1][0]).toUpperCase();
-      }
 
       /* ---------------------------------------------------------------
          RENDER: SIDEBAR FORM (line items)
@@ -258,50 +17,50 @@
       function renderItemRows() {
         const container = document.getElementById('itemsContainer');
         container.innerHTML = '';
-        invoice.items.forEach((item, idx) => {
+        N.invoice.items.forEach((item, idx) => {
           const row = document.createElement('div');
           row.className = 'item-row';
           row.innerHTML = `
-        ${invoice.items.length > 1 ? '<button type="button" class="remove-item" data-idx="' + idx + '" title="Remove item" aria-label="Remove line item">&times;</button>' : ''}
+        ${N.invoice.items.length > 1 ? '<button type="button" class="remove-item" data-idx="' + idx + '" title="Remove item" aria-label="Remove line item">&times;</button>' : ''}
         <div class="field-group">
           <label class="field-label">Description</label>
-          <input type="text" class="item-desc" data-idx="${idx}" value="${escapeHtml(item.description)}" placeholder="e.g. DOP services - shoot day">
+          <input type="text" class="item-desc" data-idx="${idx}" value="${N.escapeHtml(item.description)}" placeholder="e.g. DOP services - shoot day">
         </div>
         <div class="field-row">
           <div class="field-group">
             <label class="field-label">Quantity</label>
-            <input type="number" class="item-qty" data-idx="${idx}" value="${escapeHtml(item.qty)}" min="0" step="1">
+            <input type="number" class="item-qty" data-idx="${idx}" value="${N.escapeHtml(item.qty)}" min="0" step="1">
           </div>
           <div class="field-group">
             <label class="field-label">Price</label>
-            <input type="number" class="item-price" data-idx="${idx}" value="${escapeHtml(item.price)}" min="0" step="0.01">
+            <input type="number" class="item-price" data-idx="${idx}" value="${N.escapeHtml(item.price)}" min="0" step="0.01">
           </div>
         </div>
-        <div class="item-amount-line"><span>Amount</span><b class="item-line-amount" data-idx="${idx}">${escapeHtml(formatCurrency((Number(item.qty) || 0) * (Number(item.price) || 0)))}</b></div>
+        <div class="item-amount-line"><span>Amount</span><b class="item-line-amount" data-idx="${idx}">${N.escapeHtml(N.formatCurrency((Number(item.qty) || 0) * (Number(item.price) || 0)))}</b></div>
       `;
           container.appendChild(row);
         });
 
         container.querySelectorAll('.item-desc').forEach(el => el.addEventListener('input', e => {
-          invoice.items[+e.target.dataset.idx].description = e.target.value;
+          N.invoice.items[+e.target.dataset.idx].description = e.target.value;
           renderPreview();
         }));
         container.querySelectorAll('.item-qty').forEach(el => el.addEventListener('input', e => {
           const idx = +e.target.dataset.idx;
-          invoice.items[idx].qty = e.target.value;
-          const amt = (Number(invoice.items[idx].qty) || 0) * (Number(invoice.items[idx].price) || 0);
-          container.querySelector(`.item-line-amount[data-idx="${idx}"]`).textContent = formatCurrency(amt);
+          N.invoice.items[idx].qty = e.target.value;
+          const amt = (Number(N.invoice.items[idx].qty) || 0) * (Number(N.invoice.items[idx].price) || 0);
+          container.querySelector(`.item-line-amount[data-idx="${idx}"]`).textContent = N.formatCurrency(amt);
           renderPreview();
         }));
         container.querySelectorAll('.item-price').forEach(el => el.addEventListener('input', e => {
           const idx = +e.target.dataset.idx;
-          invoice.items[idx].price = e.target.value;
-          const amt = (Number(invoice.items[idx].qty) || 0) * (Number(invoice.items[idx].price) || 0);
-          container.querySelector(`.item-line-amount[data-idx="${idx}"]`).textContent = formatCurrency(amt);
+          N.invoice.items[idx].price = e.target.value;
+          const amt = (Number(N.invoice.items[idx].qty) || 0) * (Number(N.invoice.items[idx].price) || 0);
+          container.querySelector(`.item-line-amount[data-idx="${idx}"]`).textContent = N.formatCurrency(amt);
           renderPreview();
         }));
         container.querySelectorAll('.remove-item').forEach(el => el.addEventListener('click', e => {
-          invoice.items.splice(+e.currentTarget.dataset.idx, 1);
+          N.invoice.items.splice(+e.currentTarget.dataset.idx, 1);
           renderItemRows();
           renderPreview();
         }));
@@ -313,51 +72,51 @@
       let draftSaveTimer = null;
       let suppressDraftAutosave = false;
       function renderPreview(options) {
-        document.getElementById('companyBlock').innerHTML = settings.companyName || settings.companyAddress || settings.companyPhone || settings.companyEmail
+        document.getElementById('companyBlock').innerHTML = N.settings.companyName || N.settings.companyAddress || N.settings.companyPhone || N.settings.companyEmail
           ? `
-        <div class="company-name">${escapeHtml(settings.companyName)}</div>
-        <div>${escapeHtml(settings.companyAddress).replace(/\n/g, '<br>')}</div>
-        <div>${escapeHtml(settings.companyPhone)}</div>
-        <div>${settings.companyEmail ? '<a href="mailto:' + escapeHtml(settings.companyEmail) + '">' + escapeHtml(settings.companyEmail) + '</a>' : ''}</div>
+        <div class="company-name">${N.escapeHtml(N.settings.companyName)}</div>
+        <div>${N.escapeHtml(N.settings.companyAddress).replace(/\n/g, '<br>')}</div>
+        <div>${N.escapeHtml(N.settings.companyPhone)}</div>
+        <div>${N.settings.companyEmail ? '<a href="mailto:' + N.escapeHtml(N.settings.companyEmail) + '">' + N.escapeHtml(N.settings.companyEmail) + '</a>' : ''}</div>
       `
           : '<span class="empty-hint">Add your company details in Defaults</span>';
 
         const logoBox = document.getElementById('logoBox');
-        renderLogoImage(logoBox, settings.logoDataUrl);
+        N.renderLogoImage(logoBox, N.settings.logoDataUrl);
 
-        document.getElementById('metaDate').textContent = formatDisplayDate(invoice.date);
-        document.getElementById('metaId').textContent = '#' + (invoice.id || '—');
-        document.getElementById('chipId').textContent = invoice.id || '—';
+        document.getElementById('metaDate').textContent = N.formatDisplayDate(N.invoice.date);
+        document.getElementById('metaId').textContent = '#' + (N.invoice.id || '—');
+        document.getElementById('chipId').textContent = N.invoice.id || '—';
 
         document.getElementById('billBlock').innerHTML = `
       <div class="party-label">Bill to</div>
-      ${invoice.billName ? '<div class="line1">' + escapeHtml(invoice.billName) + '</div>' : '<span class="empty-hint">Add client details</span>'}
-      ${invoice.billCompany ? '<div>' + escapeHtml(invoice.billCompany) + '</div>' : ''}
-      ${invoice.billPhone ? '<div>' + escapeHtml(invoice.billPhone) + '</div>' : ''}
-      ${invoice.billEmail ? '<div><a href="mailto:' + escapeHtml(invoice.billEmail) + '">' + escapeHtml(invoice.billEmail) + '</a></div>' : ''}
+      ${N.invoice.billName ? '<div class="line1">' + N.escapeHtml(N.invoice.billName) + '</div>' : '<span class="empty-hint">Add client details</span>'}
+      ${N.invoice.billCompany ? '<div>' + N.escapeHtml(N.invoice.billCompany) + '</div>' : ''}
+      ${N.invoice.billPhone ? '<div>' + N.escapeHtml(N.invoice.billPhone) + '</div>' : ''}
+      ${N.invoice.billEmail ? '<div><a href="mailto:' + N.escapeHtml(N.invoice.billEmail) + '">' + N.escapeHtml(N.invoice.billEmail) + '</a></div>' : ''}
     `;
 
-        document.getElementById('projectBlock').innerHTML = invoice.project
-          ? escapeHtml(invoice.project).replace(/\n/g, '<br>')
+        document.getElementById('projectBlock').innerHTML = N.invoice.project
+          ? N.escapeHtml(N.invoice.project).replace(/\n/g, '<br>')
           : '<span class="empty-hint">Add project details</span>';
 
         const body = document.getElementById('itemsBody');
         body.innerHTML = '';
         let subtotal = 0;
         const MIN_ROWS = 8;
-        const rowsToRender = Math.max(invoice.items.length, MIN_ROWS);
+        const rowsToRender = Math.max(N.invoice.items.length, MIN_ROWS);
         for (let i = 0; i < rowsToRender; i++) {
-          const item = invoice.items[i];
+          const item = N.invoice.items[i];
           const tr = document.createElement('tr');
           if (item) {
             const amount = (Number(item.qty) || 0) * (Number(item.price) || 0);
             subtotal += amount;
             tr.innerHTML = `
           <td class="idx-col">${i + 1}</td>
-          <td>${escapeHtml(item.description)}</td>
-          <td class="num-col">${item.qty !== '' ? escapeHtml(item.qty) : ''}</td>
-          <td class="num-col">${item.price !== '' ? escapeHtml(formatCurrency(item.price)) : ''}</td>
-          <td class="num-col">${escapeHtml(formatCurrency(amount))}</td>
+          <td>${N.escapeHtml(item.description)}</td>
+          <td class="num-col">${item.qty !== '' ? N.escapeHtml(item.qty) : ''}</td>
+          <td class="num-col">${item.price !== '' ? N.escapeHtml(N.formatCurrency(item.price)) : ''}</td>
+          <td class="num-col">${N.escapeHtml(N.formatCurrency(amount))}</td>
         `;
           } else {
             tr.className = 'blank-row';
@@ -366,49 +125,49 @@
           body.appendChild(tr);
         }
 
-        let discount = Number(invoice.discount) || 0;
-        let advance = Number(invoice.advance) || 0;
+        let discount = Number(N.invoice.discount) || 0;
+        let advance = Number(N.invoice.advance) || 0;
         let total = subtotal - discount - advance;
 
         if (discount > 0 || advance > 0) {
           document.getElementById('subtotalsBlock').innerHTML = `
               <div class="totals-row" style="margin-top: 18px; padding-top: 10px; border-top: 2px solid #1c1c1c;">
                 <span class="t-label">Subtotal</span>
-                <span class="t-amount">${escapeHtml(formatCurrency(subtotal))}</span>
+                <span class="t-amount">${N.escapeHtml(N.formatCurrency(subtotal))}</span>
               </div>
               ${discount > 0 ? `
               <div class="subtotal-row">
                 <span class="t-label">Discount</span>
-                <span class="t-amount">- ${escapeHtml(formatCurrency(discount))}</span>
+                <span class="t-amount">- ${N.escapeHtml(N.formatCurrency(discount))}</span>
               </div>` : ''}
               ${advance > 0 ? `
               <div class="subtotal-row">
                 <span class="t-label">Advance Paid</span>
-                <span class="t-amount">- ${escapeHtml(formatCurrency(advance))}</span>
+                <span class="t-amount">- ${N.escapeHtml(N.formatCurrency(advance))}</span>
               </div>` : ''}
               <div class="totals-row" style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #1c1c1c;">
                 <span class="t-label">Total Due</span>
-                <span class="t-amount">${escapeHtml(formatCurrency(total))}</span>
+                <span class="t-amount">${N.escapeHtml(N.formatCurrency(total))}</span>
               </div>
            `;
         } else {
           document.getElementById('subtotalsBlock').innerHTML = `
               <div class="totals-row">
                 <span class="t-label">Total</span>
-                <span class="t-amount">${escapeHtml(formatCurrency(subtotal))}</span>
+                <span class="t-amount">${N.escapeHtml(N.formatCurrency(subtotal))}</span>
               </div>
            `;
         }
 
-        const lines = (settings.terms || '').split('\n').map(l => l.trim()).filter(Boolean);
+        const lines = (N.settings.terms || '').split('\n').map(l => l.trim()).filter(Boolean);
         if (!lines.length) {
           document.getElementById('notesBlock').innerHTML = '';
         } else {
           const bodyLines = lines.slice(0, -1);
           const closing = lines[lines.length - 1];
           document.getElementById('notesBlock').innerHTML =
-            bodyLines.map(l => '<div>' + escapeHtml(l) + '</div>').join('') +
-            '<div class="closing-line">' + escapeHtml(closing) + '</div>';
+            bodyLines.map(l => '<div>' + N.escapeHtml(l) + '</div>').join('') +
+            '<div class="closing-line">' + N.escapeHtml(closing) + '</div>';
         }
 
         clearTimeout(draftSaveTimer);
@@ -419,7 +178,7 @@
         }
         draftSaveTimer = setTimeout(async () => {
           draftSaveTimer = null;
-          if (invoice.id && !suppressDraftAutosave) {
+          if (N.invoice.id && !suppressDraftAutosave) {
             await persistInvoiceDraft();
           }
         }, 1000);
@@ -429,7 +188,7 @@
         const hintEl = document.getElementById('invoiceClientHint');
         if (!hintEl) return;
         const cleanId = clientId ? String(clientId) : '';
-        const client = cleanId ? savedClients.find(c => c && c.id === cleanId) : null;
+        const client = cleanId ? N.savedClients.find(c => c && c.id === cleanId) : null;
         if (client) {
           hintEl.textContent = `Linked to ${client.name || 'Saved client'}`;
           hintEl.hidden = false;
@@ -472,8 +231,8 @@
         try {
           if (window.StudioDB && typeof window.StudioDB.loadClients === 'function') {
             list = await window.StudioDB.loadClients();
-          } else if (hasLocalStorage) {
-            const clientsKey = getScopedStorageKey('clients-data');
+          } else if (N.hasLocalStorage) {
+            const clientsKey = N.getScopedStorageKey('clients-data');
             const raw = clientsKey ? localStorage.getItem(clientsKey) : null;
             if (raw) {
               const parsed = JSON.parse(raw);
@@ -483,8 +242,8 @@
         } catch (e) {
           list = [];
         }
-        savedClients = Array.isArray(list) ? list : [];
-        return savedClients;
+        N.savedClients = Array.isArray(list) ? list : [];
+        return N.savedClients;
       }
 
       /* ---------------------------------------------------------------
@@ -504,65 +263,65 @@
         if (clientSelect) {
           clientSelect.addEventListener('change', e => {
             const selectedId = e.target.value || '';
-            invoice.clientId = selectedId;
+            N.invoice.clientId = selectedId;
             if (!selectedId) {
               syncInvoiceClientHint('');
               renderPreview();
               return;
             }
-            const client = savedClients.find(c => c && c.id === selectedId);
+            const client = N.savedClients.find(c => c && c.id === selectedId);
             if (client) {
-              invoice.billName = client.name || '';
-              invoice.billCompany = client.company || '';
-              invoice.billPhone = client.phone || '';
-              invoice.billEmail = client.email || '';
+              N.invoice.billName = client.name || '';
+              N.invoice.billCompany = client.company || '';
+              N.invoice.billPhone = client.phone || '';
+              N.invoice.billEmail = client.email || '';
               const setVal = (id, val) => {
                 const el = document.getElementById(id);
                 if (el) el.value = val;
               };
-              setVal('billName', invoice.billName);
-              setVal('billCompany', invoice.billCompany);
-              setVal('billPhone', invoice.billPhone);
-              setVal('billEmail', invoice.billEmail);
+              setVal('billName', N.invoice.billName);
+              setVal('billCompany', N.invoice.billCompany);
+              setVal('billPhone', N.invoice.billPhone);
+              setVal('billEmail', N.invoice.billEmail);
             }
             syncInvoiceClientHint(selectedId);
             renderPreview();
           });
         }
 
-        bindInput('billName', e => { invoice.billName = e.target.value; renderPreview(); });
-        bindInput('billCompany', e => { invoice.billCompany = e.target.value; renderPreview(); });
-        bindInput('billPhone', e => { invoice.billPhone = e.target.value; renderPreview(); });
-        bindInput('billEmail', e => { invoice.billEmail = e.target.value; renderPreview(); });
-        bindInput('projectDetails', e => { invoice.project = e.target.value; renderPreview(); });
-        bindInput('invoiceDate', e => { invoice.date = e.target.value; renderPreview(); });
+        bindInput('billName', e => { N.invoice.billName = e.target.value; renderPreview(); });
+        bindInput('billCompany', e => { N.invoice.billCompany = e.target.value; renderPreview(); });
+        bindInput('billPhone', e => { N.invoice.billPhone = e.target.value; renderPreview(); });
+        bindInput('billEmail', e => { N.invoice.billEmail = e.target.value; renderPreview(); });
+        bindInput('projectDetails', e => { N.invoice.project = e.target.value; renderPreview(); });
+        bindInput('invoiceDate', e => { N.invoice.date = e.target.value; renderPreview(); });
         bindInput('invoiceIdInput', e => {
-          invoice.id = e.target.value.replace(/^#/, '').trim().toUpperCase();
+          N.invoice.id = e.target.value.replace(/^#/, '').trim().toUpperCase();
           renderPreview();
         });
-        bindInput('invoiceDiscount', e => { invoice.discount = e.target.value; renderPreview(); });
-        bindInput('invoiceAdvance', e => { invoice.advance = e.target.value; renderPreview(); });
+        bindInput('invoiceDiscount', e => { N.invoice.discount = e.target.value; renderPreview(); });
+        bindInput('invoiceAdvance', e => { N.invoice.advance = e.target.value; renderPreview(); });
 
         bindClick('btnAddItem', () => {
-          invoice.items.push(newItem());
+          N.invoice.items.push(N.newItem());
           renderItemRows();
           renderPreview();
         });
         bindClick('btnRegenId', async () => {
-          invoice.id = await generateInvoiceId(invoice.date);
+          N.invoice.id = await N.generateInvoiceId(N.invoice.date);
           const inp = document.getElementById('invoiceIdInput');
-          if (inp) inp.value = invoice.id;
+          if (inp) inp.value = N.invoice.id;
           renderPreview();
         });
         bindClick('btnSaveInvoice', async () => {
           if (!isHydrated) return;
-          const cleanId = String(invoice.id || '').trim();
+          const cleanId = String(N.invoice.id || '').trim();
           if (!cleanId) {
             flashButton('btnSaveInvoice', 'ID Required');
             document.getElementById('invoiceIdInput')?.focus();
             return;
           }
-          invoice.id = cleanId;
+          N.invoice.id = cleanId;
           const ok = await saveCurrentInvoiceToHistory();
           if (ok && window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
             window.LuminosityAudio.play('save');
@@ -580,14 +339,14 @@
           const el = document.getElementById(id);
           if (el) el.value = v;
         };
-        setVal('setCurrency', settings.currency || '₹');
-        setVal('setCompanyName', settings.companyName || '');
-        setVal('setCompanyAddress', settings.companyAddress || '');
-        setVal('setCompanyPhone', settings.companyPhone || '');
-        setVal('setCompanyEmail', settings.companyEmail || '');
-        setVal('setTerms', settings.terms || '');
+        setVal('setCurrency', N.settings.currency || '₹');
+        setVal('setCompanyName', N.settings.companyName || '');
+        setVal('setCompanyAddress', N.settings.companyAddress || '');
+        setVal('setCompanyPhone', N.settings.companyPhone || '');
+        setVal('setCompanyEmail', N.settings.companyEmail || '');
+        setVal('setTerms', N.settings.terms || '');
         const preview = document.getElementById('settingsLogoPreview');
-        renderLogoImage(preview, settings.logoDataUrl);
+        N.renderLogoImage(preview, N.settings.logoDataUrl);
       }
 
       function setSettingsStatus(text) {
@@ -647,16 +406,16 @@
           const el = document.getElementById(id);
           return el ? el.value : '';
         };
-        settings.currency = getVal('setCurrency') || '₹';
-        settings.companyName = getVal('setCompanyName');
-        settings.companyAddress = getVal('setCompanyAddress');
-        settings.companyPhone = getVal('setCompanyPhone');
-        settings.companyEmail = getVal('setCompanyEmail');
-        settings.terms = getVal('setTerms');
+        N.settings.currency = getVal('setCurrency') || '₹';
+        N.settings.companyName = getVal('setCompanyName');
+        N.settings.companyAddress = getVal('setCompanyAddress');
+        N.settings.companyPhone = getVal('setCompanyPhone');
+        N.settings.companyEmail = getVal('setCompanyEmail');
+        N.settings.terms = getVal('setTerms');
       }
 
       async function persistSettingsNow() {
-        const ok = await storeSet('settings', JSON.stringify(settings));
+        const ok = await N.storeSet('settings', JSON.stringify(N.settings));
         const cloudConnected = window.StudioDB && window.StudioDB.state && window.StudioDB.state.status === 'connected';
         if (ok) {
           setSettingsStatus(cloudConnected ? 'All changes synced to cloud' : 'All changes saved locally');
@@ -704,7 +463,7 @@
                 canvas.height = height;
                 const ctx = canvas.getContext('2d');
                 ctx.drawImage(img, 0, 0, width, height);
-                settings.logoDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                N.settings.logoDataUrl = canvas.toDataURL('image/jpeg', 0.85);
                 populateSettingsForm();
                 renderPreview();
                 await persistSettingsNow();
@@ -716,7 +475,7 @@
           });
         }
         document.getElementById('btnRemoveLogo')?.addEventListener('click', async () => {
-          settings.logoDataUrl = '';
+          N.settings.logoDataUrl = '';
           populateSettingsForm();
           renderPreview();
           await persistSettingsNow();
@@ -738,8 +497,8 @@
           if (window.StudioDB && window.StudioDB.replaceInvoiceKV) {
             await window.StudioDB.replaceInvoiceKV({}, true);
           } else {
-            const keys = await listAllKeys();
-            for (const k of keys) await storeDelete(k);
+            const keys = await N.listAllKeys();
+            for (const k of keys) await N.storeDelete(k);
           }
           if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
             window.LuminosityAudio.play('delete');
@@ -748,10 +507,10 @@
         });
         document.getElementById('btnResetSeq')?.addEventListener('click', async () => {
           if (!confirm('This will reset the generated invoice counter for the current month back to 1. Continue?')) return;
-          const d = parseISO(todayISO());
+          const d = N.parseISO(N.todayISO());
           const monKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
           const seqStorageKey = `seq:${monKey}`;
-          await storeSet(seqStorageKey, '0');
+          await N.storeSet(seqStorageKey, '0');
           flashButton('btnResetSeq', 'Reset');
         });
         document.getElementById('btnExportBackup')?.addEventListener('click', exportAllDataBackup);
@@ -774,11 +533,11 @@
          BACKUP EXPORT / IMPORT (Invoices & Project Tracker Data)
       --------------------------------------------------------------- */
       async function exportAllDataBackup() {
-        const keys = await listAllKeys();
+        const keys = await N.listAllKeys();
         const data = {};
         for (const k of keys) {
           if (k !== 'diagnostic:write-test' && k !== 'diagnostic:last-load' && k !== 'incoming_project') {
-            data[k] = await storeGet(k);
+            data[k] = await N.storeGet(k);
           }
         }
 
@@ -787,9 +546,9 @@
         try {
           if (window.StudioDB && typeof window.StudioDB.loadProjects === 'function') {
             projectsList = await window.StudioDB.loadProjects();
-          } else if (hasLocalStorage) {
-            const projectsKey = getScopedStorageKey('projects-data');
-            const legacyKey = getScopedStorageKey('shoots-data');
+          } else if (N.hasLocalStorage) {
+            const projectsKey = N.getScopedStorageKey('projects-data');
+            const legacyKey = N.getScopedStorageKey('shoots-data');
             const raw = (projectsKey && localStorage.getItem(projectsKey)) || (legacyKey && localStorage.getItem(legacyKey));
             if (raw) projectsList = JSON.parse(raw) || [];
           }
@@ -800,8 +559,8 @@
         try {
           if (window.StudioDB && typeof window.StudioDB.loadClients === 'function') {
             clientsList = await window.StudioDB.loadClients();
-          } else if (hasLocalStorage) {
-            const clientsKey = getScopedStorageKey('clients-data');
+          } else if (N.hasLocalStorage) {
+            const clientsKey = N.getScopedStorageKey('clients-data');
             const raw = clientsKey ? localStorage.getItem(clientsKey) : null;
             if (raw) clientsList = JSON.parse(raw) || [];
           }
@@ -822,7 +581,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `studio-backup-${todayISO()}.json`;
+        a.download = `studio-backup-${N.todayISO()}.json`;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -901,12 +660,12 @@
             const res = await window.StudioDB.replaceInvoiceKV(data, true);
             kvCloudSynced = res.cloudSynced;
           } else {
-            const existingKeys = await listAllKeys();
+            const existingKeys = await N.listAllKeys();
             for (const k of existingKeys) {
-              await storeDelete(k);
+              await N.storeDelete(k);
             }
             for (const k of Object.keys(data)) {
-              await storeSet(k, data[k]);
+              await N.storeSet(k, data[k]);
             }
           }
         }
@@ -914,9 +673,9 @@
         if (normalizedProjects) {
           if (window.StudioDB && window.StudioDB.replaceAllProjects) {
             prjCloudSynced = await window.StudioDB.replaceAllProjects(normalizedProjects);
-          } else if (normalizedProjects.length > 0 && hasLocalStorage) {
+          } else if (normalizedProjects.length > 0 && N.hasLocalStorage) {
             try {
-              const projectsKey = getScopedStorageKey('projects-data');
+              const projectsKey = N.getScopedStorageKey('projects-data');
               if (projectsKey) {
                 const projectsJson = JSON.stringify(normalizedProjects);
                 localStorage.setItem(projectsKey, projectsJson);
@@ -928,9 +687,9 @@
         if (normalizedClients) {
           if (window.StudioDB && window.StudioDB.replaceAllClients) {
             clientsCloudSynced = await window.StudioDB.replaceAllClients(normalizedClients);
-          } else if (hasLocalStorage) {
+          } else if (N.hasLocalStorage) {
             try {
-              const clientsKey = getScopedStorageKey('clients-data');
+              const clientsKey = N.getScopedStorageKey('clients-data');
               if (clientsKey) {
                 localStorage.setItem(clientsKey, JSON.stringify(normalizedClients));
               }
@@ -949,48 +708,48 @@
          DATABASE INDEX (history of saved invoices)
       --------------------------------------------------------------- */
       async function getHistoryIndex() {
-        const raw = await storeGet('invoice-history');
+        const raw = await N.storeGet('invoice-history');
         if (!raw) return [];
         try { return JSON.parse(raw); } catch (e) { return []; }
       }
 
       async function saveCurrentInvoiceToHistory() {
-        const cleanId = String(invoice.id || '').trim();
+        const cleanId = String(N.invoice.id || '').trim();
         if (!cleanId) return false;
-        invoice.id = cleanId;
-        let subtotal = invoice.items.reduce((sum, it) => sum + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
-        let discount = Number(invoice.discount) || 0;
-        let advance = Number(invoice.advance) || 0;
+        N.invoice.id = cleanId;
+        let subtotal = N.invoice.items.reduce((sum, it) => sum + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
+        let discount = Number(N.invoice.discount) || 0;
+        let advance = Number(N.invoice.advance) || 0;
         const total = subtotal - discount - advance;
         const summary = {
-          id: invoice.id,
-          dateIso: invoice.date,
-          dateDisplay: formatDisplayDate(invoice.date),
-          billName: invoice.billName || '(no client name)',
-          project: invoice.project || '',
+          id: N.invoice.id,
+          dateIso: N.invoice.date,
+          dateDisplay: N.formatDisplayDate(N.invoice.date),
+          billName: N.invoice.billName || '(no client name)',
+          project: N.invoice.project || '',
           total: total,
           savedAt: Date.now()
         };
         let index = await getHistoryIndex();
-        index = index.filter(x => x.id !== invoice.id);
+        index = index.filter(x => x.id !== N.invoice.id);
         index.unshift(summary);
         const MAX_HISTORY = 500;
         if (index.length > MAX_HISTORY) {
           const removed = index.slice(MAX_HISTORY);
           index = index.slice(0, MAX_HISTORY);
           for (const item of removed) {
-            await storeDelete('invoice:' + item.id);
+            await N.storeDelete('invoice:' + item.id);
           }
         }
         const histStr = JSON.stringify(index);
-        const invStr = JSON.stringify(invoice);
-        const histOk = await storeSet('invoice-history', histStr);
-        const invOk = await storeSet('invoice:' + invoice.id, invStr);
+        const invStr = JSON.stringify(N.invoice);
+        const histOk = await N.storeSet('invoice-history', histStr);
+        const invOk = await N.storeSet('invoice:' + N.invoice.id, invStr);
         await updateSidebarSummary();
         const savedOk = Boolean(histOk && invOk);
         const savedLocally = savedOk || (
-          ensureLocalStoreValue('invoice-history', histStr) &&
-          ensureLocalStoreValue('invoice:' + invoice.id, invStr)
+          N.ensureLocalStoreValue('invoice-history', histStr) &&
+          N.ensureLocalStoreValue('invoice:' + N.invoice.id, invStr)
         );
         if (savedLocally) {
           await persistInvoiceDraft();
@@ -1004,7 +763,7 @@
         const countEl = document.getElementById('sidebarDbCount');
         if (countEl) countEl.textContent = `${index.length} invoice${index.length === 1 ? '' : 's'}`;
         const totalEl = document.getElementById('sidebarDbTotal');
-        if (totalEl) totalEl.textContent = `${formatCurrency(total)} total billed`;
+        if (totalEl) totalEl.textContent = `${N.formatCurrency(total)} total billed`;
       }
 
       function filterAndSortIndex(index) {
@@ -1043,23 +802,23 @@
         } else {
           tbody.innerHTML = filtered.map(item => `
         <tr>
-          <td class="db-id">#${escapeHtml(item.id)}</td>
-          <td>${escapeHtml(item.dateDisplay)}</td>
-          <td>${escapeHtml(item.billName)}</td>
-          <td class="db-project">${escapeHtml(item.project)}</td>
-          <td class="num-col">${escapeHtml(formatCurrency(item.total))}</td>
+          <td class="db-id">#${N.escapeHtml(item.id)}</td>
+          <td>${N.escapeHtml(item.dateDisplay)}</td>
+          <td>${N.escapeHtml(item.billName)}</td>
+          <td class="db-project">${N.escapeHtml(item.project)}</td>
+          <td class="num-col">${N.escapeHtml(N.formatCurrency(item.total))}</td>
           <td class="db-actions">
-            <button class="db-link" data-load="${escapeHtml(item.id)}">Load</button>
-            <button class="db-link" data-dup="${escapeHtml(item.id)}">Duplicate</button>
-            <button class="db-link" data-export="${escapeHtml(item.id)}">Export PDF</button>
-            <button class="db-link db-link-danger" data-del="${escapeHtml(item.id)}">Delete</button>
+            <button class="db-link" data-load="${N.escapeHtml(item.id)}">Load</button>
+            <button class="db-link" data-dup="${N.escapeHtml(item.id)}">Duplicate</button>
+            <button class="db-link" data-export="${N.escapeHtml(item.id)}">Export PDF</button>
+            <button class="db-link db-link-danger" data-del="${N.escapeHtml(item.id)}">Delete</button>
           </td>
         </tr>
       `).join('');
         }
 
         const total = index.reduce((s, it) => s + (Number(it.total) || 0), 0);
-        document.getElementById('dbSummary').textContent = `${index.length} invoice${index.length === 1 ? '' : 's'} · ${formatCurrency(total)} total`;
+        document.getElementById('dbSummary').textContent = `${index.length} invoice${index.length === 1 ? '' : 's'} · ${N.formatCurrency(total)} total`;
 
         document.querySelectorAll('#dbTable th[data-sort]').forEach(th => {
           th.classList.toggle('sort-active-asc', th.dataset.sort === dbSort.key && dbSort.dir === 'asc');
@@ -1073,13 +832,13 @@
       }
 
       async function duplicateInvoiceById(id) {
-        const raw = await storeGet('invoice:' + id);
+        const raw = await N.storeGet('invoice:' + id);
         if (!raw) return;
         try {
           const dup = JSON.parse(raw);
-          dup.date = todayISO();
-          dup.id = await generateInvoiceId(dup.date);
-          invoice = dup;
+          dup.date = N.todayISO();
+          dup.id = await N.generateInvoiceId(dup.date);
+          N.invoice = dup;
           applyInvoiceToForm();
           renderItemRows();
           renderPreview();
@@ -1088,11 +847,11 @@
       }
 
       async function loadInvoiceById(id) {
-        const raw = await storeGet('invoice:' + id);
+        const raw = await N.storeGet('invoice:' + id);
         if (!raw) return;
         try {
-          invoice = JSON.parse(raw);
-          if (!invoice.items || !invoice.items.length) invoice.items = [newItem()];
+          N.invoice = JSON.parse(raw);
+          if (!N.invoice.items || !N.invoice.items.length) N.invoice.items = [N.newItem()];
           applyInvoiceToForm();
           renderItemRows();
           renderPreview();
@@ -1104,8 +863,8 @@
         if (!confirm(`Delete invoice #${id}? It will be removed from your saved invoice register. This action cannot be undone.`)) return;
         let index = await getHistoryIndex();
         index = index.filter(x => x.id !== id);
-        await storeSet('invoice-history', JSON.stringify(index));
-        await storeDelete('invoice:' + id);
+        await N.storeSet('invoice-history', JSON.stringify(index));
+        await N.storeDelete('invoice:' + id);
         if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
           window.LuminosityAudio.play('delete');
         }
@@ -1116,19 +875,19 @@
       function applyInvoiceToForm() {
         const clientSelect = document.getElementById('invoiceClientSelect');
         if (clientSelect) {
-          const hasMatch = invoice.clientId && savedClients.some(c => c && c.id === invoice.clientId);
-          clientSelect.value = hasMatch ? invoice.clientId : '';
+          const hasMatch = N.invoice.clientId && N.savedClients.some(c => c && c.id === N.invoice.clientId);
+          clientSelect.value = hasMatch ? N.invoice.clientId : '';
           syncInvoiceClientHint(clientSelect.value);
         }
-        document.getElementById('billName').value = invoice.billName || '';
-        document.getElementById('billCompany').value = invoice.billCompany || '';
-        document.getElementById('billPhone').value = invoice.billPhone || '';
-        document.getElementById('billEmail').value = invoice.billEmail || '';
-        document.getElementById('projectDetails').value = invoice.project || '';
-        document.getElementById('invoiceDate').value = invoice.date;
-        document.getElementById('invoiceIdInput').value = invoice.id;
-        document.getElementById('invoiceDiscount').value = invoice.discount || '';
-        document.getElementById('invoiceAdvance').value = invoice.advance || '';
+        document.getElementById('billName').value = N.invoice.billName || '';
+        document.getElementById('billCompany').value = N.invoice.billCompany || '';
+        document.getElementById('billPhone').value = N.invoice.billPhone || '';
+        document.getElementById('billEmail').value = N.invoice.billEmail || '';
+        document.getElementById('projectDetails').value = N.invoice.project || '';
+        document.getElementById('invoiceDate').value = N.invoice.date;
+        document.getElementById('invoiceIdInput').value = N.invoice.id;
+        document.getElementById('invoiceDiscount').value = N.invoice.discount || '';
+        document.getElementById('invoiceAdvance').value = N.invoice.advance || '';
       }
 
       const CSV_FORMULA_RE = /^[\s\u0000-\u001f]*[=+\-@\t\r]/;
@@ -1172,7 +931,7 @@
           if (!item || !item.id) continue;
           let inv = null;
           try {
-            const raw = await storeGet('invoice:' + item.id);
+            const raw = await N.storeGet('invoice:' + item.id);
             if (raw) inv = JSON.parse(raw);
           } catch (e) {}
 
@@ -1207,7 +966,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `invoices-register-${todayISO()}.csv`;
+        a.download = `invoices-register-${N.todayISO()}.csv`;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -1236,8 +995,8 @@
 
       function printInvoiceCleanly() {
         const origTitle = document.title;
-        const safeName = (invoice.billName || 'Invoice').replace(/[^\w\- ]+/g, '').trim() || 'Invoice';
-        document.title = `${invoice.id || 'INVOICE'} - ${safeName}`;
+        const safeName = (N.invoice.billName || 'Invoice').replace(/[^\w\- ]+/g, '').trim() || 'Invoice';
+        document.title = `${N.invoice.id || 'INVOICE'} - ${safeName}`;
         window.print();
         setTimeout(() => {
           document.title = origTitle;
@@ -1256,8 +1015,8 @@
           btnEl.textContent = 'Generating...';
           btnEl.style.pointerEvents = 'none';
         }
-        const previous = invoice;
-        const isSame = targetInvoice === invoice;
+        const previous = N.invoice;
+        const isSame = targetInvoice === N.invoice;
         const trackerStrip = document.getElementById('leftTrackerStrip');
         const slideCurtain = document.getElementById('slideCurtainLeft');
         const prevTrackerDisplay = trackerStrip ? trackerStrip.style.display : '';
@@ -1275,7 +1034,7 @@
           if (!isSame) {
             suppressDraftAutosave = true;
             clearTimeout(draftSaveTimer);
-            invoice = targetInvoice;
+            N.invoice = targetInvoice;
             renderPreview({ skipDraftSave: true });
           }
           await new Promise(r => setTimeout(r, 80));
@@ -1296,8 +1055,8 @@
           if (trackerStrip) trackerStrip.style.display = 'none';
           if (slideCurtain) slideCurtain.style.display = 'none';
 
-          const safeName = (invoice.billName || 'invoice').replace(/[^\w\- ]+/g, '').trim() || 'invoice';
-          const filename = `${invoice.id || 'INVOICE'} - ${safeName}.pdf`;
+          const safeName = (N.invoice.billName || 'invoice').replace(/[^\w\- ]+/g, '').trim() || 'invoice';
+          const filename = `${N.invoice.id || 'INVOICE'} - ${safeName}.pdf`;
 
           try {
             if (typeof html2pdf !== 'undefined') {
@@ -1347,7 +1106,7 @@
           if (slideCurtain) slideCurtain.style.display = prevCurtainDisplay;
 
           if (!isSame) {
-            invoice = previous;
+            N.invoice = previous;
             renderPreview({ skipDraftSave: true });
             suppressDraftAutosave = false;
           }
@@ -1375,7 +1134,7 @@
       }
 
       async function exportInvoiceByIdAsPDF(id, btnEl) {
-        const raw = await storeGet('invoice:' + id);
+        const raw = await N.storeGet('invoice:' + id);
         if (!raw) return;
         let target;
         try { target = JSON.parse(raw); } catch (e) { return; }
@@ -1387,21 +1146,21 @@
       --------------------------------------------------------------- */
       async function startNewInvoice() {
         if (!isHydrated) return;
-        invoice = {
+        N.invoice = {
           id: '',
-          date: todayISO(),
+          date: N.todayISO(),
           clientId: '',
           billName: '',
           billCompany: '',
           billPhone: '',
           billEmail: '',
           project: '',
-          items: [newItem()],
+          items: [N.newItem()],
           discount: 0,
           advance: 0
         };
-        invoice.id = await generateInvoiceId(invoice.date);
-        await storeDelete('invoice:draft');
+        N.invoice.id = await N.generateInvoiceId(N.invoice.date);
+        await N.storeDelete('invoice:draft');
         clearIncomingProjectStaging();
         applyInvoiceToForm();
         renderItemRows();
@@ -1507,7 +1266,7 @@
         document.getElementById('btnExportPdf')?.addEventListener('click', async (e) => {
           if (!isHydrated || isExportingPdf) return;
           await saveCurrentInvoiceToHistory();
-          await exportInvoiceAsPDF(invoice, e.target);
+          await exportInvoiceAsPDF(N.invoice, e.target);
         });
       }
 
@@ -1545,8 +1304,8 @@
       --------------------------------------------------------------- */
       async function runPersistenceDiagnostic() {
         let workingNow = false;
-        const writeTestKey = getScopedStorageKey(STORAGE_PREFIX + 'diagnostic:write-test');
-        const lastLoadKey = getScopedStorageKey(STORAGE_PREFIX + 'diagnostic:last-load');
+        const writeTestKey = N.getScopedStorageKey(N.STORAGE_PREFIX + 'diagnostic:write-test');
+        const lastLoadKey = N.getScopedStorageKey(N.STORAGE_PREFIX + 'diagnostic:last-load');
         try {
           if (writeTestKey) {
             const marker = 'ok-' + Date.now();
@@ -1575,7 +1334,7 @@
 
       function clearIncomingProjectStaging(incomingLsKey) {
         try {
-          const lsKey = incomingLsKey || getScopedStorageKey('invoiceApp:incoming_project');
+          const lsKey = incomingLsKey || N.getScopedStorageKey('invoiceApp:incoming_project');
           if (lsKey && typeof localStorage !== 'undefined' && localStorage) {
             localStorage.removeItem(lsKey);
           }
@@ -1588,14 +1347,14 @@
       }
 
       async function persistInvoiceDraft(incomingLsKey) {
-        const payload = JSON.stringify(invoice);
+        const payload = JSON.stringify(N.invoice);
         let committedToCloud = false;
         try {
-          committedToCloud = (await storeSet('invoice:draft', payload)) === true;
+          committedToCloud = (await N.storeSet('invoice:draft', payload)) === true;
         } catch (e) {
           committedToCloud = false;
         }
-        const writtenLocally = committedToCloud || ensureLocalStoreValue('invoice:draft', payload);
+        const writtenLocally = committedToCloud || N.ensureLocalStoreValue('invoice:draft', payload);
         if (writtenLocally) {
           clearIncomingProjectStaging(incomingLsKey);
         }
@@ -1608,10 +1367,10 @@
           clearTimeout(draftSaveTimer);
           draftSaveTimer = null;
         }
-        if (!hadPendingTimer && (!isHydrated || !invoice.id || suppressDraftAutosave)) {
+        if (!hadPendingTimer && (!isHydrated || !N.invoice.id || suppressDraftAutosave)) {
           return false;
         }
-        if (!invoice.id || suppressDraftAutosave) {
+        if (!N.invoice.id || suppressDraftAutosave) {
           return false;
         }
         try {
@@ -1718,9 +1477,9 @@
             if (window.StudioDB) window.StudioDB.updateDOMStatusIndicators();
           });
           window.addEventListener('studio:remote-kv-change', async () => {
-            const s = await storeGet('settings');
+            const s = await N.storeGet('settings');
             if (s) {
-              mergeSettingsFromJson(s);
+              N.mergeSettingsFromJson(s);
               populateSettingsForm();
             }
             await updateSidebarSummary();
@@ -1736,18 +1495,18 @@
           window.addEventListener('studio:remote-client-change', async (e) => {
             const detail = e && e.detail;
             await loadSavedClients();
-            const deletedMatch = Boolean(detail && detail.eventType === 'DELETE' && detail.id && invoice.clientId === detail.id);
-            const missingAfterReload = Boolean(invoice.clientId && !savedClients.some(c => c && c.id === invoice.clientId));
+            const deletedMatch = Boolean(detail && detail.eventType === 'DELETE' && detail.id && N.invoice.clientId === detail.id);
+            const missingAfterReload = Boolean(N.invoice.clientId && !N.savedClients.some(c => c && c.id === N.invoice.clientId));
             if (deletedMatch || missingAfterReload) {
-              invoice.clientId = '';
+              N.invoice.clientId = '';
               renderPreview();
             }
-            populateClientSelect(savedClients, invoice.clientId);
+            populateClientSelect(N.savedClients, N.invoice.clientId);
           });
 
-          const savedSettings = await storeGet('settings');
+          const savedSettings = await N.storeGet('settings');
           if (savedSettings) {
-            mergeSettingsFromJson(savedSettings);
+            N.mergeSettingsFromJson(savedSettings);
           }
           populateSettingsForm();
 
@@ -1755,7 +1514,7 @@
           let incomingProject = null;
           let incomingLsKey = null;
           try {
-            incomingLsKey = getScopedStorageKey('invoiceApp:incoming_project');
+            incomingLsKey = N.getScopedStorageKey('invoiceApp:incoming_project');
             const lsRaw = (incomingLsKey && typeof localStorage !== 'undefined' && localStorage)
               ? localStorage.getItem(incomingLsKey)
               : null;
@@ -1780,59 +1539,59 @@
           } catch(e) {}
 
           if (incomingProject && typeof incomingProject === 'object') {
-            invoice.date = incomingProject.date || todayISO();
-            invoice.id = await generateInvoiceId(invoice.date);
-            invoice.clientId = incomingProject.clientId || '';
-            invoice.billName = incomingProject.clientName || incomingProject.title || '';
-            invoice.billCompany = incomingProject.company || '';
-            invoice.billPhone = incomingProject.phone || '';
-            invoice.billEmail = incomingProject.email || '';
-            invoice.project = incomingProject.projectScope || incomingProject.deliverables || incomingProject.title || '';
+            N.invoice.date = incomingProject.date || N.todayISO();
+            N.invoice.id = await N.generateInvoiceId(N.invoice.date);
+            N.invoice.clientId = incomingProject.clientId || '';
+            N.invoice.billName = incomingProject.clientName || incomingProject.title || '';
+            N.invoice.billCompany = incomingProject.company || '';
+            N.invoice.billPhone = incomingProject.phone || '';
+            N.invoice.billEmail = incomingProject.email || '';
+            N.invoice.project = incomingProject.projectScope || incomingProject.deliverables || incomingProject.title || '';
             const fee = Number(incomingProject.payment) || 0;
             const titlePart = incomingProject.title ? String(incomingProject.title) : '';
             const deliverablesPart = incomingProject.deliverables ? String(incomingProject.deliverables) : '';
             const itemDesc = (titlePart && deliverablesPart)
               ? `${titlePart} — ${deliverablesPart}`
               : (titlePart || deliverablesPart || 'Studio & Production Services');
-            invoice.items = [{
+            N.invoice.items = [{
               key: Math.random().toString(36).slice(2, 9),
               description: itemDesc,
               qty: 1,
               price: fee
             }];
-            invoice.advance = Number(incomingProject.paid) || 0;
-            invoice.discount = 0;
+            N.invoice.advance = Number(incomingProject.paid) || 0;
+            N.invoice.discount = 0;
           } else {
             incomingProject = null;
-            const draft = await storeGet('invoice:draft');
+            const draft = await N.storeGet('invoice:draft');
             let loadedDraft = false;
             if (draft) {
               try {
                 const parsedDraft = JSON.parse(draft);
                 if (parsedDraft && typeof parsedDraft === 'object') {
-                  invoice = Object.assign(invoice, parsedDraft);
-                  if (!Array.isArray(invoice.items) || !invoice.items.length) invoice.items = [newItem()];
-                  if (!invoice.date) invoice.date = todayISO();
-                  if (!String(invoice.id || '').trim()) invoice.id = await generateInvoiceId(invoice.date);
+                  N.invoice = Object.assign(N.invoice, parsedDraft);
+                  if (!Array.isArray(N.invoice.items) || !N.invoice.items.length) N.invoice.items = [N.newItem()];
+                  if (!N.invoice.date) N.invoice.date = N.todayISO();
+                  if (!String(N.invoice.id || '').trim()) N.invoice.id = await N.generateInvoiceId(N.invoice.date);
                   loadedDraft = true;
                 }
               } catch (e) { }
             }
             if (!loadedDraft) {
-              invoice.items = [newItem()];
-              invoice.date = todayISO();
-              invoice.id = await generateInvoiceId(invoice.date);
+              N.invoice.items = [N.newItem()];
+              N.invoice.date = N.todayISO();
+              N.invoice.id = await N.generateInvoiceId(N.invoice.date);
             }
           }
 
           await loadSavedClients();
-          if (incomingProject && invoice.clientId) {
-            const matchedClient = savedClients.find(c => c && c.id === invoice.clientId);
+          if (incomingProject && N.invoice.clientId) {
+            const matchedClient = N.savedClients.find(c => c && c.id === N.invoice.clientId);
             if (matchedClient) {
-              if (!incomingProject.clientName && matchedClient.name) invoice.billName = matchedClient.name;
-              if (!incomingProject.company && matchedClient.company) invoice.billCompany = matchedClient.company;
-              if (!incomingProject.phone && matchedClient.phone) invoice.billPhone = matchedClient.phone;
-              if (!incomingProject.email && matchedClient.email) invoice.billEmail = matchedClient.email;
+              if (!incomingProject.clientName && matchedClient.name) N.invoice.billName = matchedClient.name;
+              if (!incomingProject.company && matchedClient.company) N.invoice.billCompany = matchedClient.company;
+              if (!incomingProject.phone && matchedClient.phone) N.invoice.billPhone = matchedClient.phone;
+              if (!incomingProject.email && matchedClient.email) N.invoice.billEmail = matchedClient.email;
             }
           }
 
@@ -1852,10 +1611,10 @@
             }
           }
 
-          populateClientSelect(savedClients, invoice.clientId);
+          populateClientSelect(N.savedClients, N.invoice.clientId);
           applyInvoiceToForm();
-          document.getElementById('invoiceDate').value = invoice.date;
-          document.getElementById('invoiceIdInput').value = invoice.id;
+          document.getElementById('invoiceDate').value = N.invoice.date;
+          document.getElementById('invoiceIdInput').value = N.invoice.id;
 
           renderItemRows();
           renderPreview({ skipDraftSave: Boolean(incomingProject && (stagedDraftCommitted || stagedDraftWrittenLocally)) });

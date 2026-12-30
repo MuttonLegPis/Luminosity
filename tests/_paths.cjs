@@ -37,13 +37,14 @@ const paths = {
   TRACKER_MODALS_JS: path.join(LUMINOSITY_DIR, 'scripts', 'tracker', 'modals.js'),
   TRACKER_REMINDERS_JS: path.join(LUMINOSITY_DIR, 'scripts', 'tracker', 'reminders.js'),
   TRACKER_APP_JS: path.join(LUMINOSITY_DIR, 'scripts', 'tracker', 'app.js'),
+  INVOICES_STATE_JS: path.join(LUMINOSITY_DIR, 'scripts', 'invoices', 'state.js'),
   INVOICES_APP_JS: path.join(LUMINOSITY_DIR, 'scripts', 'invoices', 'app.js')
 };
 
 // Per-domain load order (D-12): today's entry files only. Later split plans add
 // entries here and every test follows automatically.
 const DB_SCRIPTS = [paths.DB_STATE_JS, paths.DB_PROJECTS_JS, paths.DB_CLIENTS_JS, paths.DB_KV_JS, paths.DB_JS];
-const INVOICES_SCRIPTS = [paths.INVOICES_APP_JS];
+const INVOICES_SCRIPTS = [paths.INVOICES_STATE_JS, paths.INVOICES_APP_JS];
 const PUSH_CLIENT_SCRIPTS = [paths.PUSH_PLATFORM_JS, paths.PUSH_SERVER_JS, paths.PUSH_SUBSCRIPTION_JS, paths.PUSH_CLIENT_JS];
 const ADMIN_SCRIPTS = [paths.ADMIN_HTML];
 
