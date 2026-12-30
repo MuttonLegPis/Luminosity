@@ -5,10 +5,13 @@
 // injection seam, so every test stubs process.env and globalThis.fetch itself
 // and restores both afterwards. Fake values only.
 
+const fs = require('node:fs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const loginHandler = require('../../api/auth/login');
+const lockout = require('../../api/_lib/lockout');
+const { SCHEMA_SQL } = require('../_paths.cjs');
 
 const TEST_USER_UUID = '11111111-2222-4333-8444-555555555555';
 const FAKE_SUPABASE_URL = 'https://fake-project.supabase.co';
@@ -605,4 +608,217 @@ test('SECR-03: 5 wrong-password attempts lock attempt 6 with 429 and Retry-After
 
   const tokenCallsAfterSixth = spy.calls.filter((c) => c.url.includes('/auth/v1/token')).length;
   assert.equal(tokenCallsAfterSixth, 5, '6th attempt must not call /auth/v1/token');
+});
+
+test('SECR-03: lock keys isolate Studio User ID and IP across distinct buckets', async (t) => {
+  const applyEnv = makeEnvManager(t);
+  const spy = createFetchSpy();
+  stubFetch(t, spy);
+  applyEnv(loginEnv({ SUPABASE_SERVICE_ROLE_KEY: FAKE_SERVICE_ROLE_KEY }));
+
+  const handleLockout = createInMemoryLockoutRouter();
+  spy.setImpl(async (url, opts, method) => {
+    const lockoutRes = handleLockout(url, opts, method);
+    if (lockoutRes) return lockoutRes;
+    if (url.includes('/auth/v1/token')) {
+      const payload = JSON.parse(opts.body);
+      if (payload.password === 'good-password') {
+        const userHandle = payload.email.split('@')[0];
+        return makeJsonResponse(200, tokenSuccess({
+          user: {
+            id: TEST_USER_UUID,
+            user_metadata: { studio_user_id: userHandle, display_name: userHandle }
+          }
+        }));
+      }
+      return makeJsonResponse(401, { error: 'invalid_grant' });
+    }
+    if (url.includes('/rest/v1/studio_profiles')) {
+      return makeJsonResponse(200, []);
+    }
+    throw new Error(`Unexpected URL: ${method} ${url}`);
+  });
+
+  const ip1 = { 'x-vercel-forwarded-for': '203.0.113.10' };
+  const ip2 = { 'x-vercel-forwarded-for': '198.51.100.7' };
+
+  for (let i = 1; i <= 5; i += 1) {
+    const res = createMockRes();
+    await loginHandler(postReq({ userId: 'maya', password: 'wrong-password' }, ip1), res);
+    assert.equal(res._status, 401);
+  }
+
+  // Attempt 6 for maya@ip1 is locked out
+  const lockedMaya = createMockRes();
+  await loginHandler(postReq({ userId: 'maya', password: 'good-password' }, ip1), lockedMaya);
+  assert.equal(lockedMaya._status, 429);
+
+  // Different Studio User ID from same IP still succeeds
+  const leoSameIp = createMockRes();
+  await loginHandler(postReq({ userId: 'leo', password: 'good-password' }, ip1), leoSameIp);
+  assert.equal(leoSameIp._status, 200);
+  assert.equal(leoSameIp._body.user.studioUserId, 'leo');
+
+  // Same Studio User ID from different IP still succeeds
+  const mayaOtherIp = createMockRes();
+  await loginHandler(postReq({ userId: 'maya', password: 'good-password' }, ip2), mayaOtherIp);
+  assert.equal(mayaOtherIp._status, 200);
+  assert.equal(mayaOtherIp._body.user.studioUserId, 'maya');
+});
+
+test('SECR-03: lockout IP extraction, lock key normalization, and error formatting', () => {
+  assert.equal(lockout.MAX_FAILED_ATTEMPTS, 5);
+  assert.equal(lockout.LOCKOUT_SECONDS, 900);
+
+  // x-vercel-forwarded-for beats spoofed x-forwarded-for and x-real-ip
+  assert.equal(
+    lockout.getClientIp({
+      headers: {
+        'X-Vercel-Forwarded-For': '203.0.113.42, 10.0.0.1',
+        'x-forwarded-for': '198.51.100.99',
+        'x-real-ip': '192.0.2.5'
+      }
+    }),
+    '203.0.113.42'
+  );
+
+  // Falls back through x-forwarded-for and x-real-ip, taking first comma-separated entry
+  assert.equal(
+    lockout.getClientIp({
+      headers: {
+        'x-forwarded-for': ' 198.51.100.12 , 10.0.0.2 ',
+        'x-real-ip': '192.0.2.5'
+      }
+    }),
+    '198.51.100.12'
+  );
+  assert.equal(
+    lockout.getClientIp({
+      headers: { 'x-real-ip': '::ffff:203.0.113.5' }
+    }),
+    '203.0.113.5'
+  );
+
+  // Strips IPv6-mapped IPv4 prefix and lowercases
+  assert.equal(
+    lockout.getClientIp({
+      headers: { 'x-vercel-forwarded-for': '::FFFF:203.0.113.5' }
+    }),
+    '203.0.113.5'
+  );
+
+  // Falls back to socket.remoteAddress, then 'unknown'
+  assert.equal(lockout.getClientIp({ socket: { remoteAddress: '::ffff:127.0.0.1' } }), '127.0.0.1');
+  assert.equal(lockout.getClientIp({}), 'unknown');
+  assert.equal(lockout.getClientIp(null), 'unknown');
+
+  // Normalizes scope + identifier casing/whitespace into login:<id>:<ip>
+  assert.equal(
+    lockout.buildLockKey(' LOGIN ', '  Maya-2  ', {
+      headers: { 'x-vercel-forwarded-for': '203.0.113.10' }
+    }),
+    'login:maya-2:203.0.113.10'
+  );
+
+  // Human-readable lockout error formatting
+  assert.equal(lockout.formatLockoutError(45), 'Too many failed attempts. Try again in 1 minute.');
+  assert.equal(lockout.formatLockoutError(900), 'Too many failed attempts. Try again in 15 minutes.');
+});
+
+test('SECR-03: expired lockout allows login and successful sign-in clears the lockout row', async (t) => {
+  const applyEnv = makeEnvManager(t);
+  const spy = createFetchSpy();
+  stubFetch(t, spy);
+  applyEnv(loginEnv({ SUPABASE_SERVICE_ROLE_KEY: FAKE_SERVICE_ROLE_KEY }));
+
+  const expiredIso = new Date(Date.now() - 1000).toISOString();
+  spy.setImpl(async (url, opts, method) => {
+    if (url.includes('/rest/v1/auth_lockouts') && method === 'GET') {
+      return makeJsonResponse(200, [{
+        failed_attempts: 5,
+        locked_until: expiredIso
+      }]);
+    }
+    if (url.includes('/rest/v1/auth_lockouts') && method === 'DELETE') {
+      return makeJsonResponse(204, null);
+    }
+    if (url.includes('/auth/v1/token')) {
+      return makeJsonResponse(200, tokenSuccess());
+    }
+    if (url.includes('/rest/v1/studio_profiles')) {
+      return makeJsonResponse(200, []);
+    }
+    throw new Error(`Unexpected URL: ${method} ${url}`);
+  });
+
+  const headers = { 'x-vercel-forwarded-for': '203.0.113.10' };
+  const res = createMockRes();
+  await loginHandler(postReq({ userId: 'maya', password: 'password123' }, headers), res);
+
+  assert.equal(res._status, 200);
+  const deleteCall = spy.calls.find((c) => c.method === 'DELETE' && c.url.includes('/rest/v1/auth_lockouts'));
+  assert.ok(deleteCall, 'expected DELETE /rest/v1/auth_lockouts on successful sign-in');
+  assert.equal(
+    deleteCall.url,
+    `${FAKE_SUPABASE_URL}/rest/v1/auth_lockouts?lock_key=eq.${encodeURIComponent('login:maya:203.0.113.10')}`
+  );
+  assert.equal(deleteCall.headers.apikey, FAKE_SERVICE_ROLE_KEY);
+  assert.equal(deleteCall.headers.Authorization, `Bearer ${FAKE_SERVICE_ROLE_KEY}`);
+});
+
+test('SECR-03: missing lockout table (PGRST205) and lockout network errors fail open', async (t) => {
+  const applyEnv = makeEnvManager(t);
+  const spy = createFetchSpy();
+  stubFetch(t, spy);
+  applyEnv(loginEnv({ SUPABASE_SERVICE_ROLE_KEY: FAKE_SERVICE_ROLE_KEY }));
+
+  const origConsoleError = console.error;
+  console.error = () => {};
+  t.after(() => { console.error = origConsoleError; });
+
+  spy.setImpl(async (url, opts, method) => {
+    if (url.includes('/rest/v1/auth_lockouts') && method === 'GET') {
+      return makeJsonResponse(404, { code: 'PGRST205', message: 'table not found' });
+    }
+    if (url.includes('/rest/v1/rpc/record_auth_failure')) {
+      throw new Error('transient network error');
+    }
+    if (url.includes('/rest/v1/auth_lockouts') && method === 'DELETE') {
+      return makeJsonResponse(404, { code: 'PGRST205', message: 'table not found' });
+    }
+    if (url.includes('/auth/v1/token')) {
+      const payload = JSON.parse(opts.body);
+      if (payload.password === 'good-password') {
+        return makeJsonResponse(200, tokenSuccess());
+      }
+      return makeJsonResponse(401, { error: 'invalid_grant' });
+    }
+    if (url.includes('/rest/v1/studio_profiles')) {
+      return makeJsonResponse(200, []);
+    }
+    throw new Error(`Unexpected URL: ${method} ${url}`);
+  });
+
+  // Valid login still returns 200
+  const okRes = createMockRes();
+  await loginHandler(postReq({ userId: 'maya', password: 'good-password' }), okRes);
+  assert.equal(okRes._status, 200);
+
+  // Invalid login still returns 401 (never 502)
+  const badRes = createMockRes();
+  await loginHandler(postReq({ userId: 'maya', password: 'wrong-password' }), badRes);
+  assert.equal(badRes._status, 401);
+});
+
+test('SECR-03: database/schema.sql Section 11 locks auth_lockouts and record_auth_failure to service_role', () => {
+  const sql = fs.readFileSync(SCHEMA_SQL, 'utf8');
+  assert.match(sql, /create table if not exists public\.auth_lockouts\s*\(/i);
+  assert.match(sql, /alter table public\.auth_lockouts enable row level security;/i);
+  assert.match(sql, /revoke all on table public\.auth_lockouts from anon, public, authenticated;/i);
+  assert.match(sql, /grant all privileges on table public\.auth_lockouts to service_role;/i);
+  assert.match(sql, /create or replace function public\.record_auth_failure\s*\(/i);
+  assert.match(sql, /set search_path = public/i);
+  assert.match(sql, /on conflict \(lock_key\) do update/i);
+  assert.match(sql, /revoke all on function public\.record_auth_failure\(text, integer, integer, integer\) from anon, public, authenticated;/i);
+  assert.match(sql, /grant execute on function public\.record_auth_failure\(text, integer, integer, integer\) to service_role;/i);
 });
