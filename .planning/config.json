@@ -7,27 +7,75 @@
     "verification": "inherit"
   },
   "model_overrides": {
+    "gsd-codebase-mapper": {
+      "opencode": "inherit",
+      "antigravity": "Gemini Helium (Low)"
+    },
+    "gsd-executor": {
+      "opencode": "inherit",
+      "antigravity": "Gemini Neon (Medium)"
+    },
+    "gsd-nyquist-auditor": {
+      "opencode": "inherit",
+      "antigravity": "Gemini Helium (Low)"
+    },
+    "gsd-verifier": {
+      "opencode": "inherit",
+      "antigravity": "Gemini Helium (Low)"
+    },
+    "gsd-doc-writer": {
+      "opencode": "inherit",
+      "antigravity": "Gemini Helium (Low)"
+    },
     "gsd-assumptions-analyzer": {
-      "antigravity": "Gemini Helium (Medium)"
+      "antigravity": "Gemini Neon (Medium)"
     },
     "gsd-advisor-researcher": {
-      "antigravity": "Gemini Helium (Medium)"
+      "antigravity": "Gemini Neon (Medium)"
+    },
+    "gsd-phase-researcher": {
+      "antigravity": "Gemini Neon (Medium)"
+    },
+    "gsd-debugger": {
+      "opencode": "inherit",
+      "antigravity": "Gemini Neon (High)"
     },
     "gsd-planner": {
+      "claude": "sonnet",
       "antigravity": "Gemini Neon (High)"
     },
     "gsd-plan-checker": {
+      "claude": "sonnet",
       "antigravity": "Gemini Neon (High)"
     },
-    "gsd-executor": {
-      "antigravity": "Gemini Neon (Medium)"
+    "gsd-roadmapper": {
+      "claude": "sonnet",
+      "antigravity": "Gemini Neon (High)"
     },
-    "gsd-verifier": {
-      "antigravity": "Gemini Neon (Low)"
+    "gsd-code-reviewer": {
+      "claude": "sonnet",
+      "antigravity": "Gemini Neon (High)"
+    },
+    "gsd-security-auditor": {
+      "claude": "sonnet",
+      "antigravity": "Gemini Neon (High)"
+    }
+  },
+  "effort": {
+    "agent_overrides": {
+      "gsd-planner": "high",
+      "gsd-plan-checker": "high",
+      "gsd-roadmapper": "high",
+      "gsd-code-reviewer": "high",
+      "gsd-security-auditor": "high"
     }
   },
   "commit_docs": true,
-  "parallelization": false,
+  "parallelization": {
+    "enabled": false,
+    "plan_level": false,
+    "task_level": false
+  },
   "search_gitignored": false,
   "brave_search": false,
   "firecrawl": false,
@@ -46,17 +94,16 @@
     "milestone_branch_template": "gsd/{milestone}-{slug}",
     "quick_branch_template": null
   },
-  
   "graphify": {
     "enabled": true
-  }
-,
+  },
   "workflow": {
     "research": false,
     "plan_check": false,
     "verifier": false,
     "nyquist_validation": false,
     "auto_advance": false,
+    "_auto_chain_active": false,
     "node_repair": true,
     "node_repair_budget": 2,
     "ui_phase": true,
@@ -82,7 +129,8 @@
     "post_planning_gaps": true,
     "security_enforcement": true,
     "security_asvs_level": 1,
-    "security_block_on": "high"
+    "security_block_on": "high",
+    "use_worktrees": false
   },
   "ship": {
     "pr_body_sections": []

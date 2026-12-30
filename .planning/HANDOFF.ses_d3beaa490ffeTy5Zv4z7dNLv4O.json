@@ -21,11 +21,6 @@
   "async_jobs": [],
   "human_actions_pending": [
     {
-      "action": "Submit the GitHub Support request",
-      "context": "D:/Codespace/Luminosity-purge-safety/github-support-request.txt -> https://support.github.com/contact (subject: 'Remove pull request refs and cached views containing sensitive data: MuttonLegPis/Luminosity'). refs/pull/1-3/head still keep pre-purge commits reachable; repo was PUBLIC at audit time. Recommend making it private until Support confirms; publish v0.1.3-alpha only after confirmation. Does NOT block resuming wave 2.",
-      "blocking": false
-    },
-    {
       "action": "Decide on safety-folder deletion",
       "context": "rm -rf D:/Codespace/Luminosity-purge-safety is the user's call, later. all-refs.bundle there is the ONLY surviving copy of pre-purge history; backups/ and backups.sha256 (5x SHA-256 verified OK) also live there.",
       "blocking": false
