@@ -91,7 +91,7 @@ Plans:
   4. Numbering continues from the highest number found in cloud or history, and saving an ID already in history produces a new one
   5. If a project cannot be staged, the user stays on the Tracker with an error; a malformed payload is reported on the invoice page
 **Notes**: Old IDs (`MON` + sequence + 2 random characters) can look identical to new ones, so the "highest number" logic must not read an old ID with the new digit positions. Current IDs start with `#` and the requirement examples do not: confirm which to keep when discussing the phase
-**Plans**: 2/3 plans executed
+**Plans**: 3/3 plans executed
 
 Plans:
 **Wave 1**
@@ -99,7 +99,7 @@ Plans:
 - [x] 12-02-PLAN.md — `MONXYYX` IDs, history-aware numbering, save never overwrites (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 12-03-PLAN.md — Visible handoff errors and the "L" logo box (wave 2)
+- [x] 12-03-PLAN.md — Visible handoff errors and the "L" logo box (wave 2)
 **UI hint**: yes
 
 ### Phase 13: Security Hardening
@@ -143,6 +143,6 @@ Plans:
 | 9. Push & KV Tech-Debt Fixes & Legacy SW Cleanup | v0.1.2 | 2/2 | Complete    | 2026-12-24 |
 | 10. Root Landing Page & Documentation Rewrite | v0.1.2 | 2/2 | Complete    | 2026-12-30 |
 | 11. Backup Purge, Test Safety Net & Module Splits | v0.1.3 | 6/6 | Complete    | 2026-12-30 |
-| 12. Invoicing Fixes | v0.1.3 | 2/3 | In Progress | - |
+| 12. Invoicing Fixes | v0.1.3 | 3/3 | In Progress | - |
 | 13. Security Hardening | v0.1.3 | 0/TBD | Not started | - |
 | 14. App-Like Mobile Redesign | v0.1.3 | 0/TBD | Not started | - |
