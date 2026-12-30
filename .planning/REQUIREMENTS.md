@@ -44,7 +44,7 @@ No build step; public globals such as `window.StudioDB` keep the same surface.
 
 ### Mobile (<= 768px, desktop unchanged)
 
-- [ ] **MOB-01**: A UI design contract with mockups is approved by the user before mobile code is written
+- [x] **MOB-01**: A UI design contract with mockups is approved by the user before mobile code is written
 - [ ] **MOB-02**: Tracker has app-like mobile layouts: bottom tab bar, card lists, full-screen forms
 - [ ] **MOB-03**: Invoice Studio has the app-like mobile layout
 - [ ] **MOB-04**: Admin and Portal have the app-like mobile layout (tab bar only where there is more than one view)
@@ -85,7 +85,7 @@ No build step; public globals such as `window.StudioDB` keep the same surface.
 | DEBT-07 | Phase 11 | Complete |
 | DEBT-08 | Phase 11 | Complete |
 | DEBT-09 | Phase 11 | Complete |
-| MOB-01 | Phase 14 | Pending |
+| MOB-01 | Phase 14 | Complete |
 | MOB-02 | Phase 14 | Pending |
 | MOB-03 | Phase 14 | Pending |
 | MOB-04 | Phase 14 | Pending |
