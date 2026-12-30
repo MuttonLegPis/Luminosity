@@ -10,7 +10,7 @@
 
 Written before the code they cover is refactored. `node --test`, `.test.cjs`, stubbed Supabase/DOM, no new dependencies, no coverage target.
 
-- [ ] **TEST-01**: Sync, pending-delete, legacy-migration and RPC-error behaviour of `db.js` is covered by characterization tests
+- [x] **TEST-01**: Sync, pending-delete, legacy-migration and RPC-error behaviour of `db.js` is covered by characterization tests
 - [ ] **TEST-02**: Invoice money math, ID generation and settings persistence are covered
 - [ ] **TEST-03**: Tracker state, render and invoice handoff are covered
 - [ ] **TEST-04**: Admin console, `api/admin/users.js` and `api/auth/*` are covered
@@ -30,7 +30,7 @@ Written before the code they cover is refactored. `node --test`, `.test.cjs`, st
 - [ ] **SECR-03**: Login and admin secret checks lock an ID + IP for 15 minutes after 5 failures, backed by a Supabase table
 - [ ] **SECR-04**: All pages run with no inline scripts and `script-src` without `'unsafe-inline'`
 - [ ] **SECR-05**: `supabase-js` is served from the app's own domain, and CDN script hosts (including the html2pdf fallback) are removed from the pages and CSP
-- [ ] **SECR-06**: A test confirms secret files stay gitignored and excluded from deploys
+- [x] **SECR-06**: A test confirms secret files stay gitignored and excluded from deploys
 
 ### Refactoring
 
@@ -40,7 +40,7 @@ No build step; public globals such as `window.StudioDB` keep the same surface.
 - [ ] **DEBT-06**: `invoices/app.js` is split by responsibility
 - [ ] **DEBT-07**: `push/client.js` is split by responsibility
 - [ ] **DEBT-08**: `admin.html` CSS and JS live in external files under `luminosity/scripts/admin/` and a stylesheet
-- [ ] **DEBT-09**: The push-only service worker contract (no fetch handler, no cache) is unchanged and locked by a test
+- [x] **DEBT-09**: The push-only service worker contract (no fetch handler, no cache) is unchanged and locked by a test
 
 ### Mobile (<= 768px, desktop unchanged)
 
@@ -65,7 +65,7 @@ No build step; public globals such as `window.StudioDB` keep the same surface.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| TEST-01 | Phase 11 | Pending |
+| TEST-01 | Phase 11 | Complete |
 | TEST-02 | Phase 11 | Pending |
 | TEST-03 | Phase 11 | Pending |
 | TEST-04 | Phase 11 | Pending |
@@ -79,12 +79,12 @@ No build step; public globals such as `window.StudioDB` keep the same surface.
 | SECR-03 | Phase 13 | Pending |
 | SECR-04 | Phase 13 | Pending |
 | SECR-05 | Phase 13 | Pending |
-| SECR-06 | Phase 11 | Pending |
+| SECR-06 | Phase 11 | Complete |
 | DEBT-05 | Phase 11 | Pending |
 | DEBT-06 | Phase 11 | Pending |
 | DEBT-07 | Phase 11 | Pending |
 | DEBT-08 | Phase 11 | Pending |
-| DEBT-09 | Phase 11 | Pending |
+| DEBT-09 | Phase 11 | Complete |
 | MOB-01 | Phase 14 | Pending |
 | MOB-02 | Phase 14 | Pending |
 | MOB-03 | Phase 14 | Pending |

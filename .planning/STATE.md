@@ -5,16 +5,16 @@ milestone_name: Hardening, Mobile Redesign & Debt Paydown
 current_phase: 11
 current_phase_name: Backup Purge, Test Safety Net & Module Splits
 status: executing
-stopped_at: Session resumed, proceeding to resume
-last_updated: "2026-12-30T00:29:29.044Z"
+stopped_at: Completed 11-02-PLAN.md
+last_updated: "2026-12-30T00:55:24.762Z"
 last_activity: 2026-12-30
-last_activity_desc: Phase 11 execution resumed (wave continue)
-state_head: 13f30d905b71b16284904798448d0e8eff4bd8d5
+last_activity_desc: Phase 11 execution started
+state_head: 60fda2ff780a489192a3fa5329fb3cdafb4ca22a
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 6
-  completed_plans: 1
+  completed_plans: 2
 ---
 
 # Project State
@@ -29,9 +29,9 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 11 (Backup Purge, Test Safety Net & Module Splits) — EXECUTING
-Plan: 2 of 6
+Plan: 3 of 6
 Status: Ready to execute
-Last activity: 2026-12-30 — Phase 11 execution resumed (wave continue)
+Last activity: 2026-12-30 — Phase 11 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -85,6 +85,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 05 P06 | 2min | 3 tasks | 7 files |
 | Phase 06 P03 | 2min | 3 tasks | 4 files |
 | Phase 11 P01 | 46min | 4 tasks | 2 files |
+| Phase 11 P02 | 25min | 3 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -102,6 +103,10 @@ Recent decisions affecting current work:
 - [Phase 11]: Force-push authorized solely by the user's own gate reply (verbatim: push); the blocking-human gate was never auto-approved
 - [Phase 11]: Built-in git filter-branch confined to the scratch repo; git-filter-repo not installed
 - [Phase 11]: GitHub Support request written outside the repo because old commit shas can still fetch the data
+- [Phase 11]: D-12 loader (tests/_paths.cjs) is the single source of truth for db/invoices/push/admin script lists; tests use readScripts/runScripts instead of per-test file reads
+- [Phase 11]: Characterization-first: db.js behaviour pinned against the unsplit file; surprising assertions carry PINNED: comments (3 in tests/core/db.test.cjs)
+- [Phase 11]: Hygiene guard asserts the ignore source via git check-ignore --no-index -v, accepting both verbose output formats
+- [Phase 11]: sw.js guard pins the exact five-listener key set and bans caches/onfetch at word boundaries
 
 ### Pending Todos
 
@@ -128,9 +133,9 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-30T00:29:35.505Z
-Stopped at: Session resumed, proceeding to /gsd-execute-phase 11 (wave 2: re-dispatch 11-02 to a fresh executor)
-Resume file: .planning/phases/11-backup-purge-test-safety-net-module-splits/.continue-here.md
+Last session: 2026-12-30T00:55:24.713Z
+Stopped at: Completed 11-02-PLAN.md
+Resume file: None
 
 ## Operator Next Steps
 
