@@ -2105,6 +2105,94 @@
   body.page-admin .toast {
     max-width: 100%;
   }
+
+  /* =========================================================================
+     STUDIO PORTAL LAUNCH SCREEN (<= 768px, D-14, D-15)
+     No tab bar; full-bleed obsidian backdrop with particle canvas preserved.
+     ========================================================================= */
+  body.page-portal .portal-wrapper {
+    min-height: 100dvh;
+    overflow-y: auto;
+    align-items: flex-start;
+    justify-content: center;
+    padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+  }
+
+  body.page-portal .login-card {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-radius: 0;
+    padding: 24px 16px;
+    max-width: 100%;
+    overflow: visible;
+    margin: auto 0;
+  }
+
+  body.page-portal .login-card::before {
+    display: none;
+  }
+
+  body.page-portal #soundToggleBtn {
+    position: fixed;
+    top: calc(16px + env(safe-area-inset-top));
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    z-index: 40;
+  }
+
+  body.page-portal .brand-badge {
+    width: 64px;
+    height: 64px;
+  }
+
+  body.page-portal .portal-title {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  body.page-portal .portal-subtitle {
+    font-family: var(--font-title);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--m-text-2);
+    margin-bottom: 12px;
+  }
+
+  body.page-portal .status-pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 32px;
+  }
+
+  body.page-portal .portal-input {
+    min-height: 48px;
+    font-size: 16px;
+    border-radius: 12px;
+  }
+
+  body.page-portal .toggle-pass-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  body.page-portal .portal-btn {
+    width: 100%;
+    min-height: 48px;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 12px;
+  }
 }
 
 @media screen and (max-width: 768px) and (prefers-reduced-motion: reduce) {

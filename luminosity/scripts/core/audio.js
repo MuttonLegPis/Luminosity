@@ -219,8 +219,14 @@
 
   function syncToggleButton(btn) {
     if (!btn || typeof btn.setAttribute !== 'function') return;
+    const isMobileViewport = typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(max-width: 768px)').matches;
     btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
-    btn.setAttribute('aria-label', enabled ? 'Mute UI sounds' : 'Enable UI sounds');
+    btn.setAttribute(
+      'aria-label',
+      isMobileViewport ? 'Toggle studio sound effects' : (enabled ? 'Mute UI sounds' : 'Enable UI sounds')
+    );
     btn.title = enabled ? 'UI Sounds: On' : 'UI Sounds: Muted';
     if (btn.classList) {
       btn.classList.toggle('is-muted', !enabled);

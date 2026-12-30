@@ -10,9 +10,15 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { MOBILE_CSS, TRACKER_HTML, INVOICES_HTML, ADMIN_HTML } = require('../_paths.cjs');
+const { MOBILE_CSS, PORTAL_HTML, TRACKER_HTML, INVOICES_HTML, ADMIN_HTML } = require('../_paths.cjs');
 
 const WIRED = [
+  {
+    name: 'luminosity/index.html',
+    htmlPath: PORTAL_HTML,
+    bodyClass: 'page-portal',
+    desktopCss: null
+  },
   {
     name: 'tracker.html',
     htmlPath: TRACKER_HTML,
@@ -149,4 +155,9 @@ test('mobile.css page-invoices rules never target inside #sheet', () => {
       }
     }
   }
+});
+
+test('luminosity/index.html (Portal) has no mobileTabBar', () => {
+  const html = fs.readFileSync(PORTAL_HTML, 'utf8');
+  assert.ok(!/id\s*=\s*["']mobileTabBar["']/i.test(html), 'Portal must not contain id="mobileTabBar"');
 });

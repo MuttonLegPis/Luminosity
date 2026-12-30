@@ -120,10 +120,12 @@
   userIdInput.addEventListener('input', clearLoginError);
   passInput.addEventListener('input', clearLoginError);
 
+  togglePassBtn.setAttribute('aria-pressed', 'false');
   togglePassBtn.addEventListener('click', function() {
     const showing = passInput.type === 'text';
     passInput.type = showing ? 'password' : 'text';
     togglePassBtn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+    togglePassBtn.setAttribute('aria-pressed', showing ? 'false' : 'true');
     togglePassBtn.title = showing ? 'Show password' : 'Hide password';
     togglePassEye.innerHTML = showing
       ? '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'
