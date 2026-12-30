@@ -781,14 +781,16 @@ test('HTML entry points link manifest/Apple icons, load push/client.js only on a
   assert.equal(portalHtml.includes('/luminosity/scripts/push/client.js'), false);
   assert.equal(portalHtml.includes('/luminosity/sw.js'), false);
 
-  // luminosity/tracker.html and luminosity/invoices.html must load push/client.js strictly before requireSession()
+  // luminosity/tracker.html and luminosity/invoices.html must load push/client.js strictly before require-session.js
   for (const [name, html] of [['luminosity/tracker.html', trackerHtml], ['luminosity/invoices.html', invoicesHtml]]) {
     const pushIdx = html.indexOf('<script src="/luminosity/scripts/push/client.js"></script>');
-    const reqIdx = html.indexOf('LuminosityAuth.requireSession()');
+    const reqIdx = html.indexOf('<script src="/luminosity/scripts/core/require-session.js"></script>');
     assert.ok(pushIdx !== -1, `${name} missing /luminosity/scripts/push/client.js script tag`);
-    assert.ok(reqIdx !== -1, `${name} missing requireSession() call`);
-    assert.ok(pushIdx < reqIdx, `${name} must load /luminosity/scripts/push/client.js before requireSession()`);
+    assert.ok(reqIdx !== -1, `${name} missing /luminosity/scripts/core/require-session.js script tag`);
+    assert.ok(pushIdx < reqIdx, `${name} must load /luminosity/scripts/push/client.js before require-session.js`);
   }
+  const requireSessionSrc = fs.readFileSync(PATHS.REQUIRE_SESSION_JS, 'utf8');
+  assert.ok(requireSessionSrc.includes('LuminosityAuth.requireSession()'), 'require-session.js must invoke LuminosityAuth.requireSession()');
 
   // Root index.html must link to /luminosity and stay isolated from Luminosity scripts, manifest, and /admin (D-05)
   assert.ok(rootIndexHtml.includes('href="/luminosity"'), 'root index.html must link to /luminosity');

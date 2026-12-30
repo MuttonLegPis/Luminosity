@@ -82,11 +82,16 @@ test('auth.js logout clears pending deep-link project ID for shared-device safet
   assert.equal(ctx.localStorage.getItem('luminosity:pending_project_id'), null);
 });
 
-test('luminosity/index.html captures pending project on pageshow and forwards on login redirect', () => {
+test('luminosity/index.html loads portal/app.js which captures pending project on pageshow and forwards on login redirect', () => {
   const html = fs.readFileSync(PATHS.PORTAL_HTML, 'utf8');
-  assert.match(html, /capturePendingProjectFromUrl\s*\(\s*\)/);
-  assert.match(html, /getPendingProjectId\s*\(\s*\)/);
-  assert.match(html, /\/luminosity\/tracker\?project=/);
+  assert.ok(
+    html.includes('<script src="/luminosity/scripts/portal/app.js"></script>'),
+    'luminosity/index.html must load /luminosity/scripts/portal/app.js'
+  );
+  const portalApp = fs.readFileSync(PATHS.PORTAL_APP_JS, 'utf8');
+  assert.match(portalApp, /capturePendingProjectFromUrl\s*\(\s*\)/);
+  assert.match(portalApp, /getPendingProjectId\s*\(\s*\)/);
+  assert.match(portalApp, /\/luminosity\/tracker\?project=/);
 });
 
 test('tracker/app.js handles deep-link consume, deleted toast, test ignore, SW message, and never dismisses reminders', async () => {
