@@ -131,7 +131,7 @@ None yet.
 ### Blockers/Concerns
 
 - [Phase 11]: History purge is complete; other clones must re-clone
-- User must re-run `database/schema.sql` on the live Supabase project — `projects.pending_date` for cross-device invoice dates (`12-USER-SETUP.md`; until then saves retry without the column and stay device-local) and the lockout table for Phase 13
+- [Phase 13]: Login-lockout table (SECR-03) is not in `database/schema.sql` yet — Phase 13 adds it, then the user re-runs the schema on the live Supabase project (`pending_date` re-run done 2026-12-30)
 - `CONCERNS.md` is stale on html2pdf (already vendored, with SRI-pinned CDN fallback) and on line counts — its pre-Phase-11 numbers (`db.js` 2103, `invoices/app.js` 1872, `push/client.js` 1390, `admin.html` 1268) no longer match the facade/helper layout
 - [Phase 13]: UI review advisories (`11-UI-REVIEW.md`, 18/24): extract the inline `style=` attributes in `invoices.html` (simplifies future CSP work; `style-src 'unsafe-inline'` removal itself stays out of scope), offline-save "Saved Locally" flash should use the `is-warning` variant, off-palette hex literals in `admin.css`/`invoices.html`
 - [Phase 13]: UI review advisories (`12-UI-REVIEW.md`, 15/24): total save failure mislabeled as success (`writeInvoiceToHistory` discards `savedLocally`; `form.js` flashes "Saved Locally" with no error notice — data-loss adjacent), 'Fraunces' declared in `invoices.css` but never loaded, off-palette hex literals (`#f5222d`, `#3d63c9`) competing with color tokens
@@ -157,5 +157,5 @@ Resume file: None
 ## Operator Next Steps
 
 - Phase 12 is complete: 3/3 plans, UAT 10/10 passed, verification passed, security gate cleared (0 open threats), UI review 15/24 (advisories only)
-- User setup pending: re-run `database/schema.sql` on the live Supabase project (`12-USER-SETUP.md`) so `pending_date` syncs across devices
+- Supabase schema re-run done (2026-12-30): `pending_date` is live; cross-device sync check optional (`12-USER-SETUP.md` verification)
 - Next: `/gsd-discuss-phase 13` or `/gsd-plan-phase 13` — Phase 13 (Security Hardening) has no CONTEXT.md yet

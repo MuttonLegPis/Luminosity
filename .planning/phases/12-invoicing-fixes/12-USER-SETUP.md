@@ -1,7 +1,7 @@
 # Phase 12: User Setup Required
 
 **Phase:** 12-invoicing-fixes
-**Status:** Incomplete
+**Status:** Complete (2026-12-30 — user confirmed `schema.sql` applied on the live Supabase project)
 **Generated:** 2026-12-30
 
 Complete this external service step so the Pending date syncs across devices. Until it is done, the app keeps working: project saves succeed without the column (they retry once without `pending_date`) and the locally recorded day survives cloud reloads and realtime updates — it just does not travel between devices.
