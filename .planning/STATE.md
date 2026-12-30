@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 12
 current_phase_name: Invoicing Fixes
 status: planning
-stopped_at: Phase 11 complete, ready to plan Phase 12
-last_updated: "2026-12-30T13:14:00Z"
+stopped_at: Phase 12 context gathered
+last_updated: "2026-12-30T08:01:00.103Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 11 complete, transitioned to Phase 12
-state_head: 48e165114e7d48cfed5817decf6b2487f7c0809e
+state_head: 79e70bc81e26e4ccaed0be6a29ec1d4ec69ec6ce
 progress:
   total_phases: 4
   completed_phases: 1
@@ -109,7 +109,7 @@ Recent decisions affecting current work:
 - [Phase 11]: Characterization-first: behaviour pinned against the unsplit files before any split; surprising assertions carry PINNED: comments; current defects (INV-01/02/05 + id-retry collision) registered for Phases 12-14 instead of fixed; assert state/payloads/calls, never whole-page HTML
 - [Phase 11]: tests/_paths.cjs (D-12) is the single source of truth for db/invoices/push/admin script lists; vm-realm objects normalized through JSON before deepStrictEqual (foreign prototypes fail strict equality)
 - [Phase 11]: Splits move code verbatim (exact line ranges with anchor + line-preservation checks) behind unchanged window surfaces; first helper creates the namespace (StudioDBInternal / InvoiceStudio / LuminosityPushInternal / LuminosityAdmin), entry files stay the public facade loaded last
-- [Phase 11]: Gated history purge: rewrite confined to a scratch repo (git-filter-repo not installed), per-ref --force-with-lease push authorized solely by the user's verbatim gate reply; GitHub Support request kept outside the repo
+- [Phase 11]: Gated history purge: rewrite confined to a scratch repo (git-filter-repo not installed), per-ref --force-with-lease push authorized solely by the user's verbatim gate reply
 
 ### Pending Todos
 
@@ -117,7 +117,7 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Phase 11]: History purge is complete, but GitHub may still serve old commits by hash until GitHub Support clears them — submit `github-support-request.txt` (kept outside the repo in `Luminosity-purge-safety/`) and confirm before `v0.1.3-alpha` is published; other clones must re-clone
+- [Phase 11]: History purge is complete; other clones must re-clone
 - [Phase 12]: Old and new invoice ID shapes are ambiguous when reading sequences; `#` prefix (keep or drop) is unconfirmed
 - [Phase 13]: User must re-run `database/schema.sql` on the live Supabase project for the lockout table
 - `CONCERNS.md` is stale on html2pdf (already vendored, with SRI-pinned CDN fallback) and on line counts — its pre-Phase-11 numbers (`db.js` 2103, `invoices/app.js` 1872, `push/client.js` 1390, `admin.html` 1268) no longer match the facade/helper layout
@@ -137,12 +137,11 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-30T13:14:00Z
-Stopped at: Phase 11 complete, ready to plan Phase 12
-Resume file: None
+Last session: 2026-12-30T08:00:59.991Z
+Stopped at: Phase 12 context gathered
+Resume file: .planning/phases/12-invoicing-fixes/12-CONTEXT.md
 
 ## Operator Next Steps
 
 - Phase 11 is complete: 6/6 plans, UAT 8/8 passed, security cleared (22/22 threats closed), UI review 18/24 (advisories only)
 - Next: `/gsd-discuss-phase 12` or `/gsd-plan-phase 12` — Phase 12 has no CONTEXT.md yet
-- Before publishing `v0.1.3-alpha`: submit the GitHub Support request and confirm the GitHub-side cleanup (see Blockers/Concerns)
