@@ -2,8 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const vm = require('node:vm');
-const { DB_SCRIPTS, runScripts } = require('../_paths.cjs');
+const { DB_SCRIPTS, runScripts, SCHEMA_SQL } = require('../_paths.cjs');
 
 const STUDIO_DB_KEYS = [
   'state', 'init', 'ensureReady', 'syncSession', 'refreshCloudStats',
@@ -358,6 +359,7 @@ test('loadProjects maps one cloud row to the app shape and caches it under the u
     expenses: 300,
     expenseItems: [],
     status: 'paid',
+    pendingDate: '',
     paymentRecords: [],
     createdAt: 1700000000000,
     updatedAt: 1700000000001
@@ -926,4 +928,192 @@ test('deleteProject with a blank id returns false before touching storage', asyn
   assert.equal(await StudioDB.deleteProject(''), false);
   assert.equal(await StudioDB.deleteProject('   '), false);
   assert.deepEqual(localStorage._dump(), {});
+});
+
+// ===========================================================================
+// INV-01 (plan 12-01, Task 2): pendingDate survives a projects table without
+// the pending_date column, and a non-empty cloud value wins over the cache.
+// ===========================================================================
+
+test('saveProject retries once without pending_date when the column is missing', async () => {
+  let upsertAttempts = 0;
+  const missingColumn = { code: 'PGRST204', message: "Could not find the 'pending_date' column of 'projects' in the schema cache" };
+  const errors = {
+    projects: {
+      get upsert() {
+        upsertAttempts += 1;
+        return upsertAttempts === 1 ? missingColumn : undefined;
+      }
+    }
+  };
+  const { StudioDB, localStorage, opLog, upsertCalls } = loadStudioDb({ errors });
+
+  const ok = await StudioDB.saveProject({ id: 'prj-retry-1', title: 'Retry Reel', pendingDate: '2026-12-01', updatedAt: 1700000300000 });
+  assert.equal(ok, true);
+  assert.equal(upsertAttempts, 2, 'the missing-column rejection must be retried exactly once');
+  assert.equal(opLog.filter(op => op.table === 'projects' && op.mode === 'upsert').length, 2);
+
+  const recorded = upsertCalls.filter(call => call.table === 'projects');
+  assert.equal(recorded.length, 1);
+  assert.ok(!('pending_date' in recorded[0].rows[0]), 'the retried upsert must not carry pending_date');
+  assert.equal(localStorage.getItem('luminosity:u:user-A:luminosity_projects_dirty'), null);
+  assert.equal(StudioDB.state.status, 'connected');
+});
+
+test('saveProjects retries once without pending_date when the column is missing', async () => {
+  let upsertAttempts = 0;
+  const missingColumn = { code: '42703', message: 'column "pending_date" of relation "projects" does not exist' };
+  const errors = {
+    projects: {
+      get upsert() {
+        upsertAttempts += 1;
+        return upsertAttempts === 1 ? missingColumn : undefined;
+      }
+    }
+  };
+  const { StudioDB, upsertCalls } = loadStudioDb({ errors });
+
+  const ok = await StudioDB.saveProjects([
+    { id: 'prj-retry-2', title: 'Retry Two', pendingDate: '2026-12-02' },
+    { id: 'prj-retry-3', title: 'Retry Three' }
+  ]);
+  assert.equal(ok, true);
+  assert.equal(upsertAttempts, 2, 'the missing-column rejection must be retried exactly once');
+
+  const recorded = upsertCalls.filter(call => call.table === 'projects');
+  assert.equal(recorded.length, 1);
+  assert.equal(recorded[0].rows.length, 2);
+  recorded[0].rows.forEach(row => assert.ok(!('pending_date' in row), 'the retried upsert must not carry pending_date'));
+});
+
+test('replaceAllProjects table fallback retries once without pending_date when the column is missing', async () => {
+  const rpcImpl = (fnName) => {
+    if (fnName === 'replace_all_projects') {
+      return { data: null, error: { code: 'PGRST202', message: 'could not find the function public.replace_all_projects' } };
+    }
+    return { data: null, error: null };
+  };
+  let upsertAttempts = 0;
+  const missingColumn = { code: 'PGRST204', message: "Could not find the 'pending_date' column of 'projects' in the schema cache" };
+  const errors = {
+    projects: {
+      get upsert() {
+        upsertAttempts += 1;
+        return upsertAttempts === 1 ? missingColumn : undefined;
+      }
+    }
+  };
+  const { StudioDB, upsertCalls } = loadStudioDb({ errors, rpcImpl });
+
+  const ok = await StudioDB.replaceAllProjects([{ id: 'prj-retry-4', title: 'Retry Four', pendingDate: '2026-12-04' }]);
+  assert.equal(ok, true);
+  assert.equal(upsertAttempts, 2, 'the missing-column rejection must be retried exactly once');
+
+  const recorded = upsertCalls.filter(call => call.table === 'projects');
+  assert.equal(recorded.length, 1);
+  assert.ok(!('pending_date' in recorded[0].rows[0]), 'the retried upsert must not carry pending_date');
+});
+
+test('an upsert error that does not name pending_date is not retried', async () => {
+  let upsertAttempts = 0;
+  const otherColumn = { code: 'PGRST204', message: "Could not find the 'client_id' column of 'projects' in the schema cache" };
+  const errors = {
+    projects: {
+      get upsert() {
+        upsertAttempts += 1;
+        return otherColumn;
+      }
+    }
+  };
+  const { StudioDB, localStorage } = loadStudioDb({ errors });
+
+  const ok = await StudioDB.saveProject({ id: 'prj-noretry-1', title: 'No Retry' });
+  assert.equal(ok, false);
+  assert.equal(upsertAttempts, 1, 'a rejection that does not name pending_date must not trigger the retry');
+  assert.equal(localStorage.getItem('luminosity:u:user-A:luminosity_projects_dirty'), '1');
+  assert.equal(StudioDB.state.status, 'error');
+});
+
+test('a cloud row without pending_date keeps the cached pendingDate through loadProjects', async () => {
+  const { StudioDB, localStorage } = loadStudioDb({
+    tables: {
+      projects: [
+        { id: 'prj-pull-missing', user_id: 'user-A', title: 'Missing Column Value', created_at: 1700000000000, updated_at: 1700000000001 },
+        { id: 'prj-pull-empty', user_id: 'user-A', title: 'Empty Column Value', pending_date: '', created_at: 1700000000000, updated_at: 1700000000002 }
+      ],
+      clients: [],
+      studio_kv: [],
+      invoices: []
+    }
+  });
+  localStorage.setItem('luminosity:u:user-A:projects-data', JSON.stringify([
+    { id: 'prj-pull-missing', title: 'Missing Column Value', pendingDate: '2026-12-01' },
+    { id: 'prj-pull-empty', title: 'Empty Column Value', pendingDate: '2026-12-02' }
+  ]));
+
+  const projects = await StudioDB.loadProjects();
+  assert.equal(projects.find(p => p.id === 'prj-pull-missing').pendingDate, '2026-12-01');
+  assert.equal(projects.find(p => p.id === 'prj-pull-empty').pendingDate, '2026-12-02');
+
+  const cached = JSON.parse(localStorage.getItem('luminosity:u:user-A:projects-data'));
+  assert.equal(cached.find(p => p.id === 'prj-pull-missing').pendingDate, '2026-12-01');
+  assert.equal(cached.find(p => p.id === 'prj-pull-empty').pendingDate, '2026-12-02');
+});
+
+test('a non-empty cloud pending_date wins over the cached pendingDate on pull', async () => {
+  const { StudioDB, localStorage } = loadStudioDb({
+    tables: {
+      projects: [
+        { id: 'prj-pull-win', user_id: 'user-A', title: 'Cloud Wins', pending_date: '2026-12-25', created_at: 1700000000000, updated_at: 1700000000001 }
+      ],
+      clients: [],
+      studio_kv: [],
+      invoices: []
+    }
+  });
+  localStorage.setItem('luminosity:u:user-A:projects-data', JSON.stringify([
+    { id: 'prj-pull-win', title: 'Cloud Wins', pendingDate: '2026-12-01' }
+  ]));
+
+  const projects = await StudioDB.loadProjects();
+  assert.equal(projects[0].pendingDate, '2026-12-25');
+});
+
+test('realtime project updates keep the cached pendingDate when the row has no pending_date', async () => {
+  const { StudioDB, channelHandlers, dispatchedEvents, localStorage } = loadStudioDb();
+  const initOk = await StudioDB.init();
+  assert.equal(initOk, true);
+
+  localStorage.setItem('luminosity:u:user-A:projects-data', JSON.stringify([
+    { id: 'prj-rt-keep', title: 'Realtime Keep', pendingDate: '2026-12-01' }
+  ]));
+
+  const handler = channelHandlers.find(h => h.type === 'postgres_changes' && h.filter && h.filter.table === 'projects');
+  assert.ok(handler, 'expected a captured projects postgres_changes handler');
+  handler.cb({
+    eventType: 'UPDATE',
+    new: { id: 'prj-rt-keep', user_id: 'user-A', title: 'Realtime Keep', updated_at: 1700000800000 }
+  });
+
+  const events = dispatchedEvents.filter(ev => ev.type === 'studio:remote-project-change');
+  assert.equal(events.length, 1);
+  assert.equal(events[0].detail.project.pendingDate, '2026-12-01');
+
+  const cached = JSON.parse(localStorage.getItem('luminosity:u:user-A:projects-data'));
+  assert.equal(cached[0].pendingDate, '2026-12-01');
+});
+
+test('database/schema.sql adds pending_date and replace_all_projects carries it', () => {
+  const sql = fs.readFileSync(SCHEMA_SQL, 'utf8');
+  assert.ok(
+    sql.includes("alter table public.projects add column if not exists pending_date text default '';"),
+    'expected the idempotent pending_date alter beside the client_id alter'
+  );
+
+  const fnStart = sql.indexOf('create or replace function public.replace_all_projects');
+  assert.ok(fnStart >= 0, 'expected replace_all_projects in schema.sql');
+  const body = sql.slice(fnStart, sql.indexOf('$$;', fnStart));
+  assert.ok(body.includes('pending_date text'), 'the recordset definition must name pending_date');
+  assert.ok(body.includes("coalesce(r.pending_date, '')"), 'the select list must carry coalesce(r.pending_date, ...)');
+  assert.ok(body.includes('pending_date = excluded.pending_date'), 'the conflict update must set pending_date');
 });
