@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#12100e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -206,6 +206,7 @@
     display: none;
   }
 </style>
+<link rel="stylesheet" href="/luminosity/styles/mobile.css">
 <script src="/luminosity/scripts/vendor/supabase.min.js"></script>
 <script src="/luminosity/scripts/core/db/state.js"></script>
 <script src="/luminosity/scripts/core/db/projects.js"></script>
@@ -213,7 +214,7 @@
 <script src="/luminosity/scripts/core/db/kv.js"></script>
 <script src="/luminosity/scripts/core/db.js"></script>
 </head>
-<body>  <!-- HEADER -->
+<body class="page-tracker">  <!-- HEADER -->
   <header class="header">
     <div class="header-inner">
       <div class="brand">
@@ -988,6 +989,26 @@
   <!-- TOAST CONTAINER -->
   <div class="toast-container" id="toastContainer"></div>
 
+  <!-- MOBILE BOTTOM TAB BAR (<= 768px) -->
+  <nav class="m-only m-tabbar" id="mobileTabBar" role="tablist" aria-label="Tracker views">
+    <button type="button" class="m-tab active" role="tab" aria-selected="true" data-mobile-tab="projects">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      <span>Projects</span>
+    </button>
+    <button type="button" class="m-tab" role="tab" aria-selected="false" data-mobile-tab="clients">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span>Clients</span>
+    </button>
+    <button type="button" class="m-tab" role="tab" aria-selected="false" data-mobile-tab="analytics">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+      <span>Analytics</span>
+    </button>
+    <button type="button" class="m-tab" role="tab" aria-selected="false" data-mobile-tab="invoices">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+      <span>Invoices</span>
+    </button>
+  </nav>
+
   <script src="/luminosity/scripts/tracker/state.js"></script>
   <script src="/luminosity/scripts/tracker/render.js"></script>
   <script src="/luminosity/scripts/tracker/modals.js"></script>
@@ -996,5 +1017,6 @@
   <script src="/luminosity/scripts/tracker/reminders.js"></script>
   <script src="/luminosity/scripts/tracker/io.js"></script>
   <script src="/luminosity/scripts/tracker/app.js"></script>
+  <script src="/luminosity/scripts/tracker/mobile.js"></script>
 </body>
 </html>

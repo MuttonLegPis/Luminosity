@@ -178,6 +178,14 @@
     return dom;
   }
 
+  function isMobile() {
+    return Boolean(
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(max-width: 768px)').matches
+    );
+  }
+
   function getDefaultViewForOrientation() {
     if (typeof document === 'undefined' && typeof window.innerHeight === 'undefined') {
       return 'table';
@@ -912,6 +920,7 @@
     dom,
     initDom,
     state,
+    isMobile,
     getDefaultViewForOrientation,
     getPersistedTrackerView,
     persistActiveView,

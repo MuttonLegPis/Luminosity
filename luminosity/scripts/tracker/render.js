@@ -432,10 +432,17 @@
     if (btn) btn.setAttribute('aria-expanded', 'false');
   }
 
+  function getEffectiveView() {
+    const mobile = typeof T.isMobile === 'function' && T.isMobile();
+    if (mobile && state.currentView === 'table') return 'grid';
+    return state.currentView;
+  }
+
   function syncActiveViewUI() {
-    const isStats = state.currentView === 'stats';
-    const isClients = state.currentView === 'clients';
-    const activeListMode = (isStats || isClients) ? state.lastListView : state.currentView;
+    const effectiveView = getEffectiveView();
+    const isStats = effectiveView === 'stats';
+    const isClients = effectiveView === 'clients';
+    const activeListMode = (isStats || isClients) ? state.lastListView : effectiveView;
     const toggleBtn = $('#viewToggleBtn');
     const toggleIcon = $('#viewToggleIcon');
     const toggleLabel = $('#viewToggleLabel');
@@ -471,19 +478,20 @@
     if (projectSearchWrapper) projectSearchWrapper.style.display = isClients ? 'none' : '';
 
     $$('.view-panel').forEach(p => p.classList.remove('active'));
-    const ap = $('#' + state.currentView + 'View');
+    const ap = $('#' + effectiveView + 'View');
     if (ap) ap.classList.add('active');
   }
 
   function renderAll() {
     const list = getFilteredProjects();
-    if (state.currentView === 'table') {
+    const effectiveView = getEffectiveView();
+    if (effectiveView === 'table') {
       renderTable(list);
-    } else if (state.currentView === 'grid') {
+    } else if (effectiveView === 'grid') {
       renderGrid(list);
-    } else if (state.currentView === 'stats') {
+    } else if (effectiveView === 'stats') {
       renderStats(list);
-    } else if (state.currentView === 'clients' && T.clients && typeof T.clients.renderClients === 'function') {
+    } else if (effectiveView === 'clients' && T.clients && typeof T.clients.renderClients === 'function') {
       T.clients.renderClients();
     }
     updateHeaderBadge();
@@ -496,6 +504,9 @@
 
     if (dom.searchClearBtn && dom.searchInput) {
       dom.searchClearBtn.style.display = dom.searchInput.value ? 'block' : 'none';
+    }
+    if (T.mobile && typeof T.mobile.sync === 'function') {
+      T.mobile.sync();
     }
   }
 

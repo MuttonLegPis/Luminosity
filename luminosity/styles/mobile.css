@@ -1,0 +1,104 @@
+/* ============================================================================
+   Luminosity — Shared Mobile App Chrome & Layout (<= 768px, screen only)
+   Desktop (> 768px, including 769px-900px) and print/PDF output are untouched.
+   ============================================================================ */
+
+.m-only {
+  display: none;
+}
+
+@media screen and (max-width: 768px) {
+  body {
+    --m-bg: #12100e;
+    --m-surface: #1c1a17;
+    --m-elevated: #252220;
+    --m-accent: #d9a463;
+    --m-accent-dim: rgba(217, 164, 99, 0.14);
+    --m-text: #f5f2eb;
+    --m-text-2: #a39c8d;
+    --m-text-3: #7a7568;
+    --m-line: rgba(221, 215, 201, 0.12);
+    --m-line-strong: #4a453d;
+    --m-danger: #c0554a;
+  }
+
+  body.page-tracker {
+    --m-bg: #141210;
+    padding-bottom: calc(144px + env(safe-area-inset-bottom));
+  }
+
+  .m-only {
+    display: flex;
+  }
+
+  /* ---- SHARED BOTTOM TAB BAR (z: 60) ---- */
+  .m-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    height: calc(64px + env(safe-area-inset-bottom));
+    padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    gap: 4px;
+    background: rgba(20, 18, 16, 0.88);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border-top: 1px solid var(--m-line);
+  }
+
+  .m-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 48px;
+    padding: 6px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    color: var(--m-text-2);
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.33;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .m-tab svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+
+  .m-tab.active,
+  .m-tab[aria-selected="true"] {
+    color: var(--m-accent);
+    background: var(--m-accent-dim);
+    border-color: rgba(217, 164, 99, 0.35);
+  }
+
+  /* ---- TRACKER DESKTOP CONTROLS HIDDEN ON MOBILE ---- */
+  body.page-tracker #viewToggleBtn,
+  body.page-tracker #analyticsBtn,
+  body.page-tracker #viewClientsBtn,
+  body.page-tracker #mobileInvoiceNavBtn,
+  body.page-tracker .right-edge-strip {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 768px) and (prefers-reduced-motion: reduce) {
+  .m-tab {
+    transition: none;
+  }
+}
