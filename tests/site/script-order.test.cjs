@@ -8,6 +8,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -18,6 +19,11 @@ const {
   TRACKER_HTML,
   INVOICES_HTML,
   ADMIN_HTML,
+  VERCEL_JSON,
+  CLEAR_SESSION_JS,
+  REQUIRE_SESSION_JS,
+  PORTAL_APP_JS,
+  SUPABASE_VENDOR_JS,
   PUSH_CLIENT_SCRIPTS,
   DB_SCRIPTS,
   INVOICES_SCRIPTS,
@@ -162,4 +168,77 @@ test('every local script src and stylesheet href in the five pages resolves to a
   for (const htmlPath of [ROOT_INDEX_HTML, PORTAL_HTML, TRACKER_HTML, INVOICES_HTML, ADMIN_HTML]) {
     assertLocalAssetsResolve(htmlPath, fs.readFileSync(htmlPath, 'utf8'));
   }
+});
+
+test('SECR-04/SECR-05: all five HTML pages have zero inline scripts, zero inline event handlers, and zero CDN/external script sources', () => {
+  const pages = [ROOT_INDEX_HTML, PORTAL_HTML, TRACKER_HTML, INVOICES_HTML, ADMIN_HTML];
+  const fullScriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+
+  for (const htmlPath of pages) {
+    const html = fs.readFileSync(htmlPath, 'utf8');
+
+    let match;
+    fullScriptRe.lastIndex = 0;
+    while ((match = fullScriptRe.exec(html)) !== null) {
+      const attrs = match[1];
+      const body = match[2];
+      assert.ok(/\bsrc\s*=/i.test(attrs), `${htmlPath}: found inline <script> without src`);
+      assert.equal(body.trim(), '', `${htmlPath}: <script> with src must have an empty body`);
+    }
+
+    for (const tag of scriptTags(html)) {
+      assert.ok(
+        tag.url.startsWith('/') && !tag.url.startsWith('//'),
+        `${htmlPath}: script src must be root-absolute self-hosted, found: ${tag.url}`
+      );
+    }
+
+    assert.ok(!/\son[a-z]+\s*=/i.test(html), `${htmlPath}: must not contain inline on*= event handler attributes`);
+    assert.ok(!/cdn\.jsdelivr\.net/i.test(html), `${htmlPath}: must not reference cdn.jsdelivr.net`);
+    assert.ok(!/cdnjs\.cloudflare\.com/i.test(html), `${htmlPath}: must not reference cdnjs.cloudflare.com`);
+  }
+});
+
+test('SECR-05: vendored supabase.min.js matches pinned SHA-384 and vendored html2pdf.bundle.min.js and externalized scripts exist', () => {
+  const expectedSha384 = 'V+KTTH5qFQ2FKXkwDJbJkd5KhuoOBeWMCGwL6IS/ahG129RyLqS6OGJVfo2DPCyJ';
+  assert.ok(fs.existsSync(SUPABASE_VENDOR_JS), 'luminosity/scripts/vendor/supabase.min.js must exist');
+  const actualSha384 = crypto.createHash('sha384').update(fs.readFileSync(SUPABASE_VENDOR_JS)).digest('base64');
+  assert.equal(actualSha384, expectedSha384, 'supabase.min.js SHA-384 must match pinned @supabase/supabase-js@2.120.1 UMD bundle');
+
+  const html2pdfPath = path.join(ROOT, 'luminosity', 'scripts', 'vendor', 'html2pdf.bundle.min.js');
+  assert.ok(fs.existsSync(html2pdfPath), 'luminosity/scripts/vendor/html2pdf.bundle.min.js must exist');
+  assert.ok(fs.statSync(html2pdfPath).size > 0, 'html2pdf.bundle.min.js must be non-empty');
+
+  for (const scriptPath of [CLEAR_SESSION_JS, REQUIRE_SESSION_JS, PORTAL_APP_JS]) {
+    assert.ok(fs.existsSync(scriptPath), `${scriptPath} must exist`);
+  }
+});
+
+test('SECR-04/SECR-05: vercel.json enforces script-src \'self\' without unsafe-inline or CDN script hosts while keeping style-src and worker-src intact', () => {
+  const vercelConfig = JSON.parse(fs.readFileSync(VERCEL_JSON, 'utf8'));
+  const globalRule = (vercelConfig.headers || []).find((rule) => rule.source === '/(.*)');
+  assert.ok(globalRule, 'vercel.json must define a /(.*) headers rule');
+
+  const cspHeader = (globalRule.headers || []).find(
+    (h) => String(h.key || '').toLowerCase() === 'content-security-policy'
+  );
+  assert.ok(cspHeader && cspHeader.value, 'vercel.json /(.*) rule must define Content-Security-Policy');
+
+  const directives = cspHeader.value
+    .split(';')
+    .map((d) => d.trim())
+    .filter(Boolean);
+
+  const scriptSrc = directives.find((d) => d.startsWith('script-src '));
+  assert.equal(scriptSrc, "script-src 'self'", 'script-src must be strictly script-src \'self\'');
+
+  const styleSrc = directives.find((d) => d.startsWith('style-src '));
+  assert.equal(
+    styleSrc,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    'style-src must remain intact with self, unsafe-inline, and Google Fonts'
+  );
+
+  const workerSrc = directives.find((d) => d.startsWith('worker-src '));
+  assert.equal(workerSrc, "worker-src 'self' blob:", 'worker-src must remain intact with self and blob:');
 });
