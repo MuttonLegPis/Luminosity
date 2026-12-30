@@ -20,6 +20,8 @@ Out of scope (locked by `REQUIREMENTS.md`): configurable invoice ID patterns, re
 - **D-02:** Always regenerate the invoice ID on save if the current ID already exists in `invoice-history` — saving never overwrites an existing history entry (every save produces a distinct ID).
 - **D-03:** When an ID is regenerated on save due to a history collision, update the invoice state, form input (`#invoiceIdInput`), and preview (`#metaId`, `#chipId`) to the new ID automatically and show the new ID in the save confirmation (e.g., `"Saved as #DEC4085"`).
 
+- **D-11:** (refines D-02, decided during planning) "Print" and "Export PDF" do not create a new ID or history entry when the invoice is identical to its saved copy in history; they print under the same ID. If it was edited, it saves under a new ID as in D-02/D-03. The "Save" button follows D-02 unchanged.
+
 ### Pending-Day Recording
 - **D-04:** Stamp today's date (`YYYY-MM-DD`) as the project's Pending date both when a brand-new project is created with status `pending` AND whenever an existing project's status transitions into `pending` (re-entering `pending` records the new day).
 - **D-05:** Preserve the recorded Pending date when a project moves out of `pending` (e.g., to `completed`) so clicking "Official Invoice" on a completed project still dates the invoice to the day it last became Pending; projects without a recorded Pending date continue falling back to `startDate`.

@@ -91,7 +91,15 @@ Plans:
   4. Numbering continues from the highest number found in cloud or history, and saving an ID already in history produces a new one
   5. If a project cannot be staged, the user stays on the Tracker with an error; a malformed payload is reported on the invoice page
 **Notes**: Old IDs (`MON` + sequence + 2 random characters) can look identical to new ones, so the "highest number" logic must not read an old ID with the new digit positions. Current IDs start with `#` and the requirement examples do not: confirm which to keep when discussing the phase
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+**Wave 1**
+- [ ] 12-01-PLAN.md — Pending-day invoice date, stored in Supabase with a missing-column fallback (wave 1)
+- [ ] 12-02-PLAN.md — `MONXYYX` IDs, history-aware numbering, save never overwrites (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 12-03-PLAN.md — Visible handoff errors and the "L" logo box (wave 2)
 **UI hint**: yes
 
 ### Phase 13: Security Hardening
