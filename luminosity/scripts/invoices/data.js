@@ -338,28 +338,39 @@
         const filtered = filterAndSortIndex(index);
         const tbody = document.getElementById('dbTableBody');
 
+        const mobile = typeof N.isMobile === 'function' && N.isMobile();
+
         if (!filtered.length) {
           if (index.length) {
             tbody.innerHTML = '<tr><td colspan="6" class="db-empty">No invoices match your search.</td></tr>';
           } else {
-            tbody.innerHTML = '<tr><td colspan="6" class="db-empty"><div class="db-empty-title">No saved invoices yet</div><div class="db-empty-body">Use the Controls panel to create and save your first invoice for PDF export or CSV reporting.</div></td></tr>';
+            const emptyBody = mobile
+              ? 'Open the Edit tab and tap Save Invoice to store your first invoice.'
+              : 'Use the Controls panel to create and save your first invoice for PDF export or CSV reporting.';
+            tbody.innerHTML = `<tr><td colspan="6" class="db-empty"><div class="db-empty-title">No saved invoices yet</div><div class="db-empty-body">${emptyBody}</div></td></tr>`;
           }
         } else {
-          tbody.innerHTML = filtered.map(item => `
+          const loadLabel = mobile ? 'Load Invoice' : 'Load';
+          const delLabel = mobile ? 'Delete Invoice' : 'Delete';
+          tbody.innerHTML = filtered.map(item => {
+            const safeId = N.escapeHtml(item.id);
+            return `
         <tr>
-          <td class="db-id">#${N.escapeHtml(item.id)}</td>
-          <td>${N.escapeHtml(item.dateDisplay)}</td>
-          <td>${N.escapeHtml(item.billName)}</td>
+          <td class="db-id">#${safeId}</td>
+          <td class="db-date">${N.escapeHtml(item.dateDisplay)}</td>
+          <td class="db-client">${N.escapeHtml(item.billName)}</td>
           <td class="db-project">${N.escapeHtml(item.project)}</td>
-          <td class="num-col">${N.escapeHtml(N.formatCurrency(item.total))}</td>
+          <td class="num-col db-total">${N.escapeHtml(N.formatCurrency(item.total))}</td>
           <td class="db-actions">
-            <button class="db-link" data-load="${N.escapeHtml(item.id)}">Load</button>
-            <button class="db-link" data-dup="${N.escapeHtml(item.id)}">Duplicate</button>
-            <button class="db-link" data-export="${N.escapeHtml(item.id)}">Export PDF</button>
-            <button class="db-link db-link-danger" data-del="${N.escapeHtml(item.id)}">Delete</button>
+            <button class="db-link" data-load="${safeId}">${loadLabel}</button>
+            <button class="db-link" data-dup="${safeId}">Duplicate</button>
+            <button class="db-link" data-export="${safeId}">Export PDF</button>
+            <button class="db-link db-link-danger" data-del="${safeId}">${delLabel}</button>
+            <button type="button" class="db-link m-only m-row-more-btn" data-more="${safeId}" aria-label="More actions for invoice #${safeId}">&#8943;</button>
           </td>
         </tr>
-      `).join('');
+      `;
+          }).join('');
         }
 
         const total = index.reduce((s, it) => s + (Number(it.total) || 0), 0);
@@ -405,7 +416,13 @@
       }
 
       async function deleteInvoiceById(id) {
-        if (!confirm(`Delete invoice #${id}? It will be removed from your saved invoice register. This action cannot be undone.`)) return;
+        let confirmed = false;
+        if (typeof N.isMobile === 'function' && N.isMobile() && typeof N.confirmDelete === 'function') {
+          confirmed = await N.confirmDelete(id);
+        } else {
+          confirmed = confirm(`Delete invoice #${id}? It will be removed from your saved invoice register. This action cannot be undone.`);
+        }
+        if (!confirmed) return;
         let index = await getHistoryIndex();
         index = index.filter(x => x.id !== id);
         await N.storeSet('invoice-history', JSON.stringify(index));

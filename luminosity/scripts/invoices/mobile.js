@@ -9,6 +9,77 @@
   if (!N || typeof window.matchMedia !== 'function') return;
 
   const OFFLINE_CLOUD_MSG = 'Offline — changes saved locally. Reconnect to sync with cloud.';
+  let activeRowId = '';
+  const fallbackSheetCallbacks = new WeakMap();
+
+  function openSheet(sheetEl, options) {
+    if (!sheetEl) return;
+    const opts = options || {};
+    if (window.LuminosityMobileSheet && typeof window.LuminosityMobileSheet.open === 'function') {
+      window.LuminosityMobileSheet.open(sheetEl, opts);
+      return;
+    }
+    if (typeof opts.onClose === 'function') {
+      fallbackSheetCallbacks.set(sheetEl, opts.onClose);
+    }
+    sheetEl.hidden = false;
+  }
+
+  function closeSheet(sheetEl) {
+    if (!sheetEl) return;
+    if (window.LuminosityMobileSheet && typeof window.LuminosityMobileSheet.close === 'function') {
+      window.LuminosityMobileSheet.close(sheetEl);
+      return;
+    }
+    if (sheetEl.hidden) return;
+    sheetEl.hidden = true;
+    const cb = fallbackSheetCallbacks.get(sheetEl);
+    if (cb) {
+      fallbackSheetCallbacks.delete(sheetEl);
+      cb();
+    }
+  }
+
+  function confirmDelete(id) {
+    const sheet = document.getElementById('mobileConfirmSheet');
+    const msgEl = document.getElementById('mobileConfirmMsg');
+    const keepBtn = document.getElementById('mobileConfirmKeepBtn');
+    const deleteBtn = document.getElementById('mobileConfirmDeleteBtn');
+    if (!sheet || !keepBtn || !deleteBtn) return Promise.resolve(false);
+
+    if (msgEl) {
+      msgEl.textContent = `Delete invoice #${id} from saved history?`;
+    }
+
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        keepBtn.removeEventListener('click', onKeep);
+        deleteBtn.removeEventListener('click', onDelete);
+        closeSheet(sheet);
+        resolve(result);
+      };
+      const onKeep = () => finish(false);
+      const onDelete = () => finish(true);
+
+      keepBtn.addEventListener('click', onKeep);
+      deleteBtn.addEventListener('click', onDelete);
+      openSheet(sheet, { onClose: () => finish(false) });
+    });
+  }
+
+  function findRowActionButton(attrName, id) {
+    const tbody = document.getElementById('dbTableBody');
+    if (!tbody || typeof tbody.querySelectorAll !== 'function') return null;
+    const buttons = tbody.querySelectorAll(`[data-${attrName}]`);
+    for (let i = 0; i < buttons.length; i++) {
+      const btn = buttons[i];
+      if (btn && btn.dataset && btn.dataset[attrName] === id) return btn;
+    }
+    return null;
+  }
 
   function deriveMobileTab() {
     const active = N.activeTab || 'invoice';
@@ -185,6 +256,80 @@
     observeButtonMirror('btnSaveInvoice', 'mobileSaveBtn', 'Save Invoice');
     observeButtonMirror('btnExportPdf', 'mobileExportBtn', 'Export PDF', { disableWhile: 'Generating...' });
 
+    if (typeof window.MutationObserver === 'function') {
+      const csvBtn = document.getElementById('btnExportCsv');
+      if (csvBtn) {
+        const origCsvLabel = String(csvBtn.textContent || '').trim();
+        const csvObserver = new window.MutationObserver(() => {
+          const next = String(csvBtn.textContent || '').trim();
+          if (next && next !== origCsvLabel && typeof N.showInvoiceNotice === 'function') {
+            N.showInvoiceNotice(next, next === 'No invoices' ? 'warning' : 'info');
+          }
+        });
+        csvObserver.observe(csvBtn, { childList: true, characterData: true, subtree: true });
+      }
+    }
+
+    const savedMoreBtn = document.getElementById('mobileSavedMoreBtn');
+    const savedSheet = document.getElementById('mobileSavedSheet');
+    if (savedMoreBtn && savedSheet && typeof savedMoreBtn.addEventListener === 'function') {
+      savedMoreBtn.addEventListener('click', () => openSheet(savedSheet, { opener: savedMoreBtn }));
+    }
+
+    const bindSheetAction = (btnId, sheetEl, targetId) => {
+      const btn = document.getElementById(btnId);
+      if (!btn || typeof btn.addEventListener !== 'function') return;
+      btn.addEventListener('click', () => {
+        closeSheet(sheetEl);
+        const target = document.getElementById(targetId);
+        if (target && typeof target.click === 'function') target.click();
+      });
+    };
+    bindSheetAction('mobileSavedCsvBtn', savedSheet, 'btnExportCsv');
+    bindSheetAction('mobileSavedBackupBtn', savedSheet, 'btnExportBackup');
+    bindSheetAction('mobileSavedRestoreBtn', savedSheet, 'backupFileInput');
+
+    const tbody = document.getElementById('dbTableBody');
+    const rowSheet = document.getElementById('mobileRowSheet');
+    if (tbody && rowSheet && typeof tbody.addEventListener === 'function') {
+      tbody.addEventListener('click', (e) => {
+        const target = e && e.target;
+        const moreBtn = target && typeof target.closest === 'function'
+          ? target.closest('[data-more]')
+          : (target && target.dataset && target.dataset.more !== undefined ? target : null);
+        if (!moreBtn || !moreBtn.dataset) return;
+        activeRowId = String(moreBtn.dataset.more || '');
+        const titleEl = document.getElementById('mobileRowSheetTitle');
+        if (titleEl) {
+          titleEl.textContent = activeRowId ? `Invoice #${activeRowId}` : 'Invoice Actions';
+        }
+        openSheet(rowSheet, { opener: moreBtn });
+      });
+    }
+
+    const rowDupBtn = document.getElementById('mobileRowDupBtn');
+    if (rowDupBtn && typeof rowDupBtn.addEventListener === 'function') {
+      rowDupBtn.addEventListener('click', () => {
+        const id = activeRowId;
+        closeSheet(rowSheet);
+        const btn = findRowActionButton('dup', id);
+        if (btn && typeof btn.click === 'function') btn.click();
+      });
+    }
+
+    const rowExportBtn = document.getElementById('mobileRowExportBtn');
+    if (rowExportBtn && typeof rowExportBtn.addEventListener === 'function') {
+      rowExportBtn.addEventListener('click', () => {
+        const id = activeRowId;
+        closeSheet(rowSheet);
+        if (typeof N.showInvoiceNotice === 'function') {
+          N.showInvoiceNotice('Generating PDF...', 'info');
+        }
+        const btn = findRowActionButton('export', id);
+        if (btn && typeof btn.click === 'function') btn.click();
+      });
+    }
+
     const cloudBtn = document.getElementById('mobileCloudBtn');
     if (cloudBtn && typeof cloudBtn.addEventListener === 'function') {
       cloudBtn.addEventListener('click', handleCloudTap);
@@ -199,6 +344,12 @@
       const onChange = () => {
         syncMobileTabs();
         updateCloudAccessibility();
+        const dbStage = document.getElementById('stageDatabaseView');
+        const isDbShown = N.activeTab === 'database' ||
+          (dbStage && dbStage.style && dbStage.style.display === 'block');
+        if (isDbShown && typeof N.renderDatabaseView === 'function') {
+          N.renderDatabaseView();
+        }
       };
       if (typeof mql.addEventListener === 'function') {
         mql.addEventListener('change', onChange);
@@ -213,6 +364,7 @@
 
   N.showMobileTab = showMobileTab;
   N.syncMobileTabs = syncMobileTabs;
+  N.confirmDelete = confirmDelete;
 
   bindMobileChrome();
 })(window);

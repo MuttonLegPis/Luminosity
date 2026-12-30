@@ -1466,6 +1466,257 @@
     font-size: 16px;
     font-weight: 700;
   }
+
+  /* ---- SAVED INVOICE CARDS & MENUS (D-11) ---- */
+  body.page-invoices .db-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  body.page-invoices #dbSearch {
+    flex: 1 1 100%;
+    min-height: 48px;
+    font-size: 16px;
+    border-radius: 12px;
+  }
+
+  body.page-invoices .db-summary {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  body.page-invoices .db-table-wrap {
+    overflow-x: visible;
+    max-width: 100%;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+
+  body.page-invoices #dbTable,
+  body.page-invoices #dbTable thead,
+  body.page-invoices #dbTable tbody {
+    display: block;
+    width: 100%;
+  }
+
+  body.page-invoices #dbTable thead tr {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 0 0 12px;
+    scrollbar-width: none;
+    background: transparent;
+    border: none;
+  }
+
+  body.page-invoices #dbTable thead tr::-webkit-scrollbar {
+    display: none;
+  }
+
+  body.page-invoices #dbTable thead th {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 8px 12px;
+    display: inline-flex;
+    align-items: center;
+    border-radius: 9999px;
+    background: var(--m-surface);
+    border: 1px solid var(--m-line);
+    color: var(--m-text-2);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  body.page-invoices #dbTable thead th:last-child {
+    display: none;
+  }
+
+  body.page-invoices #dbTable thead th.sort-active-asc,
+  body.page-invoices #dbTable thead th.sort-active-desc {
+    color: var(--m-accent);
+    border-color: rgba(217, 164, 99, 0.45);
+    background: var(--m-accent-dim);
+  }
+
+  body.page-invoices #dbTable tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  body.page-invoices #dbTable tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "id total"
+      "client client"
+      "project project"
+      "date date"
+      "actions actions";
+    gap: 6px 12px;
+    padding: 16px;
+    background: var(--m-surface);
+    border: 1px solid var(--m-line);
+    border-radius: 12px;
+  }
+
+  body.page-invoices #dbTable tbody td {
+    display: block;
+    padding: 0;
+    border: none;
+    background: transparent;
+    text-align: left;
+  }
+
+  body.page-invoices #dbTable tbody td.db-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 32px 16px;
+  }
+
+  body.page-invoices #dbTable tbody td.db-id {
+    grid-area: id;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--m-text);
+    overflow-wrap: anywhere;
+  }
+
+  body.page-invoices #dbTable tbody td.db-total {
+    grid-area: total;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    color: var(--m-accent);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  body.page-invoices #dbTable tbody td.db-client {
+    grid-area: client;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--m-text);
+    overflow-wrap: anywhere;
+  }
+
+  body.page-invoices #dbTable tbody td.db-project {
+    grid-area: project;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--m-text-2);
+    overflow-wrap: anywhere;
+  }
+
+  body.page-invoices #dbTable tbody td.db-date {
+    grid-area: date;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.33;
+    color: var(--m-text-3);
+  }
+
+  body.page-invoices #dbTable tbody td.db-actions {
+    grid-area: actions;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  body.page-invoices #dbTable tbody td.db-actions [data-dup],
+  body.page-invoices #dbTable tbody td.db-actions [data-export] {
+    display: none;
+  }
+
+  body.page-invoices #dbTable tbody td.db-actions [data-load],
+  body.page-invoices #dbTable tbody td.db-actions [data-del] {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--m-elevated);
+    border: 1px solid var(--m-line-strong);
+    color: var(--m-text);
+    font-size: 13px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  body.page-invoices #dbTable tbody td.db-actions [data-del] {
+    color: var(--m-danger);
+    border-color: rgba(192, 85, 74, 0.45);
+    background: rgba(192, 85, 74, 0.1);
+  }
+
+  body.page-invoices #dbTable tbody td.db-actions .m-row-more-btn {
+    flex: 0 0 44px;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 10px;
+    background: var(--m-elevated);
+    border: 1px solid var(--m-line);
+    color: var(--m-text);
+    font-size: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .m-sheet-msg {
+    margin: 8px 0 16px;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--m-text-2);
+    overflow-wrap: anywhere;
+  }
+
+  .m-sheet-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .m-sheet-actions .m-action-btn {
+    flex: 1 1 0;
+    min-height: 48px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid var(--m-line-strong);
+    background: var(--m-elevated);
+    color: var(--m-text);
+  }
+
+  .m-sheet-actions .m-action-danger {
+    background: var(--m-danger);
+    border-color: transparent;
+    color: #fff;
+  }
 }
 
 @media screen and (max-width: 768px) and (prefers-reduced-motion: reduce) {

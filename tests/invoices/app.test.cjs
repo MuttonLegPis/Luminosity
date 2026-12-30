@@ -1449,3 +1449,100 @@ test('D-10: mobile action bar visibility tracks edit, preview, saved and default
   h.window.InvoiceStudio.showMobileTab('defaults');
   assert.equal(h.el('mobileActionBar').hidden, true);
 });
+
+test('D-11: mobile delete uses #mobileConfirmSheet without native confirm; Keep preserves and Delete removes', async () => {
+  const h = createInvoiceHarness({ mobile: true });
+  await h.waitForHydration();
+  await h.drain();
+
+  setField(h, 'billName', 'Mobile Client');
+  h.el('mobileSaveBtn').click();
+  await h.drain();
+  const id = h.kvJson('invoice-history')[0].id;
+
+  h.window.InvoiceStudio.showMobileTab('saved');
+  await h.drain();
+
+  const delBtn = h.el('dbTableBody').querySelectorAll('[data-del]')[0];
+  assert.ok(delBtn, 'delete button rendered');
+  assert.equal(h.confirms.length, 0);
+
+  // First tap: Keep Invoice leaves the invoice in history.
+  delBtn.click();
+  await h.drain(5);
+  assert.equal(h.confirms.length, 0, 'native confirm is not called on mobile');
+  assert.equal(h.el('mobileConfirmSheet').hidden, false, 'confirm sheet opened');
+  assert.equal(h.el('mobileConfirmMsg').textContent, `Delete invoice #${id} from saved history?`);
+  h.el('mobileConfirmKeepBtn').click();
+  await h.drain();
+  assert.equal(h.el('mobileConfirmSheet').hidden, true, 'confirm sheet closed');
+  assert.equal(h.kvJson('invoice-history').length, 1, 'Keep Invoice preserves the invoice');
+
+  // Second tap: Delete Invoice removes the invoice.
+  const delBtn2 = h.el('dbTableBody').querySelectorAll('[data-del]')[0];
+  delBtn2.click();
+  await h.drain(5);
+  h.el('mobileConfirmDeleteBtn').click();
+  await h.drain();
+  assert.equal(h.confirms.length, 0, 'still no native confirm on mobile');
+  assert.equal(h.kvJson('invoice-history').length, 0, 'Delete Invoice removes the invoice');
+});
+
+test('D-11: desktop delete still calls native confirm with the current sentence', async () => {
+  const h = createInvoiceHarness({ mobile: false });
+  await h.waitForHydration();
+  await h.drain();
+
+  setField(h, 'billName', 'Desktop Client');
+  h.el('btnSaveInvoice').click();
+  await h.drain();
+  const id = h.kvJson('invoice-history')[0].id;
+
+  const search = h.el('dbSearch');
+  search.value = 'Desktop';
+  search.dispatch('input', { target: search });
+  await h.drain();
+
+  h.setConfirmResponse(false);
+  const delBtn = h.el('dbTableBody').querySelectorAll('[data-del]')[0];
+  delBtn.click();
+  await h.drain();
+  assert.equal(h.confirms.length, 1);
+  assert.equal(
+    h.confirms[0],
+    `Delete invoice #${id}? It will be removed from your saved invoice register. This action cannot be undone.`
+  );
+  assert.equal(h.kvJson('invoice-history').length, 1);
+});
+
+test('T-14-09: invoice id with a double quote is escaped in data-more and aria-label', async () => {
+  const quotedId = 'INV"99';
+  const h = createInvoiceHarness({
+    mobile: true,
+    seedStudio: {
+      'invoice-history': JSON.stringify([historyEntry(quotedId, 5000)]),
+      ['invoice:' + quotedId]: JSON.stringify({
+        id: quotedId,
+        date: '2026-08-01',
+        billName: 'Quote Client',
+        project: 'Test',
+        items: [{ description: 'Shoot', qty: 1, price: 5000 }],
+        discount: 0,
+        advance: 0
+      })
+    }
+  });
+  await h.waitForHydration();
+  h.window.InvoiceStudio.showMobileTab('saved');
+  await h.drain();
+
+  const html = h.el('dbTableBody').innerHTML;
+  assert.ok(
+    html.includes('data-more="INV&quot;99"'),
+    'data-more attribute escapes double quotes'
+  );
+  assert.ok(
+    html.includes('aria-label="More actions for invoice #INV&quot;99"'),
+    'aria-label escapes double quotes'
+  );
+});

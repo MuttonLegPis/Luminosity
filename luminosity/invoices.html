@@ -161,6 +161,7 @@
         <div class="db-toolbar">
           <input type="search" id="dbSearch" placeholder="Search by client, invoice #, or project…">
           <div class="db-summary" id="dbSummary">0 invoices</div>
+          <button type="button" id="mobileSavedMoreBtn" class="m-only m-icon-btn" aria-label="Invoice backup and export options" aria-expanded="false">&#8943;</button>
         </div>
         <div class="db-table-wrap">
           <table class="db-table" id="dbTable">
@@ -407,6 +408,52 @@
       <span>Defaults</span>
     </button>
   </nav>
+
+  <div id="mobileSavedSheet" class="m-sheet" role="dialog" aria-modal="true" aria-labelledby="mobileSavedSheetTitle" hidden>
+    <div class="m-sheet-panel">
+      <div class="m-sheet-grab" aria-hidden="true"></div>
+      <div class="m-sheet-head">
+        <h2 id="mobileSavedSheetTitle" class="m-sheet-title">Saved Invoices</h2>
+        <button type="button" class="m-icon-btn" data-sheet-close aria-label="Close Saved Invoices">&times;</button>
+      </div>
+      <div class="m-sheet-body">
+        <button type="button" id="mobileSavedCsvBtn" class="m-sheet-item">CSV Export</button>
+        <button type="button" id="mobileSavedBackupBtn" class="m-sheet-item">Backup JSON</button>
+        <button type="button" id="mobileSavedRestoreBtn" class="m-sheet-item">Restore JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mobileRowSheet" class="m-sheet" role="dialog" aria-modal="true" aria-labelledby="mobileRowSheetTitle" hidden>
+    <div class="m-sheet-panel">
+      <div class="m-sheet-grab" aria-hidden="true"></div>
+      <div class="m-sheet-head">
+        <h2 id="mobileRowSheetTitle" class="m-sheet-title">Invoice Actions</h2>
+        <button type="button" class="m-icon-btn" data-sheet-close aria-label="Close Invoice Actions">&times;</button>
+      </div>
+      <div class="m-sheet-body">
+        <button type="button" id="mobileRowDupBtn" class="m-sheet-item">Duplicate</button>
+        <button type="button" id="mobileRowExportBtn" class="m-sheet-item">Export PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mobileConfirmSheet" class="m-sheet" role="dialog" aria-modal="true" aria-labelledby="mobileConfirmTitle" hidden>
+    <div class="m-sheet-panel">
+      <div class="m-sheet-grab" aria-hidden="true"></div>
+      <div class="m-sheet-head">
+        <h2 id="mobileConfirmTitle" class="m-sheet-title">Delete Invoice</h2>
+        <button type="button" class="m-icon-btn" data-sheet-close aria-label="Close Delete Invoice">&times;</button>
+      </div>
+      <div class="m-sheet-body">
+        <p id="mobileConfirmMsg" class="m-sheet-msg"></p>
+        <div class="m-sheet-actions">
+          <button type="button" id="mobileConfirmKeepBtn" class="m-action-btn m-action-secondary">Keep Invoice</button>
+          <button type="button" id="mobileConfirmDeleteBtn" class="m-action-btn m-action-danger">Delete Invoice</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script src="/luminosity/scripts/core/mobile-sheet.js"></script>
   <script src="/luminosity/scripts/invoices/state.js"></script>
