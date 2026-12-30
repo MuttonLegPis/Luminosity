@@ -203,6 +203,9 @@ test('api/push/dispatch respects is_active, push:prefs opt-out, duplicates, tran
       deletedClaims.push(url);
       return mockJsonResponse(200, null);
     }
+    if (url.includes('/rest/v1/rpc/prune_stale_auth_lockouts') && method === 'POST') {
+      return mockJsonResponse(200, 3);
+    }
     if (url.includes('/rest/v1/push_subscriptions?user_id=eq.u_active')) {
       return mockJsonResponse(200, [
         {
@@ -247,6 +250,8 @@ test('api/push/dispatch respects is_active, push:prefs opt-out, duplicates, tran
   assert.equal(res1.state.body.duplicates, 1);
   assert.equal(res1.state.body.claimed, 1);
   assert.equal(res1.state.body.failed, 1);
+  assert.equal(res1.state.body.pruned, 0);
+  assert.equal(res1.state.body.lockoutsPruned, 3);
   assert.equal(deletedClaims.length, 1);
   assert.equal(deletedClaims[0].includes('local_date=eq.2026-12-25'), true);
   assert.equal(sentPayloads.length, 1);

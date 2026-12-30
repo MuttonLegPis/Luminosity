@@ -131,8 +131,16 @@ function verifyAdminToken(token, adminSecretKey, options) {
 }
 
 function parseCookies(req) {
-  const raw = getHeader(req, 'cookie');
-  const map = {};
+  const headers = (req && req.headers) || {};
+  let raw = '';
+  for (const key of Object.keys(headers)) {
+    if (String(key).toLowerCase() === 'cookie') {
+      const val = headers[key];
+      raw = Array.isArray(val) ? val.join('; ') : String(val || '');
+      break;
+    }
+  }
+  const map = Object.create(null);
   if (!raw) return map;
 
   const pairs = raw.split(';');
@@ -141,11 +149,8 @@ function parseCookies(req) {
     const eqIdx = part.indexOf('=');
     if (eqIdx === -1) continue;
     const name = part.slice(0, eqIdx).trim();
-    if (!name || name === '__proto__' || name === 'constructor' || name === 'prototype') {
-      continue;
-    }
-    const value = part.slice(eqIdx + 1).trim();
-    map[name] = value;
+    if (!name || name in map) continue;
+    map[name] = part.slice(eqIdx + 1).trim();
   }
   return map;
 }

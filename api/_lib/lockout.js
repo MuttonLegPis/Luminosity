@@ -6,6 +6,7 @@ const { serviceHeaders, parseJsonSafe } = require('./auth');
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_SECONDS = 900;
 const WINDOW_SECONDS = 900;
+const STALE_LOCKOUT_SECONDS = 86400;
 
 function getHeaderCaseInsensitive(headers, targetName) {
   if (!headers || typeof headers !== 'object') return '';
@@ -45,6 +46,7 @@ function formatLockoutError(retryAfterSeconds) {
 
 async function checkLockout(supabaseUrl, serviceRoleKey, lockKey, fetchImpl) {
   if (!supabaseUrl || !serviceRoleKey || !lockKey) {
+    console.warn('Lockout check skipped: missing Supabase credentials or lock key.');
     return { locked: false, retryAfter: 0 };
   }
 
@@ -86,6 +88,7 @@ async function checkLockout(supabaseUrl, serviceRoleKey, lockKey, fetchImpl) {
 
 async function recordFailure(supabaseUrl, serviceRoleKey, lockKey, options) {
   if (!supabaseUrl || !serviceRoleKey || !lockKey) {
+    console.warn('Lockout record skipped: missing Supabase credentials or lock key.');
     return { recorded: false, locked: false, retryAfter: 0 };
   }
 
@@ -131,6 +134,91 @@ async function recordFailure(supabaseUrl, serviceRoleKey, lockKey, options) {
   };
 }
 
+async function reserveAttempt(supabaseUrl, serviceRoleKey, lockKey, options) {
+  if (!supabaseUrl || !serviceRoleKey || !lockKey) {
+    console.warn('Lockout reserve skipped: missing Supabase credentials or lock key.');
+    return { reserved: false, allowed: true, failedAttempts: 0, locked: false, retryAfter: 0 };
+  }
+
+  const opts = typeof options === 'function' ? { fetchImpl: options } : (options || {});
+  const doFetch = opts.fetchImpl || fetch;
+  const maxAttempts = typeof opts.maxAttempts === 'number' ? opts.maxAttempts : MAX_FAILED_ATTEMPTS;
+  const windowSeconds = typeof opts.windowSeconds === 'number' ? opts.windowSeconds : WINDOW_SECONDS;
+  const lockoutSeconds = typeof opts.lockoutSeconds === 'number' ? opts.lockoutSeconds : LOCKOUT_SECONDS;
+
+  let res = null;
+  try {
+    res = await doFetch(`${supabaseUrl}/rest/v1/rpc/reserve_auth_attempt`, {
+      method: 'POST',
+      headers: serviceHeaders(serviceRoleKey, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        p_lock_key: lockKey,
+        p_max_attempts: maxAttempts,
+        p_window_seconds: windowSeconds,
+        p_lockout_seconds: lockoutSeconds
+      })
+    });
+  } catch (err) {
+    console.error('Lockout reserve error:', err && err.message ? err.message : err);
+    return { reserved: false, allowed: true, failedAttempts: 0, locked: false, retryAfter: 0 };
+  }
+
+  if (!res || !res.ok) {
+    const errBody = res ? await parseJsonSafe(res) : null;
+    console.error('Lockout reserve error:', res ? res.status : 'no response', errBody);
+    return { reserved: false, allowed: true, failedAttempts: 0, locked: false, retryAfter: 0 };
+  }
+
+  const data = await parseJsonSafe(res);
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row || typeof row !== 'object') {
+    return { reserved: false, allowed: true, failedAttempts: 0, locked: false, retryAfter: 0 };
+  }
+
+  const failedAttempts = Number(row.failed_attempts) || 0;
+  const retryAfter = Math.max(0, Number(row.retry_after_seconds) || 0);
+  const allowed = row.allowed !== false;
+
+  return {
+    reserved: true,
+    allowed: allowed,
+    failedAttempts: failedAttempts,
+    locked: !allowed,
+    retryAfter: allowed ? 0 : (retryAfter || 1)
+  };
+}
+
+async function pruneStaleLockouts(supabaseUrl, serviceRoleKey, options) {
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.warn('Lockout prune skipped: missing Supabase credentials.');
+    return 0;
+  }
+
+  const opts = typeof options === 'function' ? { fetchImpl: options } : (options || {});
+  const doFetch = opts.fetchImpl || fetch;
+  const maxAgeSeconds = typeof opts.maxAgeSeconds === 'number' ? opts.maxAgeSeconds : STALE_LOCKOUT_SECONDS;
+
+  try {
+    const res = await doFetch(`${supabaseUrl}/rest/v1/rpc/prune_stale_auth_lockouts`, {
+      method: 'POST',
+      headers: serviceHeaders(serviceRoleKey, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        p_max_age_seconds: maxAgeSeconds
+      })
+    });
+    if (!res || !res.ok) {
+      const errBody = res ? await parseJsonSafe(res) : null;
+      console.error('Lockout prune error:', res ? res.status : 'no response', errBody);
+      return 0;
+    }
+    const data = await parseJsonSafe(res);
+    return Number(data) || 0;
+  } catch (err) {
+    console.error('Lockout prune error:', err && err.message ? err.message : err);
+    return 0;
+  }
+}
+
 async function clearLockout(supabaseUrl, serviceRoleKey, lockKey, fetchImpl) {
   if (!supabaseUrl || !serviceRoleKey || !lockKey) {
     return false;
@@ -160,10 +248,13 @@ async function clearLockout(supabaseUrl, serviceRoleKey, lockKey, fetchImpl) {
 module.exports = {
   MAX_FAILED_ATTEMPTS: MAX_FAILED_ATTEMPTS,
   LOCKOUT_SECONDS: LOCKOUT_SECONDS,
+  STALE_LOCKOUT_SECONDS: STALE_LOCKOUT_SECONDS,
   getClientIp: getClientIp,
   buildLockKey: buildLockKey,
   formatLockoutError: formatLockoutError,
   checkLockout: checkLockout,
   recordFailure: recordFailure,
+  reserveAttempt: reserveAttempt,
+  pruneStaleLockouts: pruneStaleLockouts,
   clearLockout: clearLockout
 };

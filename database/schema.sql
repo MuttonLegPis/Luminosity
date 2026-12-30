@@ -879,8 +879,9 @@ create table if not exists public.auth_lockouts (
     updated_at timestamptz not null default now()
 );
 
-create index if not exists idx_auth_lockouts_locked_until
-    on public.auth_lockouts(locked_until);
+drop index if exists public.idx_auth_lockouts_locked_until;
+create index if not exists idx_auth_lockouts_updated_at
+    on public.auth_lockouts(updated_at);
 
 revoke all on table public.auth_lockouts from anon, public, authenticated;
 grant all privileges on table public.auth_lockouts to service_role;
@@ -960,3 +961,120 @@ $$;
 
 revoke all on function public.record_auth_failure(text, integer, integer, integer) from anon, public, authenticated;
 grant execute on function public.record_auth_failure(text, integer, integer, integer) to service_role;
+
+create or replace function public.reserve_auth_attempt(
+    p_lock_key text,
+    p_max_attempts integer default 5,
+    p_window_seconds integer default 900,
+    p_lockout_seconds integer default 900
+)
+returns table (
+    failed_attempts integer,
+    allowed boolean,
+    locked_until timestamptz,
+    retry_after_seconds integer
+)
+language plpgsql
+set search_path = public
+as $$
+declare
+    v_now timestamptz := now();
+    v_row public.auth_lockouts%rowtype;
+    v_was_locked boolean := false;
+begin
+    select (l.locked_until is not null and l.locked_until > v_now)
+    into v_was_locked
+    from public.auth_lockouts l
+    where l.lock_key = p_lock_key
+    for update;
+
+    if coalesce(v_was_locked, false) then
+        select * into v_row
+        from public.auth_lockouts l
+        where l.lock_key = p_lock_key;
+
+        return query select
+            v_row.failed_attempts,
+            false,
+            v_row.locked_until,
+            greatest(1, ceil(extract(epoch from (v_row.locked_until - v_now)))::integer);
+        return;
+    end if;
+
+    insert into public.auth_lockouts (lock_key, failed_attempts, first_failed_at, locked_until, updated_at)
+    values (
+        p_lock_key,
+        1,
+        v_now,
+        case when p_max_attempts <= 1 then v_now + make_interval(secs => p_lockout_seconds) else null end,
+        v_now
+    )
+    on conflict (lock_key) do update set
+        failed_attempts = case
+            when public.auth_lockouts.locked_until is not null and public.auth_lockouts.locked_until > v_now
+                then public.auth_lockouts.failed_attempts
+            when (public.auth_lockouts.locked_until is not null and public.auth_lockouts.locked_until <= v_now)
+                 or public.auth_lockouts.first_failed_at < v_now - make_interval(secs => p_window_seconds)
+                then 1
+            else public.auth_lockouts.failed_attempts + 1
+        end,
+        first_failed_at = case
+            when public.auth_lockouts.locked_until is not null and public.auth_lockouts.locked_until > v_now
+                then public.auth_lockouts.first_failed_at
+            when (public.auth_lockouts.locked_until is not null and public.auth_lockouts.locked_until <= v_now)
+                 or public.auth_lockouts.first_failed_at < v_now - make_interval(secs => p_window_seconds)
+                then v_now
+            else public.auth_lockouts.first_failed_at
+        end,
+        locked_until = case
+            when public.auth_lockouts.locked_until is not null and public.auth_lockouts.locked_until > v_now
+                then public.auth_lockouts.locked_until
+            when (
+                case
+                    when (public.auth_lockouts.locked_until is not null and public.auth_lockouts.locked_until <= v_now)
+                         or public.auth_lockouts.first_failed_at < v_now - make_interval(secs => p_window_seconds)
+                        then 1
+                    else public.auth_lockouts.failed_attempts + 1
+                end
+            ) >= p_max_attempts
+                then v_now + make_interval(secs => p_lockout_seconds)
+            else null
+        end,
+        updated_at = v_now
+    returning * into v_row;
+
+    return query select
+        v_row.failed_attempts,
+        true,
+        v_row.locked_until,
+        case
+            when v_row.locked_until is not null and v_row.locked_until > v_now
+                then ceil(extract(epoch from (v_row.locked_until - v_now)))::integer
+            else 0
+        end;
+end;
+$$;
+
+revoke all on function public.reserve_auth_attempt(text, integer, integer, integer) from anon, public, authenticated;
+grant execute on function public.reserve_auth_attempt(text, integer, integer, integer) to service_role;
+
+create or replace function public.prune_stale_auth_lockouts(
+    p_max_age_seconds integer default 86400
+)
+returns integer
+language plpgsql
+set search_path = public
+as $$
+declare
+    v_deleted integer := 0;
+begin
+    delete from public.auth_lockouts
+    where updated_at < now() - make_interval(secs => greatest(60, coalesce(p_max_age_seconds, 86400)))
+      and (locked_until is null or locked_until <= now());
+    get diagnostics v_deleted = row_count;
+    return v_deleted;
+end;
+$$;
+
+revoke all on function public.prune_stale_auth_lockouts(integer) from anon, public, authenticated;
+grant execute on function public.prune_stale_auth_lockouts(integer) to service_role;

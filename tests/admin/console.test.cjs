@@ -153,6 +153,8 @@ function createHarness(options) {
         url: url,
         method: method,
         credentials: fetchOpts && fetchOpts.credentials,
+        keepalive: fetchOpts && fetchOpts.keepalive,
+        cache: fetchOpts && fetchOpts.cache,
         headers: (fetchOpts && fetchOpts.headers) || {},
         body: fetchOpts && fetchOpts.body
       });
@@ -460,10 +462,13 @@ test('Lock Console sends DELETE /api/admin/session and clears the secret field a
   h.els.get('lockConsoleBtn').dispatch('click', { type: 'click' });
   await flushMicrotasks();
 
-  // DELETE /api/admin/session was dispatched with credentials: 'same-origin'.
+  // DELETE /api/admin/session was dispatched with credentials: 'same-origin', keepalive, and no-store.
   const deleteSessionCall = h.fetchCalls.find(c => c.url === '/api/admin/session' && c.method === 'DELETE');
   assert.ok(deleteSessionCall, 'Lock Console must call DELETE /api/admin/session');
   assert.equal(deleteSessionCall.credentials, 'same-origin');
+  assert.equal(deleteSessionCall.keepalive, true);
+  assert.equal(deleteSessionCall.cache, 'no-store');
+  assert.equal(h.els.get('lockConsoleBtn').disabled, false);
 
   // Secret field and views reset; a manual lock shows no error.
   assertCookieAuthInvariants(h);
@@ -478,6 +483,29 @@ test('Lock Console sends DELETE /api/admin/session and clears the secret field a
   assert.ok(!bodyHtml.includes('maya'));
   assert.ok(bodyHtml.includes('leo'));
   assert.equal(h.els.get('adminUserCountPill').textContent, '1 User');
+});
+
+test('Lock Console warns on the gate when DELETE /api/admin/session fails', async () => {
+  const h = await createUnauthenticatedHarness(async (url, opts) => {
+    const method = (opts && opts.method) || 'GET';
+    if (url === '/api/admin/session' && method === 'POST') {
+      return makeJsonResponse(200, { authenticated: true, expiresAt: 1900000000 });
+    }
+    if (url === '/api/admin/session' && method === 'DELETE') {
+      return makeJsonResponse(500, { error: 'boom' });
+    }
+    return makeJsonResponse(200, { users: ONE_USER });
+  });
+
+  await unlock(h);
+  h.els.get('lockConsoleBtn').dispatch('click', { type: 'click' });
+  await flushMicrotasks();
+
+  assert.ok(!h.els.get('adminGateView').classList.contains('hidden'));
+  assert.ok(h.els.get('adminConsoleView').classList.contains('hidden'));
+  assert.ok(h.els.get('adminGateError').classList.contains('visible'));
+  assert.match(h.els.get('adminGateError').textContent, /Could not confirm server session lock/);
+  assert.equal(h.els.get('lockConsoleBtn').disabled, false);
 });
 
 test('create rejects an invalid handle without sending a request', async () => {

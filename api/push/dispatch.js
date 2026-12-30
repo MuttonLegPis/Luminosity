@@ -27,6 +27,7 @@ const {
   claimDispatchSlot,
   releaseDispatchSlot
 } = require('../_lib/push-dispatch');
+const lockout = require('../_lib/lockout');
 
 function sha256Digest(value) {
   return crypto.createHash('sha256').update(String(value), 'utf8').digest();
@@ -180,6 +181,10 @@ async function handler(req, res) {
     return res.status(502).json({ error: 'Unable to load push subscribers.' });
   }
 
+  const lockoutsPruned = await lockout.pruneStaleLockouts(cfg.supabaseUrl, cfg.serviceRoleKey, {
+    fetchImpl: fetchImpl
+  });
+
   const summary = {
     ok: true,
     usersProcessed: 0,
@@ -189,6 +194,7 @@ async function handler(req, res) {
     duplicates: 0,
     failed: 0,
     pruned: 0,
+    lockoutsPruned: lockoutsPruned,
     errors: 0
   };
 

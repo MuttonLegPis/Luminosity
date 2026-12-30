@@ -151,7 +151,7 @@ function createInMemoryLockoutRouter(store) {
         return makeJsonResponse(204, null);
       }
     }
-    if (url.includes('/rest/v1/rpc/record_auth_failure') && method === 'POST') {
+    if (url.includes('/rest/v1/rpc/reserve_auth_attempt') && method === 'POST') {
       const payload = JSON.parse(opts.body);
       const lockKey = payload.p_lock_key;
       const maxAttempts = payload.p_max_attempts || 5;
@@ -161,8 +161,16 @@ function createInMemoryLockoutRouter(store) {
       let entry = rows.get(lockKey);
 
       if (entry && entry.locked_until && Date.parse(entry.locked_until) > nowMs) {
-        // Keep existing lock window
-      } else if (
+        const retryAfterSeconds = Math.max(1, Math.ceil((Date.parse(entry.locked_until) - nowMs) / 1000));
+        return makeJsonResponse(200, [{
+          failed_attempts: entry.failed_attempts,
+          allowed: false,
+          locked_until: entry.locked_until,
+          retry_after_seconds: retryAfterSeconds
+        }]);
+      }
+
+      if (
         !entry ||
         (entry.locked_until && Date.parse(entry.locked_until) <= nowMs) ||
         Date.parse(entry.first_failed_at) < nowMs - windowSeconds * 1000
@@ -189,6 +197,7 @@ function createInMemoryLockoutRouter(store) {
         : 0;
       return makeJsonResponse(200, [{
         failed_attempts: entry.failed_attempts,
+        allowed: true,
         locked_until: entry.locked_until,
         retry_after_seconds: retryAfterSeconds
       }]);
@@ -373,6 +382,9 @@ test('403 when the profile row says the account is disabled', async (t) => {
   stubFetch(t, spy);
   applyEnv(loginEnv({ SUPABASE_SERVICE_ROLE_KEY: FAKE_SERVICE_ROLE_KEY }));
   spy.setImpl(async (url, opts, method) => {
+    if (url.includes('/rest/v1/rpc/reserve_auth_attempt')) {
+      return makeJsonResponse(200, [{ failed_attempts: 1, allowed: true, retry_after_seconds: 0 }]);
+    }
     if (url.includes('/rest/v1/auth_lockouts')) {
       return method === 'DELETE' ? makeJsonResponse(204, null) : makeJsonResponse(200, []);
     }
@@ -404,7 +416,7 @@ test('403 when the profile row says the account is disabled', async (t) => {
   assert.equal(profileCall.headers.apikey, FAKE_SERVICE_ROLE_KEY);
   assert.equal(profileCall.headers.Authorization, `Bearer ${FAKE_SERVICE_ROLE_KEY}`);
 
-  assert.ok(spy.calls.some((c) => c.method === 'GET' && c.url.includes('/rest/v1/auth_lockouts')));
+  assert.ok(spy.calls.some((c) => c.method === 'POST' && c.url.includes('/rest/v1/rpc/reserve_auth_attempt')));
   assert.ok(spy.calls.some((c) => c.method === 'DELETE' && c.url.includes('/rest/v1/auth_lockouts')));
 });
 
@@ -414,6 +426,9 @@ test('200 pins the session payload and the profile enrichment', async (t) => {
   stubFetch(t, spy);
   applyEnv(loginEnv({ SUPABASE_SERVICE_ROLE_KEY: FAKE_SERVICE_ROLE_KEY }));
   spy.setImpl(async (url, opts, method) => {
+    if (url.includes('/rest/v1/rpc/reserve_auth_attempt')) {
+      return makeJsonResponse(200, [{ failed_attempts: 1, allowed: true, retry_after_seconds: 0 }]);
+    }
     if (url.includes('/rest/v1/auth_lockouts')) {
       return method === 'DELETE' ? makeJsonResponse(204, null) : makeJsonResponse(200, []);
     }
@@ -445,7 +460,7 @@ test('200 pins the session payload and the profile enrichment', async (t) => {
     }
   });
   assert.equal(res._headers['cache-control'], 'no-store');
-  assert.ok(spy.calls.some((c) => c.method === 'GET' && c.url.includes('/rest/v1/auth_lockouts')));
+  assert.ok(spy.calls.some((c) => c.method === 'POST' && c.url.includes('/rest/v1/rpc/reserve_auth_attempt')));
   assert.ok(spy.calls.some((c) => c.method === 'DELETE' && c.url.includes('/rest/v1/auth_lockouts')));
   assert.ok(spy.calls.some((c) => c.method === 'GET' && c.url.includes('/rest/v1/studio_profiles')));
 });
@@ -487,6 +502,9 @@ test('200 falls back to metadata and the handle when the profile is thin', async
   // An empty profile list keeps the metadata values.
   applyEnv(loginEnv({ SUPABASE_SERVICE_ROLE_KEY: FAKE_SERVICE_ROLE_KEY }));
   spy.setImpl(async (url, opts, method) => {
+    if (url.includes('/rest/v1/rpc/reserve_auth_attempt')) {
+      return makeJsonResponse(200, [{ failed_attempts: 1, allowed: true, retry_after_seconds: 0 }]);
+    }
     if (url.includes('/rest/v1/auth_lockouts')) {
       return method === 'DELETE' ? makeJsonResponse(204, null) : makeJsonResponse(200, []);
     }
@@ -503,6 +521,9 @@ test('200 falls back to metadata and the handle when the profile is thin', async
   // A display name that is not a string keeps the metadata value, and a
   // displayName that ends up empty falls back to the studio user id.
   spy.setImpl(async (url, opts, method) => {
+    if (url.includes('/rest/v1/rpc/reserve_auth_attempt')) {
+      return makeJsonResponse(200, [{ failed_attempts: 1, allowed: true, retry_after_seconds: 0 }]);
+    }
     if (url.includes('/rest/v1/auth_lockouts')) {
       return method === 'DELETE' ? makeJsonResponse(204, null) : makeJsonResponse(200, []);
     }
@@ -522,6 +543,9 @@ test('200 falls back to metadata and the handle when the profile is thin', async
   assert.equal(res._body.user.displayName, 'Maya R');
 
   spy.setImpl(async (url, opts, method) => {
+    if (url.includes('/rest/v1/rpc/reserve_auth_attempt')) {
+      return makeJsonResponse(200, [{ failed_attempts: 1, allowed: true, retry_after_seconds: 0 }]);
+    }
     if (url.includes('/rest/v1/auth_lockouts')) {
       return method === 'DELETE' ? makeJsonResponse(204, null) : makeJsonResponse(200, []);
     }
@@ -547,6 +571,9 @@ test('sign-in succeeds when the profile lookup throws', async (t) => {
   stubFetch(t, spy);
   applyEnv(loginEnv({ SUPABASE_SERVICE_ROLE_KEY: FAKE_SERVICE_ROLE_KEY }));
   spy.setImpl(async (url, opts, method) => {
+    if (url.includes('/rest/v1/rpc/reserve_auth_attempt')) {
+      return makeJsonResponse(200, [{ failed_attempts: 1, allowed: true, retry_after_seconds: 0 }]);
+    }
     if (url.includes('/rest/v1/auth_lockouts')) {
       return method === 'DELETE' ? makeJsonResponse(204, null) : makeJsonResponse(200, []);
     }
@@ -590,7 +617,7 @@ test('SECR-03: 5 wrong-password attempts lock attempt 6 with 429 and Retry-After
     assert.equal(res._status, 401, `attempt ${i} should return 401`);
   }
 
-  const recordCalls = spy.calls.filter((c) => c.url.includes('/rest/v1/rpc/record_auth_failure'));
+  const recordCalls = spy.calls.filter((c) => c.url.includes('/rest/v1/rpc/reserve_auth_attempt'));
   assert.equal(recordCalls.length, 5);
   assert.equal(JSON.parse(recordCalls[0].body).p_lock_key, 'login:maya:203.0.113.10');
 
@@ -733,11 +760,8 @@ test('SECR-03: expired lockout allows login and successful sign-in clears the lo
 
   const expiredIso = new Date(Date.now() - 1000).toISOString();
   spy.setImpl(async (url, opts, method) => {
-    if (url.includes('/rest/v1/auth_lockouts') && method === 'GET') {
-      return makeJsonResponse(200, [{
-        failed_attempts: 5,
-        locked_until: expiredIso
-      }]);
+    if (url.includes('/rest/v1/rpc/reserve_auth_attempt')) {
+      return makeJsonResponse(200, [{ failed_attempts: 1, allowed: true, locked_until: expiredIso, retry_after_seconds: 0 }]);
     }
     if (url.includes('/rest/v1/auth_lockouts') && method === 'DELETE') {
       return makeJsonResponse(204, null);
@@ -821,4 +845,11 @@ test('SECR-03: database/schema.sql Section 11 locks auth_lockouts and record_aut
   assert.match(sql, /on conflict \(lock_key\) do update/i);
   assert.match(sql, /revoke all on function public\.record_auth_failure\(text, integer, integer, integer\) from anon, public, authenticated;/i);
   assert.match(sql, /grant execute on function public\.record_auth_failure\(text, integer, integer, integer\) to service_role;/i);
+  assert.match(sql, /create or replace function public\.reserve_auth_attempt\s*\(/i);
+  assert.match(sql, /revoke all on function public\.reserve_auth_attempt\(text, integer, integer, integer\) from anon, public, authenticated;/i);
+  assert.match(sql, /grant execute on function public\.reserve_auth_attempt\(text, integer, integer, integer\) to service_role;/i);
+  assert.match(sql, /create or replace function public\.prune_stale_auth_lockouts\s*\(/i);
+  assert.match(sql, /revoke all on function public\.prune_stale_auth_lockouts\(integer\) from anon, public, authenticated;/i);
+  assert.match(sql, /grant execute on function public\.prune_stale_auth_lockouts\(integer\) to service_role;/i);
+  assert.match(sql, /create index if not exists idx_auth_lockouts_updated_at/i);
 });

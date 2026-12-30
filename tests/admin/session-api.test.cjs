@@ -131,19 +131,12 @@ function sessionEnv(overrides) {
   );
 }
 
-// In-memory mock of Supabase public.auth_lockouts + record_auth_failure RPC
+// In-memory mock of Supabase public.auth_lockouts + reserve_auth_attempt RPC
 function createLockoutMock(spy) {
   const rows = new Map();
 
   spy.setImpl(function (url, fetchOpts, method) {
-    if (url.includes('/rest/v1/auth_lockouts') && method === 'GET') {
-      const match = url.match(/lock_key=eq\.([^&]+)/);
-      const key = match ? decodeURIComponent(match[1]) : '';
-      const row = rows.get(key);
-      return makeJsonResponse(200, row ? [row] : []);
-    }
-
-    if (url.includes('/rest/v1/rpc/record_auth_failure') && method === 'POST') {
+    if (url.includes('/rest/v1/rpc/reserve_auth_attempt') && method === 'POST') {
       const payload = JSON.parse(fetchOpts.body);
       const key = payload.p_lock_key;
       const maxAttempts = payload.p_max_attempts || 5;
@@ -155,11 +148,20 @@ function createLockoutMock(spy) {
       };
       const nowMs = Date.now();
       const stillLocked = existing.locked_until && Date.parse(existing.locked_until) > nowMs;
-      if (!stillLocked) {
-        existing.failed_attempts += 1;
-        if (existing.failed_attempts >= maxAttempts) {
-          existing.locked_until = new Date(nowMs + lockoutSec * 1000).toISOString();
-        }
+      if (stillLocked) {
+        const retryAfter = Math.max(1, Math.ceil((Date.parse(existing.locked_until) - nowMs) / 1000));
+        return makeJsonResponse(200, [
+          {
+            failed_attempts: existing.failed_attempts,
+            allowed: false,
+            locked_until: existing.locked_until,
+            retry_after_seconds: retryAfter
+          }
+        ]);
+      }
+      existing.failed_attempts += 1;
+      if (existing.failed_attempts >= maxAttempts) {
+        existing.locked_until = new Date(nowMs + lockoutSec * 1000).toISOString();
       }
       rows.set(key, existing);
       const retryAfter = existing.locked_until
@@ -168,6 +170,7 @@ function createLockoutMock(spy) {
       return makeJsonResponse(200, [
         {
           failed_attempts: existing.failed_attempts,
+          allowed: true,
           locked_until: existing.locked_until,
           retry_after_seconds: retryAfter
         }
@@ -294,16 +297,41 @@ test('admin-session: Set-Cookie builders include Secure by default and omit only
 // Handler tests: api/admin/session.js
 // ---------------------------------------------------------------------------
 
-test('POST /api/admin/session: 500 when ADMIN_SECRET_KEY is missing', async (t) => {
+test('POST /api/admin/session: 500 when ADMIN_SECRET_KEY or Supabase env vars are missing', async (t) => {
   const applyEnv = makeEnvManager(t);
+
   applyEnv({ SUPABASE_URL: FAKE_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: FAKE_SERVICE_ROLE_KEY });
-
-  const res = createMockRes();
+  let res = createMockRes();
   await sessionHandler({ method: 'POST', headers: {}, body: { secret: FAKE_ADMIN_SECRET } }, res);
-
   assert.equal(res._status, 500);
   assert.equal(res._headers['cache-control'], 'no-store');
   assert.match(res._body.error, /not configured/i);
+
+  applyEnv({ ADMIN_SECRET_KEY: FAKE_ADMIN_SECRET, SUPABASE_SERVICE_ROLE_KEY: FAKE_SERVICE_ROLE_KEY });
+  res = createMockRes();
+  await sessionHandler({ method: 'POST', headers: {}, body: { secret: FAKE_ADMIN_SECRET } }, res);
+  assert.equal(res._status, 500);
+  assert.match(res._body.error, /not configured/i);
+
+  applyEnv({ ADMIN_SECRET_KEY: FAKE_ADMIN_SECRET, SUPABASE_URL: FAKE_SUPABASE_URL });
+  res = createMockRes();
+  await sessionHandler({ method: 'POST', headers: {}, body: { secret: FAKE_ADMIN_SECRET } }, res);
+  assert.equal(res._status, 500);
+  assert.match(res._body.error, /not configured/i);
+});
+
+test('admin-session: parseCookies keeps first duplicate (RFC 6265) and joins array Cookie headers', () => {
+  const cookies = adminSession.parseCookies({
+    headers: {
+      cookie: [
+        `${adminSession.COOKIE_NAME}=first-valid`,
+        `${adminSession.COOKIE_NAME}=second-stale; other=ok`
+      ]
+    }
+  });
+  assert.equal(cookies[adminSession.COOKIE_NAME], 'first-valid');
+  assert.equal(cookies.other, 'ok');
+  assert.equal(Object.getPrototypeOf(cookies), null);
 });
 
 test('POST /api/admin/session: 400 on invalid JSON body', async (t) => {

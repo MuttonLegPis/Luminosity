@@ -91,21 +91,41 @@
     N.dom.adminConsoleView.classList.remove('hidden');
   }
 
-  function lockConsole(errorMsg, options) {
+  async function lockConsole(errorMsg, options) {
     closeAllModals();
     N.state.users = [];
     N.dom.adminSecretInput.value = '';
+    N.clearAlert(N.dom.createUserError, [N.dom.newStudioUserId, N.dom.newPassword]);
+
+    let revokeFailed = false;
+    if (options && options.revokeServer) {
+      if (N.dom.lockConsoleBtn) N.dom.lockConsoleBtn.disabled = true;
+      try {
+        const res = await fetch('/api/admin/session', {
+          method: 'DELETE',
+          credentials: 'same-origin',
+          keepalive: true,
+          cache: 'no-store'
+        });
+        if (!res || !res.ok) revokeFailed = true;
+      } catch (_) {
+        revokeFailed = true;
+      } finally {
+        if (N.dom.lockConsoleBtn) N.dom.lockConsoleBtn.disabled = false;
+      }
+    }
+
     N.dom.adminConsoleView.classList.add('hidden');
     N.dom.adminGateView.classList.remove('hidden');
-    N.clearAlert(N.dom.createUserError, [N.dom.newStudioUserId, N.dom.newPassword]);
-    if (options && options.revokeServer) {
-      fetch('/api/admin/session', {
-        method: 'DELETE',
-        credentials: 'same-origin'
-      }).catch(function () {});
-    }
+
     if (errorMsg) {
       N.showAlert(N.dom.adminGateError, errorMsg, N.dom.adminSecretInput);
+    } else if (revokeFailed) {
+      N.showAlert(
+        N.dom.adminGateError,
+        'Could not confirm server session lock. Close this browser window or try locking again.',
+        N.dom.adminSecretInput
+      );
     } else {
       N.clearAlert(N.dom.adminGateError, [N.dom.adminSecretInput]);
       N.dom.adminSecretInput.focus();

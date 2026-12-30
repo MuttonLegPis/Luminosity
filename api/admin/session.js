@@ -42,7 +42,7 @@ module.exports = async function handler(req, res) {
   }
 
   if (method === 'POST') {
-    if (!adminSecretKey) {
+    if (!adminSecretKey || !supabaseUrl || !serviceRoleKey) {
       return res.status(500).json({
         error: 'Admin server environment variables are not configured.'
       });
@@ -54,17 +54,16 @@ module.exports = async function handler(req, res) {
     }
 
     const lockKey = lockout.buildLockKey('admin', 'admin', req);
-    const lockState = await lockout.checkLockout(supabaseUrl, serviceRoleKey, lockKey);
-    if (lockState.locked) {
-      res.setHeader('Retry-After', String(lockState.retryAfter));
+    const attempt = await lockout.reserveAttempt(supabaseUrl, serviceRoleKey, lockKey);
+    if (!attempt.allowed) {
+      res.setHeader('Retry-After', String(attempt.retryAfter));
       return res.status(429).json({
-        error: lockout.formatLockoutError(lockState.retryAfter),
-        retryAfter: lockState.retryAfter
+        error: lockout.formatLockoutError(attempt.retryAfter),
+        retryAfter: attempt.retryAfter
       });
     }
 
     if (!adminSession.isValidAdminSecret(body.secret, adminSecretKey)) {
-      await lockout.recordFailure(supabaseUrl, serviceRoleKey, lockKey);
       return res.status(401).json({
         error: 'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.'
       });

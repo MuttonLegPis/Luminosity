@@ -80,12 +80,14 @@ module.exports = async function handler(req, res) {
   const lockKey = lockout.buildLockKey('login', studioUserId, req);
 
   try {
-    const lockState = await lockout.checkLockout(supabaseUrl, serviceRoleKey, lockKey);
-    if (lockState.locked) {
-      res.setHeader('Retry-After', String(lockState.retryAfter));
+    const attempt = serviceRoleKey
+      ? await lockout.reserveAttempt(supabaseUrl, serviceRoleKey, lockKey)
+      : { allowed: true, retryAfter: 0 };
+    if (!attempt.allowed) {
+      res.setHeader('Retry-After', String(attempt.retryAfter));
       return res.status(429).json({
-        error: lockout.formatLockoutError(lockState.retryAfter),
-        retryAfter: lockState.retryAfter
+        error: lockout.formatLockoutError(attempt.retryAfter),
+        retryAfter: attempt.retryAfter
       });
     }
 
@@ -110,7 +112,6 @@ module.exports = async function handler(req, res) {
 
     if (!authRes.ok) {
       if (authRes.status === 400 || authRes.status === 401) {
-        await lockout.recordFailure(supabaseUrl, serviceRoleKey, lockKey);
         return res.status(401).json({
           error: 'Invalid Studio User ID or password. Verify your credentials with a studio administrator and try again.'
         });
@@ -126,7 +127,9 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    await lockout.clearLockout(supabaseUrl, serviceRoleKey, lockKey);
+    if (serviceRoleKey) {
+      await lockout.clearLockout(supabaseUrl, serviceRoleKey, lockKey);
+    }
 
     const userId = authData.user.id;
     const meta = authData.user.user_metadata || {};
