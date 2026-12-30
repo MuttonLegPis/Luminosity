@@ -112,7 +112,15 @@ Plans:
   3. Portal, Tracker, Invoice Studio and Admin work with `script-src` free of `'unsafe-inline'`, with no inline scripts and no CSP violations in the console
   4. All scripts, including supabase-js and the PDF library, load from the app's own domain; the CSP names no CDN script host and PDF export still works
 **Notes**: Inline scripts remain in the Portal, Tracker and Invoice Studio pages as well as Admin; move them all out before tightening the CSP. The lockout table needs `database/schema.sql` re-run on the live Supabase project
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+**Wave 1**
+- [ ] 13-01-PLAN.md — Brute-force login lockout table, shared lockout helper, and login endpoint throttling (wave 1)
+- [ ] 13-02-PLAN.md — Self-hosted supabase-js, inline-script externalization, CDN removal, and `script-src 'self'` CSP (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 13-03-PLAN.md — Signed HttpOnly admin session cookie, cookie-only admin API with lockout, and browser storage removal (wave 2)
 
 ### Phase 14: App-Like Mobile Redesign
 **Goal**: On a phone, Portal, Tracker, Invoice Studio and Admin work like an app, and desktop looks as it does today
@@ -144,5 +152,5 @@ Plans:
 | 10. Root Landing Page & Documentation Rewrite | v0.1.2 | 2/2 | Complete    | 2026-12-30 |
 | 11. Backup Purge, Test Safety Net & Module Splits | v0.1.3 | 6/6 | Complete    | 2026-12-30 |
 | 12. Invoicing Fixes | v0.1.3 | 3/3 | Complete    | 2026-12-30 |
-| 13. Security Hardening | v0.1.3 | 0/TBD | Not started | - |
+| 13. Security Hardening | v0.1.3 | 0/3 | Planned | - |
 | 14. App-Like Mobile Redesign | v0.1.3 | 0/TBD | Not started | - |
