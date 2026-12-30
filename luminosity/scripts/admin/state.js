@@ -83,12 +83,18 @@
     }, 3200);
   }
 
+  function isMobile() {
+    return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 768px)').matches;
+  }
+
   function wirePasswordToggle(btn, input, showLabel, hideLabel) {
+    btn.setAttribute('aria-pressed', 'false');
     btn.addEventListener('click', function () {
       const showing = input.type === 'text';
       input.type = showing ? 'password' : 'text';
       const label = showing ? showLabel : hideLabel;
       btn.setAttribute('aria-label', label);
+      btn.setAttribute('aria-pressed', showing ? 'false' : 'true');
       btn.title = label;
       btn.innerHTML = showing ? EYE_OPEN_SVG : EYE_OFF_SVG;
     });
@@ -152,6 +158,7 @@
   N.dom = dom;
   N.escapeHTML = escapeHTML;
   N.showToast = showToast;
+  N.isMobile = isMobile;
   N.wirePasswordToggle = wirePasswordToggle;
   N.showAlert = showAlert;
   N.clearAlert = clearAlert;

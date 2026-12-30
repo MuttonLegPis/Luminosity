@@ -10,7 +10,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { MOBILE_CSS, TRACKER_HTML, INVOICES_HTML } = require('../_paths.cjs');
+const { MOBILE_CSS, TRACKER_HTML, INVOICES_HTML, ADMIN_HTML } = require('../_paths.cjs');
 
 const WIRED = [
   {
@@ -24,6 +24,12 @@ const WIRED = [
     htmlPath: INVOICES_HTML,
     bodyClass: 'page-invoices',
     desktopCss: '/luminosity/styles/invoices.css'
+  },
+  {
+    name: 'admin.html',
+    htmlPath: ADMIN_HTML,
+    bodyClass: 'page-admin',
+    desktopCss: '/luminosity/styles/admin.css'
   }
 ];
 

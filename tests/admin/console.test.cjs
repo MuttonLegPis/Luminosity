@@ -96,6 +96,9 @@ function createHarness(options) {
         for (const fn of listeners.get(type) || []) results.push(fn(evt || { type: type }));
         return results;
       },
+      click() {
+        return this.dispatch('click', { type: 'click' });
+      },
       focus() {},
       closest() { return null; },
       appendChild(child) {
@@ -165,6 +168,23 @@ function createHarness(options) {
     },
     console: { log() {}, warn() {}, error() {} }
   };
+  if (opts.mobile !== undefined) {
+    let isMobile = Boolean(opts.mobile);
+    const mqListeners = [];
+    sandbox.matchMedia = function (query) {
+      return {
+        media: query,
+        get matches() { return isMobile; },
+        addEventListener(type, fn) {
+          if (type === 'change') mqListeners.push(fn);
+        }
+      };
+    };
+    harness.setMobile = function (next) {
+      isMobile = Boolean(next);
+      for (const fn of mqListeners) fn({ matches: isMobile });
+    };
+  }
   sandbox.window = sandbox;
 
   // Initial view classes, matching the shipped markup.
@@ -199,8 +219,8 @@ function assertCookieAuthInvariants(h) {
 
 // Creates a harness whose boot GET returns 401 (fresh visit) and then switches
 // fetchImpl to the provided postBootImpl before running unlock().
-async function createUnauthenticatedHarness(postBootImpl) {
-  const h = createHarness();
+async function createUnauthenticatedHarness(postBootImpl, options) {
+  const h = createHarness(options);
   await flushMicrotasks();
   h.fetchCalls.length = 0;
   if (typeof postBootImpl === 'function') {
@@ -803,5 +823,77 @@ test('an empty user list shows the empty state', async () => {
   assert.ok(h.els.get('usersTableWrapper').classList.contains('hidden'));
   assert.equal(h.els.get('usersTableBody').innerHTML, '');
   assert.equal(h.els.get('adminUserCountPill').textContent, '0 Users');
+  assertCookieAuthInvariants(h);
+});
+
+test('mobile console renders Suspend/Activate buttons and Suspended badge; desktop renders Disable/Enable/Disabled', async () => {
+  const users = [
+    { id: TEST_USER_UUID, studioUserId: 'maya', displayName: 'Maya', isActive: true, createdAt: '2026-12-01T00:00:00.000Z' },
+    { id: '22222222-2222-4333-8444-555555555555', studioUserId: 'alex', displayName: 'Alex', isActive: false, createdAt: '2026-12-02T00:00:00.000Z' }
+  ];
+
+  const hMobile = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async () => makeJsonResponse(200, { users })),
+    { mobile: true }
+  );
+  await unlock(hMobile);
+
+  const mobileHtml = hMobile.els.get('usersTableBody').innerHTML;
+  assert.ok(mobileHtml.includes('>Suspend<'), 'mobile active user button should read Suspend');
+  assert.ok(mobileHtml.includes('>Activate<'), 'mobile inactive user button should read Activate');
+  assert.ok(mobileHtml.includes('>Suspended<'), 'mobile inactive user badge should read Suspended');
+  assert.ok(!mobileHtml.includes('>Disable<'));
+  assert.ok(!mobileHtml.includes('>Enable<'));
+  assert.ok(!mobileHtml.includes('>Disabled<'));
+  assertCookieAuthInvariants(hMobile);
+
+  const hDesktop = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async () => makeJsonResponse(200, { users })),
+    { mobile: false }
+  );
+  await unlock(hDesktop);
+
+  const desktopHtml = hDesktop.els.get('usersTableBody').innerHTML;
+  assert.ok(desktopHtml.includes('>Disable<'), 'desktop active user button should read Disable');
+  assert.ok(desktopHtml.includes('>Enable<'), 'desktop inactive user button should read Enable');
+  assert.ok(desktopHtml.includes('>Disabled<'), 'desktop inactive user badge should read Disabled');
+  assert.ok(!desktopHtml.includes('>Suspend<'));
+  assert.ok(!desktopHtml.includes('>Activate<'));
+  assert.ok(!desktopHtml.includes('>Suspended<'));
+  assertCookieAuthInvariants(hDesktop);
+});
+
+test('unlocking after choosing Add User resets adminConsoleView to Users tab (no tab-add class)', async () => {
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async () => makeJsonResponse(200, { users: ONE_USER })),
+    { mobile: true }
+  );
+  await unlock(h);
+
+  h.els.get('adminTabAdd').click();
+  assert.ok(h.els.get('adminConsoleView').classList.contains('tab-add'));
+  assert.equal(h.els.get('adminTabAdd').getAttribute('aria-selected'), 'true');
+  assert.equal(h.els.get('adminTabUsers').getAttribute('aria-selected'), 'false');
+
+  await h.els.get('lockConsoleBtn').dispatch('click', { type: 'click' })[0];
+  await unlock(h);
+
+  assert.ok(!h.els.get('adminConsoleView').classList.contains('tab-add'));
+  assert.equal(h.els.get('adminTabUsers').getAttribute('aria-selected'), 'true');
+  assert.equal(h.els.get('adminTabAdd').getAttribute('aria-selected'), 'false');
+  assertCookieAuthInvariants(h);
+});
+
+test('mobile delete message includes studio id via textContent and ends with revoked immediately.', async () => {
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async () => makeJsonResponse(200, { users: ONE_USER })),
+    { mobile: true }
+  );
+  await unlock(h);
+
+  clickRowAction(h, 'delete-user', TEST_USER_UUID, 'maya');
+  const msg = h.els.get('deleteUserMessage').textContent;
+  assert.ok(msg.includes('"maya"'), `expected studio id in delete message, got: ${msg}`);
+  assert.ok(msg.endsWith('revoked immediately.'), `expected mobile delete message ending, got: ${msg}`);
   assertCookieAuthInvariants(h);
 });

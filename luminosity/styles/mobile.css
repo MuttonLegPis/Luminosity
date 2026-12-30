@@ -1717,6 +1717,394 @@
     border-color: transparent;
     color: #fff;
   }
+
+  /* =========================================================================
+     ADMIN CONSOLE MOBILE CHROME & LAYOUT (<= 768px, D-13, D-15)
+     Higher specificity via body.page-admin wins over admin.css @media (680px).
+     ========================================================================= */
+  body.page-admin .lbl-desktop {
+    display: none;
+  }
+
+  body.page-admin .lbl-mobile {
+    display: inline;
+  }
+
+  body.page-admin span.m-only {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ---- Lock Screen (#adminGateView) — no tab bar ---- */
+  body.page-admin .portal-wrapper {
+    align-items: flex-start;
+    justify-content: center;
+    min-height: 100dvh;
+    overflow-y: auto;
+    padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+  }
+
+  body.page-admin .login-card {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-radius: 0;
+    padding: 24px 16px;
+    max-width: 100%;
+    margin: auto 0;
+  }
+
+  body.page-admin .login-card::before {
+    display: none;
+  }
+
+  body.page-admin .gate-title {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  body.page-admin .portal-input {
+    min-height: 48px;
+    font-size: 16px;
+    border-radius: 12px;
+  }
+
+  body.page-admin .portal-btn {
+    width: 100%;
+    min-height: 48px;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 12px;
+  }
+
+  /* ---- Unlocked Console Top Bar ---- */
+  body.page-admin .header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    min-height: calc(56px + env(safe-area-inset-top));
+    padding: calc(6px + env(safe-area-inset-top)) 16px 6px;
+    background: rgba(20, 18, 16, 0.84);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--m-line);
+  }
+
+  body.page-admin .header-inner {
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  body.page-admin .brand {
+    min-width: 0;
+    flex: 1 1 auto;
+    gap: 8px;
+  }
+
+  body.page-admin .brand-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    padding: 3px;
+    flex-shrink: 0;
+  }
+
+  body.page-admin .brand-title {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  body.page-admin .brand-subtitle,
+  body.page-admin #refreshUsersBtn {
+    display: none;
+  }
+
+  body.page-admin .header-actions {
+    width: auto;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  body.page-admin #adminUserCountPill {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 8px;
+    white-space: nowrap;
+  }
+
+  body.page-admin .header-actions a.btn,
+  body.page-admin .header-actions #lockConsoleBtn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 9999px;
+    background: transparent;
+    border-color: transparent;
+    color: var(--m-text);
+  }
+
+  body.page-admin .header-actions a.btn:active,
+  body.page-admin .header-actions #lockConsoleBtn:active {
+    background: var(--m-elevated);
+  }
+
+  /* ---- Two-Tab Content Switching (Users vs Add User) ---- */
+  body.page-admin .main-content {
+    margin: 16px auto 0;
+    padding: 0 16px calc(88px + env(safe-area-inset-bottom));
+    gap: 16px;
+  }
+
+  body.page-admin #adminConsoleView .admin-create-section {
+    display: none;
+  }
+
+  body.page-admin #adminConsoleView.tab-add .admin-create-section {
+    display: flex;
+  }
+
+  body.page-admin #adminConsoleView.tab-add .admin-users-section {
+    display: none;
+  }
+
+  body.page-admin .admin-users-section.breakdown-card {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    gap: 12px;
+  }
+
+  body.page-admin .admin-create-section.breakdown-card {
+    background: var(--m-surface);
+    border: 1px solid var(--m-line);
+    border-radius: 12px;
+    padding: 16px;
+    gap: 16px;
+    box-shadow: none;
+  }
+
+  body.page-admin .section-title {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  body.page-admin .create-user-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  body.page-admin .form-actions-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  body.page-admin #createUserBtn {
+    width: 100%;
+    min-height: 48px;
+    font-size: 16px;
+    font-weight: 700;
+    border-radius: 12px;
+  }
+
+  /* ---- Provisioned Users Table -> Mobile Account Cards ---- */
+  body.page-admin .table-wrapper {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  body.page-admin .table {
+    min-width: 0;
+    width: 100%;
+    display: block;
+  }
+
+  body.page-admin .table thead {
+    display: none;
+  }
+
+  body.page-admin .table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  body.page-admin .table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "handle status"
+      "name name"
+      "created created"
+      "actions actions";
+    gap: 8px;
+    padding: 16px;
+    background: var(--m-surface);
+    border: 1px solid var(--m-line);
+    border-radius: 12px;
+  }
+
+  body.page-admin .table tbody tr:hover td {
+    background: transparent;
+  }
+
+  body.page-admin .table tbody td {
+    display: block;
+    padding: 0;
+    border-bottom: none;
+    min-width: 0;
+  }
+
+  body.page-admin .table tbody td.table-loading-cell {
+    grid-column: 1 / -1;
+    padding: 24px 8px;
+    text-align: center;
+  }
+
+  body.page-admin .table tbody td.user-handle {
+    grid-area: handle;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--m-text);
+    overflow-wrap: anywhere;
+  }
+
+  body.page-admin .table tbody td.user-status {
+    grid-area: status;
+    justify-self: end;
+    align-self: start;
+  }
+
+  body.page-admin .table tbody td.user-name {
+    grid-area: name;
+  }
+
+  body.page-admin .table tbody td.user-name .user-display-name {
+    display: block;
+    max-width: 100%;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--m-text-2);
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+
+  body.page-admin .table tbody td.user-created {
+    grid-area: created;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.33;
+    color: var(--m-text-3);
+  }
+
+  body.page-admin .table tbody td.user-actions {
+    grid-area: actions;
+    margin-top: 4px;
+  }
+
+  body.page-admin .table tbody td.user-actions .row-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  body.page-admin .table tbody td.user-actions .row-actions .btn-sm {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 4px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.15;
+    white-space: normal;
+    text-align: center;
+    border-radius: 10px;
+  }
+
+  /* ---- Admin Modals -> Rounded Bottom Sheets ---- */
+  body.page-admin .modal-overlay {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    z-index: 110;
+  }
+
+  body.page-admin .modal-container {
+    width: 100%;
+    max-width: 100%;
+    max-height: 85dvh;
+    overflow-y: auto;
+    border-radius: 20px 20px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    animation: mSheetSlideUp 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  body.page-admin .modal-title {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  body.page-admin .modal-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  body.page-admin .modal-actions .btn {
+    width: 100%;
+    min-height: 48px;
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: 10px;
+  }
+
+  /* ---- Admin Toasts Above Tab Bar (16px on Lock Screen) ---- */
+  body.page-admin .toast-container {
+    left: 16px;
+    right: 16px;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    z-index: 200;
+  }
+
+  body.page-admin #adminConsoleView.hidden ~ .toast-container {
+    bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  body.page-admin .toast {
+    max-width: 100%;
+  }
 }
 
 @media screen and (max-width: 768px) and (prefers-reduced-motion: reduce) {
@@ -1725,6 +2113,7 @@
   }
 
   .m-sheet-panel,
+  body.page-admin .modal-container,
   body.page-tracker #remindersTray,
   body.page-tracker .reminders-tray,
   body.page-tracker .droplet-morph-overlay.open .droplet-morph-dialog,

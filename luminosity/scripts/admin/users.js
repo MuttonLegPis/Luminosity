@@ -32,24 +32,28 @@
     N.dom.usersEmptyState.classList.add('hidden');
     N.dom.usersTableWrapper.classList.remove('hidden');
 
+    const mobile = typeof N.isMobile === 'function' && N.isMobile();
+
     N.dom.usersTableBody.innerHTML = N.state.users.map(function (u) {
       const safeId = N.escapeHTML(u.id);
       const safeHandle = N.escapeHTML(u.studioUserId);
       const safeDisplay = N.escapeHTML(u.displayName || '—');
       const statusBadge = u.isActive
         ? '<span class="badge-chip success">Active</span>'
-        : '<span class="badge-chip muted">Disabled</span>';
+        : '<span class="badge-chip muted">' + (mobile ? 'Suspended' : 'Disabled') + '</span>';
       const safeDate = N.escapeHTML(N.formatDateOnly(u.createdAt));
 
-      const toggleLabel = u.isActive ? 'Disable' : 'Enable';
+      const toggleLabel = u.isActive
+        ? (mobile ? 'Suspend' : 'Disable')
+        : (mobile ? 'Activate' : 'Enable');
 
       return (
         '<tr>' +
           '<td class="user-handle">' + safeHandle + '</td>' +
-          '<td><span class="user-display-name" title="' + safeDisplay + '">' + safeDisplay + '</span></td>' +
-          '<td>' + statusBadge + '</td>' +
+          '<td class="user-name"><span class="user-display-name" title="' + safeDisplay + '">' + safeDisplay + '</span></td>' +
+          '<td class="user-status">' + statusBadge + '</td>' +
           '<td class="user-created">' + safeDate + '</td>' +
-          '<td>' +
+          '<td class="user-actions">' +
             '<div class="row-actions">' +
               '<button type="button" class="btn btn-sm" data-action="reset-password" data-user-id="' + safeId + '" data-studio-id="' + safeHandle + '">Reset Password</button>' +
               '<button type="button" class="btn btn-sm" data-action="toggle-status" data-user-id="' + safeId + '" data-studio-id="' + safeHandle + '" data-is-active="' + (u.isActive ? 'true' : 'false') + '">' + toggleLabel + '</button>' +
@@ -89,6 +93,7 @@
   function showConsoleView() {
     N.dom.adminGateView.classList.add('hidden');
     N.dom.adminConsoleView.classList.remove('hidden');
+    if (typeof N.resetMobileTab === 'function') N.resetMobileTab();
   }
 
   async function lockConsole(errorMsg, options) {
@@ -141,6 +146,7 @@
     N.dom.resetNewPassword.value = '';
     N.dom.resetNewPassword.type = 'password';
     N.dom.toggleResetPassBtn.setAttribute('aria-label', 'Show password');
+    N.dom.toggleResetPassBtn.setAttribute('aria-pressed', 'false');
     N.dom.toggleResetPassBtn.title = 'Show password';
     N.dom.toggleResetPassBtn.innerHTML = N.EYE_OPEN_SVG;
     N.clearAlert(N.dom.resetPasswordError, [N.dom.resetNewPassword]);
@@ -158,8 +164,10 @@
   function openDeleteUserModal(userId, studioUserId) {
     closeAllModals();
     N.state.activeDeleteUser = { id: userId, studioUserId: studioUserId };
-    N.dom.deleteUserMessage.textContent =
-      'Permanently delete user "' + studioUserId + '" and revoke studio access? All records owned by this user will be removed or inaccessible. This action cannot be undone.';
+    const mobile = typeof N.isMobile === 'function' && N.isMobile();
+    N.dom.deleteUserMessage.textContent = mobile
+      ? 'Permanently delete studio account "' + studioUserId + '"? Their session will be revoked immediately.'
+      : 'Permanently delete user "' + studioUserId + '" and revoke studio access? All records owned by this user will be removed or inaccessible. This action cannot be undone.';
     N.dom.deleteUserModalOverlay.classList.add('open');
     document.body.classList.add('modal-open');
     N.dom.cancelDeleteUserBtn.focus();
@@ -184,8 +192,12 @@
         return;
       }
 
+      const mobile = typeof N.isMobile === 'function' && N.isMobile();
+      const actionVerb = nextActive
+        ? (mobile ? 'Activated' : 'Enabled')
+        : (mobile ? 'Suspended' : 'Disabled');
       N.showToast(
-        (nextActive ? 'Enabled' : 'Disabled') + ' studio account "' + studioUserId + '".',
+        actionVerb + ' studio account "' + studioUserId + '".',
         'success'
       );
       await fetchUsersList();
