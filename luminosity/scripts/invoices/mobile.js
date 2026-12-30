@@ -355,7 +355,17 @@
 
     const mql = window.matchMedia('(max-width: 768px)');
     if (mql) {
-      const onChange = () => {
+      const onChange = (ev) => {
+        const matches = ev ? Boolean(ev.matches) : Boolean(mql.matches);
+        if (!matches) {
+          if (window.LuminosityMobileSheet && typeof window.LuminosityMobileSheet.closeAll === 'function') {
+            window.LuminosityMobileSheet.closeAll();
+          } else {
+            ['mobileSavedSheet', 'mobileRowSheet', 'mobileConfirmSheet'].forEach((id) => {
+              closeSheet(document.getElementById(id));
+            });
+          }
+        }
         syncMobileTabs();
         updateCloudAccessibility();
         const dbStage = document.getElementById('stageDatabaseView');
