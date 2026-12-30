@@ -19,8 +19,8 @@ Written before the code they cover is refactored. `node --test`, `.test.cjs`, st
 
 - [x] **INV-01**: The day a project becomes Pending is recorded (re-entering Pending records the new day), and "Official Invoice" uses it as the invoice date. Saved invoices are never rewritten. Projects without a recorded day keep using the start date
 - [ ] **INV-02**: With no uploaded logo, or after "Remove logo", the preview, settings preview and PDF show the "L" box
-- [ ] **INV-03**: New invoice IDs are month (3 letters) + 1 random digit + 2-digit monthly sequence + 1 random digit (`DEC4072`); from sequence 100 there are 2 leading random digits (`DEC481002`). Existing IDs are unchanged
-- [ ] **INV-04**: Monthly sequence continues from the highest number in cloud and history, and an ID already in history is regenerated on save
+- [x] **INV-03**: New invoice IDs are month (3 letters) + 1 random digit + 2-digit monthly sequence + 1 random digit (`DEC4072`); from sequence 100 there are 2 leading random digits (`DEC481002`). Existing IDs are unchanged
+- [x] **INV-04**: Monthly sequence continues from the highest number in cloud and history, and an ID already in history is regenerated on save
 - [ ] **INV-05**: If a project cannot be staged for the invoice page, the user stays on the Tracker with an error; a malformed payload is reported on the invoice page
 
 ### Security
@@ -71,8 +71,8 @@ No build step; public globals such as `window.StudioDB` keep the same surface.
 | TEST-04 | Phase 11 | Complete |
 | INV-01 | Phase 12 | Complete |
 | INV-02 | Phase 12 | Pending |
-| INV-03 | Phase 12 | Pending |
-| INV-04 | Phase 12 | Pending |
+| INV-03 | Phase 12 | Complete |
+| INV-04 | Phase 12 | Complete |
 | INV-05 | Phase 12 | Pending |
 | SECR-01 | Phase 11 | Complete |
 | SECR-02 | Phase 13 | Pending |

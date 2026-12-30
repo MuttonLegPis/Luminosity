@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 12
 current_phase_name: Invoicing Fixes
 status: executing
-stopped_at: Completed 12-01-PLAN.md
-last_updated: "2026-12-30T11:23:57.468Z"
+stopped_at: Completed 12-02-PLAN.md
+last_updated: "2026-12-30T11:39:26.879Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 12 execution resumed (wave continue)
-state_head: 132c33a2b0aa9ee978101033733c4d288f25efe1
+state_head: 059a232a2298772a0c78998cd7394e395939ae26
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 9
-  completed_plans: 7
+  completed_plans: 8
   percent: 25
 milestone_name: Hardening, Mobile Redesign & Debt Paydown
 milestone: null
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 12 (Invoicing Fixes) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-12-30 — Phase 12 execution resumed (wave continue)
 
@@ -93,6 +93,7 @@ Progress: [███░░░░░░░] 25%
 | Phase 11 P05 | 22min | 3 tasks | 12 files |
 | Phase 11 P06 | 29min | 3 tasks | 13 files |
 | Phase 12 P01 | 104min | 2 tasks | 8 files |
+| Phase 12 P02 | 30min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -114,6 +115,9 @@ Recent decisions affecting current work:
 - [Phase 12]: upsertProjectRows retry: on PGRST204/42703 naming pending_date, strip the column and upsert once more so saves survive a database without it
 - [Phase 12]: mapDbToProject(row, prior): a missing or empty cloud pending_date never erases the cached pendingDate (cloud pull + realtime pass the cached project)
 - [Phase 12]: replace_all_projects carries pending_date (insert/select/recordset/conflict) with auth.uid() scoping, invoker rights and grants unchanged (T-12-02)
+- [Phase 12]: Old-style invoice id regex bounded to 3 sequence digits and month-scoped, so legacy ids never feed the new sequence (T-12-05)
+- [Phase 12]: Save chain captures N.invoice at call time and swallows rejections: one failed save cannot block later ones, an in-flight invoice switch cannot misdirect a write
+- [Phase 12]: reuseUnchanged content fingerprint uses fixed key order and excludes id/idSeq/item metadata, so stored and live objects compare equal
 
 ### Pending Todos
 
@@ -141,8 +145,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-30T11:23:57.399Z
-Stopped at: Completed 12-01-PLAN.md
+Last session: 2026-12-30T11:39:26.809Z
+Stopped at: Completed 12-02-PLAN.md
 Resume file: None
 
 ## Operator Next Steps
