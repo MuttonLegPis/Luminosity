@@ -4,9 +4,8 @@
  * Shared state object, storage-key constants, session sync, and the primitive
  * helpers behind the Supabase data layer. Extracted from core/db.js (DEBT-05)
  * with zero behavior change. Exposes window.StudioDBInternal; the three
- * reassigned session bindings (initPromise, initInFlight,
- * lastSyncedAccessToken) live on that namespace so later-loaded files share
- * a single instance.
+ * reassigned session-tracking bindings live on that namespace so that
+ * later-loaded files share a single instance.
  */
 
 (function (window) {

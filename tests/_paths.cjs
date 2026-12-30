@@ -24,6 +24,9 @@ const paths = {
   AUTH_JS: path.join(LUMINOSITY_DIR, 'scripts', 'core', 'auth.js'),
   DB_JS: path.join(LUMINOSITY_DIR, 'scripts', 'core', 'db.js'),
   DB_STATE_JS: path.join(LUMINOSITY_DIR, 'scripts', 'core', 'db', 'state.js'),
+  DB_PROJECTS_JS: path.join(LUMINOSITY_DIR, 'scripts', 'core', 'db', 'projects.js'),
+  DB_CLIENTS_JS: path.join(LUMINOSITY_DIR, 'scripts', 'core', 'db', 'clients.js'),
+  DB_KV_JS: path.join(LUMINOSITY_DIR, 'scripts', 'core', 'db', 'kv.js'),
   PUSH_CLIENT_JS: path.join(LUMINOSITY_DIR, 'scripts', 'push', 'client.js'),
   PUSH_TRAY_STATE_JS: path.join(LUMINOSITY_DIR, 'scripts', 'push', 'tray-state.js'),
   TRACKER_STATE_JS: path.join(LUMINOSITY_DIR, 'scripts', 'tracker', 'state.js'),
@@ -36,7 +39,7 @@ const paths = {
 
 // Per-domain load order (D-12): today's entry files only. Later split plans add
 // entries here and every test follows automatically.
-const DB_SCRIPTS = [paths.DB_STATE_JS, paths.DB_JS];
+const DB_SCRIPTS = [paths.DB_STATE_JS, paths.DB_PROJECTS_JS, paths.DB_CLIENTS_JS, paths.DB_KV_JS, paths.DB_JS];
 const INVOICES_SCRIPTS = [paths.INVOICES_APP_JS];
 const PUSH_CLIENT_SCRIPTS = [paths.PUSH_CLIENT_JS];
 const ADMIN_SCRIPTS = [paths.ADMIN_HTML];
