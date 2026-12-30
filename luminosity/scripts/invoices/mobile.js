@@ -265,6 +265,7 @@
       if (csvBtn) {
         const origCsvLabel = String(csvBtn.textContent || '').trim();
         const csvObserver = new window.MutationObserver(() => {
+          if (typeof N.isMobile !== 'function' || !N.isMobile()) return;
           const next = String(csvBtn.textContent || '').trim();
           if (next && next !== origCsvLabel && typeof N.showInvoiceNotice === 'function') {
             N.showInvoiceNotice(next, next === 'No invoices' ? 'warning' : 'info');
