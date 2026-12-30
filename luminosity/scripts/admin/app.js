@@ -20,28 +20,34 @@
     N.clearAlert(N.dom.adminGateError, [N.dom.adminSecretInput]);
     N.dom.unlockBtn.disabled = true;
     N.dom.unlockBtn.textContent = 'Unlocking...';
-    N.setSecret(entered);
 
     try {
-      const resp = await N.apiRequest('GET');
-      if (!resp.ok) {
-        N.setSecret('');
-        N.safeSessionRemove(N.SESSION_ADMIN_SECRET_KEY);
+      const sessionResp = await N.apiRequest('POST', { secret: entered }, '/api/admin/session');
+      if (!sessionResp.ok) {
         N.showAlert(
           N.dom.adminGateError,
-          resp.data.error || 'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.',
+          sessionResp.data.error || 'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.',
           N.dom.adminSecretInput
         );
         return;
       }
 
-      N.safeSessionSet(N.SESSION_ADMIN_SECRET_KEY, entered);
-      N.state.users = Array.isArray(resp.data.users) ? resp.data.users : [];
+      N.dom.adminSecretInput.value = '';
+      const listResp = await N.apiRequest('GET');
+      if (!listResp.ok) {
+        N.showAlert(
+          N.dom.adminGateError,
+          listResp.data.error || 'Failed to load studio accounts.',
+          N.dom.adminSecretInput
+        );
+        return;
+      }
+
+      N.state.users = Array.isArray(listResp.data.users) ? listResp.data.users : [];
       N.showConsoleView();
       N.renderUsersTable();
       N.showToast('Admin console unlocked.', 'success');
     } catch (_) {
-      N.setSecret('');
       N.showAlert(
         N.dom.adminGateError,
         'Unable to reach studio authentication service. Refresh the page or check server configuration.',
@@ -85,7 +91,7 @@
       });
 
       if (resp.status === 401) {
-        N.lockConsole(resp.data.error || 'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.');
+        N.lockConsole(resp.data.error || 'Admin session expired or invalid. Unlock the admin console and try again.');
         return;
       }
 
@@ -125,7 +131,7 @@
   });
 
   N.dom.lockConsoleBtn.addEventListener('click', function () {
-    N.lockConsole('');
+    N.lockConsole('', { revokeServer: true });
   });
 
   N.dom.refreshUsersBtn.addEventListener('click', function () {
@@ -180,7 +186,7 @@
       });
 
       if (resp.status === 401) {
-        N.lockConsole(resp.data.error || 'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.');
+        N.lockConsole(resp.data.error || 'Admin session expired or invalid. Unlock the admin console and try again.');
         return;
       }
 
@@ -217,7 +223,7 @@
       const resp = await N.apiRequest('DELETE', { userId: target.id });
 
       if (resp.status === 401) {
-        N.lockConsole(resp.data.error || 'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.');
+        N.lockConsole(resp.data.error || 'Admin session expired or invalid. Unlock the admin console and try again.');
         return;
       }
 
@@ -263,21 +269,17 @@
     }
   });
 
-  // Restore unlocked console if tab session already holds a valid secret
+  // Restore unlocked console if browser already holds a valid HttpOnly admin session cookie
   (async function bootstrapAdminSession() {
-    const savedSecret = N.safeSessionGet(N.SESSION_ADMIN_SECRET_KEY);
-    if (!savedSecret) return;
-    N.setSecret(savedSecret);
     N.dom.unlockBtn.disabled = true;
     N.dom.unlockBtn.textContent = 'Restoring...';
     try {
       const resp = await N.apiRequest('GET');
       if (resp.status === 401) {
-        N.lockConsole(resp.data.error || 'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.');
+        N.clearAlert(N.dom.adminGateError, [N.dom.adminSecretInput]);
         return;
       }
       if (!resp.ok) {
-        N.dom.adminSecretInput.value = savedSecret;
         N.showAlert(
           N.dom.adminGateError,
           (resp.data && resp.data.error) || 'Failed to load studio accounts. Click Unlock or refresh to retry.',
@@ -289,7 +291,6 @@
       N.showConsoleView();
       N.renderUsersTable();
     } catch (_) {
-      N.dom.adminSecretInput.value = savedSecret;
       N.showAlert(
         N.dom.adminGateError,
         'Unable to reach studio authentication service. Refresh the page or click Unlock to retry.',

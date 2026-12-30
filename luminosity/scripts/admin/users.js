@@ -67,7 +67,7 @@
     try {
       const resp = await N.apiRequest('GET');
       if (resp.status === 401) {
-        lockConsole(resp.data.error || 'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.');
+        lockConsole(resp.data.error || 'Admin session expired or invalid. Unlock the admin console and try again.');
         return false;
       }
       if (!resp.ok) {
@@ -91,15 +91,19 @@
     N.dom.adminConsoleView.classList.remove('hidden');
   }
 
-  function lockConsole(errorMsg) {
+  function lockConsole(errorMsg, options) {
     closeAllModals();
-    N.setSecret('');
     N.state.users = [];
-    N.safeSessionRemove(N.SESSION_ADMIN_SECRET_KEY);
     N.dom.adminSecretInput.value = '';
     N.dom.adminConsoleView.classList.add('hidden');
     N.dom.adminGateView.classList.remove('hidden');
     N.clearAlert(N.dom.createUserError, [N.dom.newStudioUserId, N.dom.newPassword]);
+    if (options && options.revokeServer) {
+      fetch('/api/admin/session', {
+        method: 'DELETE',
+        credentials: 'same-origin'
+      }).catch(function () {});
+    }
     if (errorMsg) {
       N.showAlert(N.dom.adminGateError, errorMsg, N.dom.adminSecretInput);
     } else {
@@ -151,7 +155,7 @@
       });
 
       if (resp.status === 401) {
-        lockConsole(resp.data.error || 'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.');
+        lockConsole(resp.data.error || 'Admin session expired or invalid. Unlock the admin console and try again.');
         return;
       }
 

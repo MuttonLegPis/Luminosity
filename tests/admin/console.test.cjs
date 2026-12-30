@@ -1,11 +1,10 @@
 'use strict';
 
-// Characterization tests for the admin console inline script in admin.html.
-// The script loads through the shared loader (runScripts + ADMIN_SCRIPTS) into
-// a vm context whose `window` is the sandbox global, so every assertion
-// observes DOM stubs, recorded fetch calls and the session store — never a
-// closure variable. Behaviour is pinned as-is (defects included) so the later
-// admin extraction cannot change it unnoticed.
+// Characterization and SECR-02/SECR-03 tests for the admin console scripts
+// (luminosity/scripts/admin/{state,users,app}.js). Loads through the shared
+// VM loader (runScripts + ADMIN_SCRIPTS) and observes DOM stubs, recorded
+// fetch calls (including credentials: 'same-origin'), and sessionStorage
+// (which must remain empty across all flows).
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -14,7 +13,6 @@ const vm = require('node:vm');
 const PATHS = require('../_paths.cjs');
 const { runScripts, ADMIN_SCRIPTS } = PATHS;
 
-const SESSION_ADMIN_SECRET_KEY = 'luminosity:admin_secret';
 const FAKE_ADMIN_SECRET = 'fake-test-secret-not-real';
 const TEST_USER_UUID = '11111111-2222-4333-8444-555555555555';
 
@@ -57,12 +55,15 @@ function createHarness(options) {
   const docListeners = new Map();
   const sessionStore = new Map();
   const fetchCalls = [];
+  const defaultUnauthImpl = async () => makeJsonResponse(401, {
+    error: 'Admin session expired or invalid. Unlock the admin console and try again.'
+  });
   const harness = {
     els: els,
     fetchCalls: fetchCalls,
     sessionStore: sessionStore,
     body: null,
-    fetchImpl: typeof opts.fetchImpl === 'function' ? opts.fetchImpl : null
+    fetchImpl: typeof opts.fetchImpl === 'function' ? opts.fetchImpl : defaultUnauthImpl
   };
 
   function makeEl(id) {
@@ -151,6 +152,7 @@ function createHarness(options) {
       fetchCalls.push({
         url: url,
         method: method,
+        credentials: fetchOpts && fetchOpts.credentials,
         headers: (fetchOpts && fetchOpts.headers) || {},
         body: fetchOpts && fetchOpts.body
       });
@@ -162,10 +164,6 @@ function createHarness(options) {
     console: { log() {}, warn() {}, error() {} }
   };
   sandbox.window = sandbox;
-
-  if (opts.savedSecret !== undefined) {
-    sessionStore.set(SESSION_ADMIN_SECRET_KEY, opts.savedSecret);
-  }
 
   // Initial view classes, matching the shipped markup.
   getEl('adminConsoleView').classList.add('hidden');
@@ -181,6 +179,32 @@ function createHarness(options) {
   const ctx = vm.createContext(sandbox);
   runScripts(ctx, ADMIN_SCRIPTS);
   return harness;
+}
+
+function assertCookieAuthInvariants(h) {
+  assert.equal(h.sessionStore.size, 0, 'sessionStorage must never store any admin secret');
+  for (const call of h.fetchCalls) {
+    assert.equal(call.credentials, 'same-origin', `${call.method} ${call.url} must pass credentials: same-origin`);
+    for (const headerName of Object.keys(call.headers || {})) {
+      assert.notEqual(
+        headerName.toLowerCase(),
+        'x-admin-secret',
+        `${call.method} ${call.url} must never send x-admin-secret`
+      );
+    }
+  }
+}
+
+// Creates a harness whose boot GET returns 401 (fresh visit) and then switches
+// fetchImpl to the provided postBootImpl before running unlock().
+async function createUnauthenticatedHarness(postBootImpl) {
+  const h = createHarness();
+  await flushMicrotasks();
+  h.fetchCalls.length = 0;
+  if (typeof postBootImpl === 'function') {
+    h.fetchImpl = postBootImpl;
+  }
+  return h;
 }
 
 async function unlock(h) {
@@ -220,20 +244,23 @@ const ONE_USER = [{
   createdAt: '2026-12-01T00:00:00.000Z'
 }];
 
-test('gate form submit with a fake secret unlocks the console end to end', async () => {
-  const h = createHarness({
-    fetchImpl: async () => makeJsonResponse(200, {
-      users: [
-        {
-          id: TEST_USER_UUID,
-          studioUserId: 'maya',
-          displayName: 'Maya R',
-          isActive: true,
-          createdAt: '2026-12-01T00:00:00.000Z'
-        }
-      ]
-    })
-  });
+function makeSessionAndUsersImpl(usersHandler) {
+  return async (url, opts) => {
+    const method = (opts && opts.method) || 'GET';
+    if (url === '/api/admin/session' && method === 'POST') {
+      return makeJsonResponse(200, { authenticated: true, expiresAt: 1900000000 });
+    }
+    if (url === '/api/admin/session' && method === 'DELETE') {
+      return makeJsonResponse(200, { authenticated: false });
+    }
+    return usersHandler(url, opts, method);
+  };
+}
+
+test('gate form submit posts to /api/admin/session, loads users via cookie, clears input, and stores nothing in sessionStorage', async () => {
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async () => makeJsonResponse(200, { users: ONE_USER }))
+  );
 
   h.els.get('adminSecretInput').value = FAKE_ADMIN_SECRET;
 
@@ -241,14 +268,17 @@ test('gate form submit with a fake secret unlocks the console end to end', async
     .dispatch('submit', { type: 'submit', preventDefault() {} })[0];
   await submit;
 
-  // One GET /api/admin/users carrying the secret header.
-  assert.equal(h.fetchCalls.length, 1);
-  assert.equal(h.fetchCalls[0].url, '/api/admin/users');
-  assert.equal(h.fetchCalls[0].method, 'GET');
-  assert.equal(h.fetchCalls[0].headers['x-admin-secret'], FAKE_ADMIN_SECRET);
+  // POST /api/admin/session followed by GET /api/admin/users.
+  assert.equal(h.fetchCalls.length, 2);
+  assert.equal(h.fetchCalls[0].url, '/api/admin/session');
+  assert.equal(h.fetchCalls[0].method, 'POST');
+  assert.deepEqual(JSON.parse(h.fetchCalls[0].body), { secret: FAKE_ADMIN_SECRET });
+  assert.equal(h.fetchCalls[1].url, '/api/admin/users');
+  assert.equal(h.fetchCalls[1].method, 'GET');
 
-  // Secret stored under the session key, gate hidden, console revealed.
-  assert.equal(h.sessionStore.get(SESSION_ADMIN_SECRET_KEY), FAKE_ADMIN_SECRET);
+  // Input cleared, zero sessionStorage writes, gate hidden, console revealed.
+  assert.equal(h.els.get('adminSecretInput').value, '');
+  assertCookieAuthInvariants(h);
   assert.ok(h.els.get('adminGateView').classList.contains('hidden'));
   assert.ok(!h.els.get('adminConsoleView').classList.contains('hidden'));
 
@@ -268,72 +298,103 @@ test('gate form submit with a fake secret unlocks the console end to end', async
 });
 
 test('unlock button stays disabled while the request is in flight and is restored after', async () => {
-  let resolveList;
-  const pending = new Promise(resolve => { resolveList = resolve; });
-  const h = createHarness({ fetchImpl: () => pending });
+  let resolveSession;
+  const pendingSession = new Promise(resolve => { resolveSession = resolve; });
+  const h = await createUnauthenticatedHarness(async (url, opts) => {
+    if (url === '/api/admin/session') return pendingSession;
+    return makeJsonResponse(200, { users: ONE_USER });
+  });
 
   h.els.get('adminSecretInput').value = FAKE_ADMIN_SECRET;
   const submit = h.els.get('adminGateForm')
     .dispatch('submit', { type: 'submit', preventDefault() {} })[0];
 
-  // Mid-flight: the request is out and the button is locked.
+  // Mid-flight: session request is out and button is locked.
   assert.equal(h.fetchCalls.length, 1);
+  assert.equal(h.fetchCalls[0].url, '/api/admin/session');
   assert.equal(h.els.get('unlockBtn').disabled, true);
   assert.equal(h.els.get('unlockBtn').textContent, 'Unlocking...');
 
-  resolveList(makeJsonResponse(200, { users: ONE_USER }));
+  resolveSession(makeJsonResponse(200, { authenticated: true, expiresAt: 1900000000 }));
   await submit;
 
   assert.equal(h.els.get('unlockBtn').disabled, false);
   assert.equal(h.els.get('unlockBtn').textContent, 'UNLOCK ADMIN CONSOLE');
+  assertCookieAuthInvariants(h);
 });
 
 test('empty secret shows the gate error and sends nothing', async () => {
-  const h = createHarness();
+  const h = await createUnauthenticatedHarness();
 
   h.els.get('adminSecretInput').value = '';
   await h.els.get('adminGateForm')
     .dispatch('submit', { type: 'submit', preventDefault() {} })[0];
 
   assert.equal(h.fetchCalls.length, 0);
-  assert.equal(h.els.get('adminGateError').textContent,
-    'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.');
+  assert.equal(
+    h.els.get('adminGateError').textContent,
+    'Invalid admin secret key. Confirm ADMIN_SECRET_KEY and try again.'
+  );
   assert.ok(h.els.get('adminGateError').classList.contains('visible'));
   assert.ok(h.els.get('adminSecretInput').classList.contains('is-error'));
-  assert.equal(h.sessionStore.has(SESSION_ADMIN_SECRET_KEY), false);
+  assert.equal(h.sessionStore.size, 0);
   assert.equal(h.els.get('unlockBtn').disabled, false);
 });
 
 test('401 at the gate shows the server message and stores nothing', async () => {
-  const h = createHarness({
-    fetchImpl: async () => makeJsonResponse(401, { error: 'Invalid credentials from server' })
-  });
+  const h = await createUnauthenticatedHarness(async () =>
+    makeJsonResponse(401, { error: 'Invalid credentials from server' })
+  );
 
   h.els.get('adminSecretInput').value = FAKE_ADMIN_SECRET;
   await h.els.get('adminGateForm')
     .dispatch('submit', { type: 'submit', preventDefault() {} })[0];
 
   assert.equal(h.fetchCalls.length, 1);
-  assert.equal(h.sessionStore.has(SESSION_ADMIN_SECRET_KEY), false);
+  assert.equal(h.fetchCalls[0].url, '/api/admin/session');
+  assert.equal(h.fetchCalls[0].method, 'POST');
+  assertCookieAuthInvariants(h);
   assert.equal(h.els.get('adminGateError').textContent, 'Invalid credentials from server');
   assert.ok(h.els.get('adminGateError').classList.contains('visible'));
-  // Still on the gate: the console was never revealed.
   assert.ok(!h.els.get('adminGateView').classList.contains('hidden'));
   assert.ok(h.els.get('adminConsoleView').classList.contains('hidden'));
   assert.equal(h.els.get('unlockBtn').disabled, false);
 });
 
-test('boot with a saved secret restores the console without re-typing it', async () => {
+test('429 lockout at the gate displays the server retry-after error and keeps console hidden', async () => {
+  const h = await createUnauthenticatedHarness(async () =>
+    makeJsonResponse(429, {
+      error: 'Too many failed attempts. Try again in 15 minutes.',
+      retryAfter: 900
+    })
+  );
+
+  h.els.get('adminSecretInput').value = FAKE_ADMIN_SECRET;
+  await h.els.get('adminGateForm')
+    .dispatch('submit', { type: 'submit', preventDefault() {} })[0];
+
+  assert.equal(h.fetchCalls.length, 1);
+  assert.equal(h.fetchCalls[0].url, '/api/admin/session');
+  assertCookieAuthInvariants(h);
+  assert.equal(
+    h.els.get('adminGateError').textContent,
+    'Too many failed attempts. Try again in 15 minutes.'
+  );
+  assert.ok(h.els.get('adminGateError').classList.contains('visible'));
+  assert.ok(!h.els.get('adminGateView').classList.contains('hidden'));
+  assert.ok(h.els.get('adminConsoleView').classList.contains('hidden'));
+});
+
+test('boot with an active cookie restores the console without typing a secret or reading sessionStorage', async () => {
   const h = createHarness({
-    savedSecret: FAKE_ADMIN_SECRET,
     fetchImpl: async () => makeJsonResponse(200, { users: ONE_USER })
   });
   await flushMicrotasks();
 
   assert.equal(h.fetchCalls.length, 1);
+  assert.equal(h.fetchCalls[0].url, '/api/admin/users');
   assert.equal(h.fetchCalls[0].method, 'GET');
-  assert.equal(h.fetchCalls[0].headers['x-admin-secret'], FAKE_ADMIN_SECRET);
-  assert.equal(h.sessionStore.get(SESSION_ADMIN_SECRET_KEY), FAKE_ADMIN_SECRET);
+  assertCookieAuthInvariants(h);
   assert.ok(!h.els.get('adminConsoleView').classList.contains('hidden'));
   assert.ok(h.els.get('adminGateView').classList.contains('hidden'));
   assert.ok(h.els.get('usersTableBody').innerHTML.includes('maya'));
@@ -341,33 +402,33 @@ test('boot with a saved secret restores the console without re-typing it', async
   assert.equal(h.els.get('unlockBtn').textContent, 'UNLOCK ADMIN CONSOLE');
 });
 
-test('boot restore with a rejected secret locks the console and clears the stored key', async () => {
+test('fresh unauthenticated boot (401) stays quietly on the gate with no red error alert', async () => {
   const h = createHarness({
-    savedSecret: FAKE_ADMIN_SECRET,
-    fetchImpl: async () => makeJsonResponse(401, { error: 'Expired secret' })
+    fetchImpl: async () => makeJsonResponse(401, {
+      error: 'Admin session expired or invalid. Unlock the admin console and try again.'
+    })
   });
   await flushMicrotasks();
 
   assert.equal(h.fetchCalls.length, 1);
-  assert.equal(h.sessionStore.has(SESSION_ADMIN_SECRET_KEY), false);
+  assert.equal(h.fetchCalls[0].url, '/api/admin/users');
+  assertCookieAuthInvariants(h);
   assert.equal(h.els.get('adminSecretInput').value, '');
   assert.ok(!h.els.get('adminGateView').classList.contains('hidden'));
   assert.ok(h.els.get('adminConsoleView').classList.contains('hidden'));
-  assert.equal(h.els.get('adminGateError').textContent, 'Expired secret');
+  assert.ok(!h.els.get('adminGateError').classList.contains('visible'));
+  assert.equal(h.els.get('adminGateError').textContent, '');
 });
 
-test('boot restore with a network error keeps the gate and prefills the saved secret', async () => {
+test('boot restore with a network error keeps the gate, shows connectivity alert, and leaves input empty', async () => {
   const h = createHarness({
-    savedSecret: FAKE_ADMIN_SECRET,
     fetchImpl: async () => { throw new Error('network down'); }
   });
   await flushMicrotasks();
 
   assert.equal(h.fetchCalls.length, 1);
-  // Pinned as-is: the stored secret survives a transport failure and is
-  // prefilled for a manual retry (later phases may want to clear it).
-  assert.equal(h.sessionStore.get(SESSION_ADMIN_SECRET_KEY), FAKE_ADMIN_SECRET);
-  assert.equal(h.els.get('adminSecretInput').value, FAKE_ADMIN_SECRET);
+  assertCookieAuthInvariants(h);
+  assert.equal(h.els.get('adminSecretInput').value, '');
   assert.ok(!h.els.get('adminGateView').classList.contains('hidden'));
   assert.ok(h.els.get('adminGateError').classList.contains('visible'));
   assert.ok(h.els.get('adminGateError').textContent
@@ -375,27 +436,37 @@ test('boot restore with a network error keeps the gate and prefills the saved se
   assert.equal(h.els.get('unlockBtn').disabled, false);
 });
 
-test('Lock Console clears storage, the secret field and the user list', async () => {
-  const responses = [
-    makeJsonResponse(200, { users: ONE_USER }),
-    makeJsonResponse(200, { users: [{
-      id: '99999999-8888-4777-6666-555555555555',
-      studioUserId: 'leo',
-      displayName: 'Leo',
-      isActive: false,
-      createdAt: '2026-12-02T00:00:00.000Z'
-    }] })
-  ];
-  let call = 0;
-  const h = createHarness({ fetchImpl: async () => responses[call++] });
+test('Lock Console sends DELETE /api/admin/session and clears the secret field and user list', async () => {
+  let getCount = 0;
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async () => {
+      getCount += 1;
+      if (getCount === 1) return makeJsonResponse(200, { users: ONE_USER });
+      return makeJsonResponse(200, {
+        users: [{
+          id: '99999999-8888-4777-6666-555555555555',
+          studioUserId: 'leo',
+          displayName: 'Leo',
+          isActive: false,
+          createdAt: '2026-12-02T00:00:00.000Z'
+        }]
+      });
+    })
+  );
 
   await unlock(h);
   assert.ok(h.els.get('usersTableBody').innerHTML.includes('maya'));
 
   h.els.get('lockConsoleBtn').dispatch('click', { type: 'click' });
+  await flushMicrotasks();
 
-  // Storage, secret field and views reset; a manual lock shows no error.
-  assert.equal(h.sessionStore.has(SESSION_ADMIN_SECRET_KEY), false);
+  // DELETE /api/admin/session was dispatched with credentials: 'same-origin'.
+  const deleteSessionCall = h.fetchCalls.find(c => c.url === '/api/admin/session' && c.method === 'DELETE');
+  assert.ok(deleteSessionCall, 'Lock Console must call DELETE /api/admin/session');
+  assert.equal(deleteSessionCall.credentials, 'same-origin');
+
+  // Secret field and views reset; a manual lock shows no error.
+  assertCookieAuthInvariants(h);
   assert.equal(h.els.get('adminSecretInput').value, '');
   assert.ok(!h.els.get('adminGateView').classList.contains('hidden'));
   assert.ok(h.els.get('adminConsoleView').classList.contains('hidden'));
@@ -410,9 +481,9 @@ test('Lock Console clears storage, the secret field and the user list', async ()
 });
 
 test('create rejects an invalid handle without sending a request', async () => {
-  const h = createHarness({
-    fetchImpl: async () => makeJsonResponse(200, { users: ONE_USER })
-  });
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async () => makeJsonResponse(200, { users: ONE_USER }))
+  );
   await unlock(h);
   const callsAfterUnlock = h.fetchCalls.length;
 
@@ -426,12 +497,13 @@ test('create rejects an invalid handle without sending a request', async () => {
     .includes('Studio User ID must be 2-32'));
   assert.ok(h.els.get('newStudioUserId').classList.contains('is-error'));
   assert.equal(h.els.get('newStudioUserId').getAttribute('aria-invalid'), 'true');
+  assertCookieAuthInvariants(h);
 });
 
 test('create rejects a short password without sending a request', async () => {
-  const h = createHarness({
-    fetchImpl: async () => makeJsonResponse(200, { users: ONE_USER })
-  });
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async () => makeJsonResponse(200, { users: ONE_USER }))
+  );
   await unlock(h);
   const callsAfterUnlock = h.fetchCalls.length;
 
@@ -444,16 +516,16 @@ test('create rejects a short password without sending a request', async () => {
   assert.equal(h.fetchCalls.length, callsAfterUnlock);
   assert.ok(h.els.get('createUserError').textContent.includes('at least 8 characters'));
   assert.ok(h.els.get('newPassword').classList.contains('is-error'));
+  assertCookieAuthInvariants(h);
 });
 
 test('create posts the lower-cased handle and refreshes the list', async () => {
-  const h = createHarness({
-    fetchImpl: async (url, opts) => {
-      const method = (opts && opts.method) || 'GET';
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async (url, opts, method) => {
       if (method === 'POST') return makeJsonResponse(201, { ok: true });
       return makeJsonResponse(200, { users: ONE_USER });
-    }
-  });
+    })
+  );
   await unlock(h);
 
   h.els.get('newStudioUserId').value = '  Maya-2  ';
@@ -462,9 +534,10 @@ test('create posts the lower-cased handle and refreshes the list', async () => {
   await h.els.get('createUserForm')
     .dispatch('submit', { type: 'submit', preventDefault() {} })[0];
 
-  // Unlock GET, create POST, refresh GET.
-  assert.equal(h.fetchCalls.length, 3);
-  const post = h.fetchCalls[1];
+  // POST session, GET users, POST create, GET refresh.
+  assert.equal(h.fetchCalls.length, 4);
+  const post = h.fetchCalls[2];
+  assert.equal(post.url, '/api/admin/users');
   assert.equal(post.method, 'POST');
   assert.deepEqual(JSON.parse(post.body), {
     studioUserId: 'maya-2',
@@ -475,19 +548,19 @@ test('create posts the lower-cased handle and refreshes the list', async () => {
   // Form cleared, button restored, list re-fetched.
   assert.equal(h.els.get('newStudioUserId').value, '');
   assert.equal(h.els.get('newPassword').value, '');
-  assert.equal(h.fetchCalls[2].method, 'GET');
+  assert.equal(h.fetchCalls[3].method, 'GET');
   assert.equal(h.els.get('createUserBtn').disabled, false);
   assert.equal(h.els.get('createUserBtn').textContent, 'Create Studio User');
+  assertCookieAuthInvariants(h);
 });
 
 test('create marks the handle field when the server returns 409', async () => {
-  const h = createHarness({
-    fetchImpl: async (url, opts) => {
-      const method = (opts && opts.method) || 'GET';
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async (url, opts, method) => {
       if (method === 'POST') return makeJsonResponse(409, { error: 'Handle already exists' });
       return makeJsonResponse(200, { users: ONE_USER });
-    }
-  });
+    })
+  );
   await unlock(h);
 
   h.els.get('newStudioUserId').value = 'maya';
@@ -496,22 +569,22 @@ test('create marks the handle field when the server returns 409', async () => {
   await h.els.get('createUserForm')
     .dispatch('submit', { type: 'submit', preventDefault() {} })[0];
 
-  // No list refresh after a failed create.
-  assert.equal(h.fetchCalls.length, 2);
+  // No list refresh after a failed create (POST session, GET users, POST create).
+  assert.equal(h.fetchCalls.length, 3);
   assert.equal(h.els.get('createUserError').textContent, 'Handle already exists');
   assert.ok(h.els.get('newStudioUserId').classList.contains('is-error'));
   assert.ok(!h.els.get('newPassword').classList.contains('is-error'));
   assert.equal(h.els.get('createUserBtn').disabled, false);
+  assertCookieAuthInvariants(h);
 });
 
 test('reset password posts PATCH with the new password', async () => {
-  const h = createHarness({
-    fetchImpl: async (url, opts) => {
-      const method = (opts && opts.method) || 'GET';
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async (url, opts, method) => {
       if (method === 'PATCH') return makeJsonResponse(200, { ok: true });
       return makeJsonResponse(200, { users: ONE_USER });
-    }
-  });
+    })
+  );
   await unlock(h);
 
   clickRowAction(h, 'reset-password', TEST_USER_UUID, 'maya');
@@ -523,36 +596,35 @@ test('reset password posts PATCH with the new password', async () => {
   await h.els.get('resetPasswordForm')
     .dispatch('submit', { type: 'submit', preventDefault() {} })[0];
 
-  assert.equal(h.fetchCalls.length, 2);
-  const patch = h.fetchCalls[1];
+  assert.equal(h.fetchCalls.length, 3);
+  const patch = h.fetchCalls[2];
   assert.equal(patch.method, 'PATCH');
   assert.deepEqual(JSON.parse(patch.body), {
     userId: TEST_USER_UUID,
     password: 'newpassword1'
   });
-  // Modal closed after success and the confirm button restored.
   assert.ok(!h.els.get('resetPasswordModalOverlay').classList.contains('open'));
   assert.ok(!h.body.classList.contains('modal-open'));
   assert.equal(h.els.get('confirmResetPasswordBtn').disabled, false);
   assert.equal(h.els.get('confirmResetPasswordBtn').textContent, 'Update Password');
+  assertCookieAuthInvariants(h);
 });
 
 test('status toggle posts PATCH with the flipped isActive and refreshes the list', async () => {
-  const h = createHarness({
-    fetchImpl: async (url, opts) => {
-      const method = (opts && opts.method) || 'GET';
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async (url, opts, method) => {
       if (method === 'PATCH') return makeJsonResponse(200, { ok: true });
       return makeJsonResponse(200, { users: ONE_USER });
-    }
-  });
+    })
+  );
   await unlock(h);
 
   // Active user -> the Disable button sends isActive false.
   const disableBtn = clickRowAction(h, 'toggle-status', TEST_USER_UUID, 'maya', true);
   await flushMicrotasks();
-  assert.equal(h.fetchCalls.length, 3); // unlock GET, PATCH, refresh GET
-  assert.equal(h.fetchCalls[1].method, 'PATCH');
-  assert.deepEqual(JSON.parse(h.fetchCalls[1].body), {
+  assert.equal(h.fetchCalls.length, 4); // POST session, GET users, PATCH, refresh GET
+  assert.equal(h.fetchCalls[2].method, 'PATCH');
+  assert.deepEqual(JSON.parse(h.fetchCalls[2].body), {
     userId: TEST_USER_UUID,
     isActive: false
   });
@@ -561,21 +633,21 @@ test('status toggle posts PATCH with the flipped isActive and refreshes the list
   // Inactive user -> the Enable button sends isActive true.
   clickRowAction(h, 'toggle-status', TEST_USER_UUID, 'maya', false);
   await flushMicrotasks();
-  assert.equal(h.fetchCalls.length, 5);
-  assert.deepEqual(JSON.parse(h.fetchCalls[3].body), {
+  assert.equal(h.fetchCalls.length, 6);
+  assert.deepEqual(JSON.parse(h.fetchCalls[4].body), {
     userId: TEST_USER_UUID,
     isActive: true
   });
+  assertCookieAuthInvariants(h);
 });
 
 test('delete posts DELETE with the user id and refreshes the list', async () => {
-  const h = createHarness({
-    fetchImpl: async (url, opts) => {
-      const method = (opts && opts.method) || 'GET';
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async (url, opts, method) => {
       if (method === 'DELETE') return makeJsonResponse(200, { ok: true });
       return makeJsonResponse(200, { users: ONE_USER });
-    }
-  });
+    })
+  );
   await unlock(h);
 
   clickRowAction(h, 'delete-user', TEST_USER_UUID, 'maya');
@@ -585,18 +657,19 @@ test('delete posts DELETE with the user id and refreshes the list', async () => 
 
   await h.els.get('confirmDeleteUserBtn').dispatch('click', { type: 'click' })[0];
 
-  // Unlock GET, DELETE, refresh GET.
-  assert.equal(h.fetchCalls.length, 3);
-  const del = h.fetchCalls[1];
+  // POST session, GET users, DELETE, refresh GET.
+  assert.equal(h.fetchCalls.length, 4);
+  const del = h.fetchCalls[2];
   assert.equal(del.method, 'DELETE');
   assert.deepEqual(JSON.parse(del.body), { userId: TEST_USER_UUID });
   assert.ok(!h.els.get('deleteUserModalOverlay').classList.contains('open'));
   assert.ok(!h.body.classList.contains('modal-open'));
   assert.equal(h.els.get('confirmDeleteUserBtn').disabled, false);
   assert.equal(h.els.get('confirmDeleteUserBtn').textContent, 'Confirm Delete');
+  assertCookieAuthInvariants(h);
 });
 
-test('401 from create, toggle, reset or delete locks the console', async () => {
+test('401 from create, toggle, reset or delete locks the console with server error message', async () => {
   const scenarios = [
     {
       name: 'create',
@@ -634,29 +707,27 @@ test('401 from create, toggle, reset or delete locks the console', async () => {
   ];
 
   for (const scenario of scenarios) {
-    const h = createHarness({
-      fetchImpl: async (url, opts) => {
-        const method = (opts && opts.method) || 'GET';
+    const h = await createUnauthenticatedHarness(
+      makeSessionAndUsersImpl(async (url, opts, method) => {
         if (method === 'GET') return makeJsonResponse(200, { users: ONE_USER });
-        return makeJsonResponse(401, { error: 'Admin secret revoked' });
-      }
-    });
+        return makeJsonResponse(401, { error: 'Admin session expired' });
+      })
+    );
     await unlock(h);
     await scenario.run(h);
 
-    // Back at the gate with the server message; stored key cleared.
     assert.ok(!h.els.get('adminGateView').classList.contains('hidden'), scenario.name);
     assert.ok(h.els.get('adminConsoleView').classList.contains('hidden'), scenario.name);
-    assert.equal(h.sessionStore.has(SESSION_ADMIN_SECRET_KEY), false, scenario.name);
     assert.equal(h.els.get('adminSecretInput').value, '', scenario.name);
-    assert.equal(h.els.get('adminGateError').textContent, 'Admin secret revoked', scenario.name);
+    assert.equal(h.els.get('adminGateError').textContent, 'Admin session expired', scenario.name);
+    assertCookieAuthInvariants(h);
   }
 });
 
 test('Escape closes an open modal', async () => {
-  const h = createHarness({
-    fetchImpl: async () => makeJsonResponse(200, { users: ONE_USER })
-  });
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async () => makeJsonResponse(200, { users: ONE_USER }))
+  );
   await unlock(h);
 
   clickRowAction(h, 'reset-password', TEST_USER_UUID, 'maya');
@@ -668,11 +739,12 @@ test('Escape closes an open modal', async () => {
   assert.ok(!h.els.get('resetPasswordModalOverlay').classList.contains('open'));
   assert.ok(!h.els.get('deleteUserModalOverlay').classList.contains('open'));
   assert.ok(!h.body.classList.contains('modal-open'));
+  assertCookieAuthInvariants(h);
 });
 
 test('a display name containing markup is rendered escaped', async () => {
-  const h = createHarness({
-    fetchImpl: async () => makeJsonResponse(200, {
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async () => makeJsonResponse(200, {
       users: [{
         id: TEST_USER_UUID,
         studioUserId: 'maya',
@@ -680,8 +752,8 @@ test('a display name containing markup is rendered escaped', async () => {
         isActive: true,
         createdAt: '2026-12-01T00:00:00.000Z'
       }]
-    })
-  });
+    }))
+  );
 
   await unlock(h);
 
@@ -689,12 +761,13 @@ test('a display name containing markup is rendered escaped', async () => {
   assert.ok(bodyHtml.includes('&lt;img'));
   assert.ok(!bodyHtml.includes('<img'));
   assert.ok(bodyHtml.includes('onerror=alert(1)'));
+  assertCookieAuthInvariants(h);
 });
 
 test('an empty user list shows the empty state', async () => {
-  const h = createHarness({
-    fetchImpl: async () => makeJsonResponse(200, { users: [] })
-  });
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async () => makeJsonResponse(200, { users: [] }))
+  );
 
   await unlock(h);
 
@@ -702,4 +775,5 @@ test('an empty user list shows the empty state', async () => {
   assert.ok(h.els.get('usersTableWrapper').classList.contains('hidden'));
   assert.equal(h.els.get('usersTableBody').innerHTML, '');
   assert.equal(h.els.get('adminUserCountPill').textContent, '0 Users');
+  assertCookieAuthInvariants(h);
 });

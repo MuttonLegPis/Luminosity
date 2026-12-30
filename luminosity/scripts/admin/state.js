@@ -3,26 +3,19 @@
 
   /* ---------------------------------------------------------------
      ADMIN STATE
-     Constants, shared state, the DOM map, escaping, session storage,
-     toasts, alerts and apiRequest, extracted from admin.html (DEBT-08)
-     with no behavior change. Creates window.LuminosityAdmin; the admin
-     secret is a let private to this file, read only by apiRequest, so
-     the other admin files set it through N.setSecret(value) and can
-     never read it back (T-11-18).
+     Constants, shared state, the DOM map, escaping, toasts, alerts
+     and apiRequest, extracted from admin.html (DEBT-08). Creates
+     window.LuminosityAdmin; authentication is handled exclusively by
+     the server-issued HttpOnly admin session cookie (SECR-02).
   --------------------------------------------------------------- */
   const N = window.LuminosityAdmin = window.LuminosityAdmin || {};
 
-  const SESSION_ADMIN_SECRET_KEY = 'luminosity:admin_secret';
   const STUDIO_ID_RE = /^[a-z0-9][a-z0-9_-]{1,31}$/;
   const PASSWORD_MIN_ERROR = 'Password must be at least 8 characters. Enter a longer password and try again.';
 
   const EYE_OPEN_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
   const EYE_OFF_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
-  // The admin secret stays private to this file (T-11-18): apiRequest is
-  // its only reader; admin/users.js and admin/app.js set or clear it with
-  // N.setSecret(value). There is no getter on the namespace.
-  let secret = '';
   const state = {
     users: [],
     loadingUsers: false,
@@ -72,18 +65,6 @@
     return String(str == null ? '' : str).replace(/[&<>"']/g, function (ch) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
     });
-  }
-
-  function safeSessionGet(key) {
-    try { return window.sessionStorage.getItem(key) || ''; } catch (_) { return ''; }
-  }
-
-  function safeSessionSet(key, val) {
-    try { window.sessionStorage.setItem(key, val); } catch (_) {}
-  }
-
-  function safeSessionRemove(key) {
-    try { window.sessionStorage.removeItem(key); } catch (_) {}
   }
 
   function showToast(message, type) {
@@ -143,18 +124,17 @@
     return d.toISOString().slice(0, 10);
   }
 
-  async function apiRequest(method, body) {
+  async function apiRequest(method, body, endpoint) {
     const opts = {
       method: method,
-      headers: {
-        'x-admin-secret': secret
-      }
+      credentials: 'same-origin',
+      headers: {}
     };
     if (body !== undefined) {
       opts.headers['Content-Type'] = 'application/json';
       opts.body = JSON.stringify(body);
     }
-    const res = await fetch('/api/admin/users', opts);
+    const res = await fetch(endpoint || '/api/admin/users', opts);
     let data = null;
     try {
       data = await res.json();
@@ -164,24 +144,13 @@
     return { status: res.status, ok: res.ok, data: data || {} };
   }
 
-  /* The only write path to the secret (T-11-18): admin/users.js and
-     admin/app.js call N.setSecret(value). Deliberately no getter —
-     window.LuminosityAdmin never returns the secret value. */
-  N.setSecret = function (value) {
-    secret = value;
-  };
-
   /* Namespace exports for the other admin files. */
-  N.SESSION_ADMIN_SECRET_KEY = SESSION_ADMIN_SECRET_KEY;
   N.STUDIO_ID_RE = STUDIO_ID_RE;
   N.PASSWORD_MIN_ERROR = PASSWORD_MIN_ERROR;
   N.EYE_OPEN_SVG = EYE_OPEN_SVG;
   N.state = state;
   N.dom = dom;
   N.escapeHTML = escapeHTML;
-  N.safeSessionGet = safeSessionGet;
-  N.safeSessionSet = safeSessionSet;
-  N.safeSessionRemove = safeSessionRemove;
   N.showToast = showToast;
   N.wirePasswordToggle = wirePasswordToggle;
   N.showAlert = showAlert;
