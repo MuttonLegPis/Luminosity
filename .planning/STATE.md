@@ -5,16 +5,16 @@ milestone_name: Hardening, Mobile Redesign & Debt Paydown
 current_phase: 11
 current_phase_name: Backup Purge, Test Safety Net & Module Splits
 status: executing
-stopped_at: Completed 11-04-PLAN.md
-last_updated: "2026-12-30T01:24:52.820Z"
+stopped_at: Completed 11-05-PLAN.md
+last_updated: "2026-12-30T01:50:35.692Z"
 last_activity: 2026-12-30
 last_activity_desc: Phase 11 execution started
-state_head: 9a93b79175ac007fcabca320fa568bb7b8565502
+state_head: 3c0f3325db12696d2aebe8fbb6d4f95c7be252bc
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 6
-  completed_plans: 4
+  completed_plans: 5
 ---
 
 # Project State
@@ -29,7 +29,7 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 ## Current Position
 
 Phase: 11 (Backup Purge, Test Safety Net & Module Splits) — EXECUTING
-Plan: 5 of 6
+Plan: 6 of 6
 Status: Ready to execute
 Last activity: 2026-12-30 — Phase 11 execution started
 
@@ -88,6 +88,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 11 P02 | 25min | 3 tasks | 10 files |
 | Phase 11 P03 | 15min | 3 tasks | 3 files |
 | Phase 11 P04 | 9min | 3 tasks | 5 files |
+| Phase 11 P05 | 22min | 3 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -117,6 +118,11 @@ Recent decisions affecting current work:
 - [Phase 11]: Characterization only: admin/auth quirks pinned as-is and listed for later phases instead of fixed inside the safety-net plan
 - [Phase 11]: No seams added to admin.html or api/ - API tests stub process.env and globalThis.fetch per test and restore both (T-11-14 fake values only)
 - [Phase 11]: Console row-action pins dispatch clicks on usersTableBody with a closest()-returning button stub; no assertion reads a closure variable
+- [Phase 11]: Helper IIFE chain mirrors tracker/state.js: first helper creates the namespace, later helpers guard/destructure/assign, entry files stay the public facade loaded last
+- [Phase 11]: db: initPromise, initInFlight and lastSyncedAccessToken become StudioDBInternal properties read/written as N.name everywhere; push has no reassigned binding crossing files, so its 9 lets move beside their only user as plain lets
+- [Phase 11]: Code is moved, never retyped: throwaway builder slices exact line ranges with anchor assertions; reference + line-preservation checks prove the union equals the original
+- [Phase 11]: Tracer gate (Task 1): auto mode off, human_verify_mode=end-of-phase — re-ran the automated-only verify, it passed, continued without a checkpoint
+- [Phase 11]: Push state object is computed at platform.js load and shared by reference through the namespace (PATTERNS split-fact); object identity is stable so all files see the same state
 
 ### Pending Todos
 
@@ -143,8 +149,8 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-12-30T01:24:52.772Z
-Stopped at: Completed 11-04-PLAN.md
+Last session: 2026-12-30T01:50:35.645Z
+Stopped at: Completed 11-05-PLAN.md
 Resume file: None
 
 ## Operator Next Steps

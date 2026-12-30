@@ -36,9 +36,9 @@ Written before the code they cover is refactored. `node --test`, `.test.cjs`, st
 
 No build step; public globals such as `window.StudioDB` keep the same surface.
 
-- [ ] **DEBT-05**: `db.js` is split by responsibility
+- [x] **DEBT-05**: `db.js` is split by responsibility
 - [ ] **DEBT-06**: `invoices/app.js` is split by responsibility
-- [ ] **DEBT-07**: `push/client.js` is split by responsibility
+- [x] **DEBT-07**: `push/client.js` is split by responsibility
 - [ ] **DEBT-08**: `admin.html` CSS and JS live in external files under `luminosity/scripts/admin/` and a stylesheet
 - [x] **DEBT-09**: The push-only service worker contract (no fetch handler, no cache) is unchanged and locked by a test
 
@@ -80,9 +80,9 @@ No build step; public globals such as `window.StudioDB` keep the same surface.
 | SECR-04 | Phase 13 | Pending |
 | SECR-05 | Phase 13 | Pending |
 | SECR-06 | Phase 11 | Complete |
-| DEBT-05 | Phase 11 | Pending |
+| DEBT-05 | Phase 11 | Complete |
 | DEBT-06 | Phase 11 | Pending |
-| DEBT-07 | Phase 11 | Pending |
+| DEBT-07 | Phase 11 | Complete |
 | DEBT-08 | Phase 11 | Pending |
 | DEBT-09 | Phase 11 | Complete |
 | MOB-01 | Phase 14 | Pending |
