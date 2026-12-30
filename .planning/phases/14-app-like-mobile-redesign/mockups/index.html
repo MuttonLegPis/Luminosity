@@ -1,0 +1,3054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Luminosity — Phase 14 Interactive Mobile Mockups (390px)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Plus+Jakarta+Sans:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #0b0a09;
+      --bg-primary: #12100e;
+      --bg-tracker: #141210;
+      --bg-surface: #1c1a17;
+      --bg-surface-elevated: #252220;
+      --bg-input: #2a2723;
+      --accent: #d9a463;
+      --accent-hover: #e5b47a;
+      --accent-dark: #b9803c;
+      --accent-dim: rgba(217, 164, 99, 0.14);
+      --border-accent: rgba(217, 164, 99, 0.35);
+      --danger: #c0554a;
+      --danger-dim: rgba(192, 85, 74, 0.14);
+      --text-primary: #f5f2eb;
+      --text-secondary: #a39c8d;
+      --text-muted: #7a7568;
+      --border-subtle: rgba(221, 215, 201, 0.12);
+      --border-highlight: #4a453d;
+      --status-upcoming: #e07a5f;
+      --status-ongoing: #4da8da;
+      --status-pending: #d9a463;
+      --status-completed: #68bb76;
+      --glass-top: rgba(20, 18, 16, 0.84);
+      --glass-bottom: rgba(20, 18, 16, 0.88);
+      --glass-action: rgba(20, 18, 16, 0.92);
+      --font-ui: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      --radius-md: 12px;
+      --radius-lg: 20px;
+      --radius-full: 9999px;
+      --sp-xs: 4px;
+      --sp-sm: 8px;
+      --sp-md: 16px;
+      --sp-lg: 24px;
+      --sp-xl: 32px;
+      --sp-2xl: 48px;
+      --sp-3xl: 64px;
+      --t-label: 12px;
+      --t-body: 16px;
+      --t-heading: 18px;
+      --t-display: 28px;
+      --ease-sheet: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      font-size: var(--t-body);
+      font-weight: 400;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      padding: 0;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .svg-icon {
+      width: 20px;
+      height: 20px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .svg-icon.lg { width: 24px; height: 24px; }
+
+    /* ================= REVIEW WORKBENCH CHROME ================= */
+    .review-header {
+      position: sticky;
+      top: 0;
+      z-index: 500;
+      background: rgba(18, 16, 14, 0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: var(--sp-md) var(--sp-lg);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-md);
+    }
+
+    .review-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-xs);
+    }
+
+    .review-title {
+      margin: 0;
+      font-size: var(--t-heading);
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--text-primary);
+    }
+
+    .review-subtitle {
+      margin: 0;
+      font-size: var(--t-label);
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+    }
+
+    .review-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--sp-sm);
+    }
+
+    .review-nav-btn {
+      min-height: 44px;
+      padding: 0 var(--sp-md);
+      border-radius: var(--radius-full);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: var(--t-label);
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sp-xs);
+    }
+
+    .review-nav-btn:hover,
+    .review-nav-btn.is-active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    .workbench {
+      max-width: 1760px;
+      margin: 0 auto;
+      padding: var(--sp-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-xl);
+    }
+
+    /* ================= CHOICES TO APPROVE PANEL ================= */
+    .choices-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-highlight);
+      border-radius: var(--radius-md);
+      padding: var(--sp-lg);
+    }
+
+    .choices-panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-sm);
+      margin-bottom: var(--sp-md);
+      padding-bottom: var(--sp-md);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .choices-panel h2 {
+      margin: 0;
+      font-size: var(--t-heading);
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .choices-badge {
+      font-family: var(--font-mono);
+      font-size: var(--t-label);
+      font-weight: 700;
+      color: var(--text-secondary);
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-full);
+      padding: var(--sp-xs) var(--sp-md);
+    }
+
+    .choices-list {
+      margin: 0;
+      padding-left: var(--sp-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-sm);
+    }
+
+    .choices-list li {
+      font-size: var(--t-body);
+      font-weight: 400;
+      color: var(--text-primary);
+      line-height: 1.5;
+    }
+
+    .choices-list strong {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* ================= PHONE STAGE GRID ================= */
+    .frames-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(390px, 412px));
+      justify-content: center;
+      gap: var(--sp-xl);
+      align-items: start;
+    }
+
+    .screen-slot {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--sp-md);
+      scroll-margin-top: 96px;
+    }
+
+    .screen-slot-head {
+      width: 390px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-sm);
+    }
+
+    .screen-slot-label {
+      font-size: var(--t-heading);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .screen-slot-meta {
+      font-family: var(--font-mono);
+      font-size: var(--t-label);
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    /* ================= 390x844 PHONE FRAME ================= */
+    .phone-frame {
+      width: 390px;
+      height: 844px;
+      border-radius: 36px;
+      border: 4px solid var(--border-highlight);
+      background: var(--bg-primary);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+      isolation: isolate;
+    }
+
+    .phone-frame.is-highlighted {
+      border-color: var(--accent);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7), 0 0 0 4px var(--accent-dim);
+    }
+
+    .phone-frame[data-bg="tracker"] {
+      background: var(--bg-tracker);
+    }
+
+    /* ================= SHARED MOBILE CHROME ================= */
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 56px;
+      min-height: 56px;
+      padding: 0 var(--sp-md);
+      background: var(--glass-top);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-sm);
+    }
+
+    .top-bar-left {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-sm);
+      min-width: 0;
+    }
+
+    .top-bar-right {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-xs);
+      flex-shrink: 0;
+    }
+
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: var(--radius-full);
+      border: 2px solid var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: var(--t-label);
+      font-weight: 700;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .top-bar-title {
+      font-size: var(--t-heading);
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: var(--radius-full);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      position: relative;
+      transition: background 160ms ease, color 160ms ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-surface-elevated);
+      color: var(--text-primary);
+    }
+
+    .icon-btn[aria-pressed="true"] {
+      color: var(--accent);
+    }
+
+    .cloud-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-full);
+      background: var(--status-completed);
+      display: inline-block;
+    }
+
+    .bell-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: var(--radius-full);
+      background: var(--accent);
+      color: var(--bg-primary);
+      font-family: var(--font-mono);
+      font-size: var(--t-label);
+      font-weight: 700;
+      line-height: 16px;
+      text-align: center;
+    }
+
+    .back-btn {
+      min-height: 44px;
+      padding: 0 var(--sp-sm) 0 var(--sp-xs);
+      border-radius: var(--radius-md);
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sp-xs);
+      font-size: var(--t-label);
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .back-btn:hover {
+      background: var(--bg-surface-elevated);
+      color: var(--text-primary);
+    }
+
+    .phone-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-bottom: 80px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-highlight) transparent;
+    }
+
+    .phone-scroll.has-fab {
+      padding-bottom: 144px;
+    }
+
+    .phone-scroll.has-action-bar {
+      padding-bottom: 144px;
+    }
+
+    .phone-scroll.no-tabs {
+      padding-bottom: var(--sp-lg);
+    }
+
+    /* ================= BOTTOM TAB BAR ================= */
+    .bottom-tabs {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 60;
+      height: var(--sp-3xl);
+      background: var(--glass-bottom);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      padding: 0 var(--sp-sm);
+    }
+
+    .tab-btn {
+      flex: 1;
+      min-height: var(--sp-2xl);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: var(--sp-xs);
+      color: var(--text-secondary);
+      border-radius: var(--radius-full);
+      padding: var(--sp-xs) var(--sp-xs);
+    }
+
+    .tab-btn span {
+      font-size: var(--t-label);
+      font-weight: 700;
+      line-height: 1.33;
+    }
+
+    .tab-btn[aria-selected="true"] {
+      color: var(--accent);
+      background: var(--accent-dim);
+      border: 1px solid var(--border-accent);
+    }
+
+    /* ================= FLOATING ACTION BUTTON (FAB) ================= */
+    .fab {
+      position: absolute;
+      right: var(--sp-md);
+      bottom: 80px;
+      z-index: 65;
+      width: 56px;
+      height: 56px;
+      border-radius: var(--radius-full);
+      background: linear-gradient(135deg, var(--accent-hover), var(--accent), var(--accent-dark));
+      color: var(--bg-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 20px rgba(217, 164, 99, 0.28);
+    }
+
+    .fab.is-hidden {
+      display: none;
+    }
+
+    /* ================= CONTEXTUAL ACTION BAR (INVOICES) ================= */
+    .context-action-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: var(--sp-3xl);
+      z-index: 55;
+      padding: var(--sp-sm) var(--sp-md);
+      background: var(--glass-action);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      gap: var(--sp-sm);
+    }
+
+    .context-action-bar.is-hidden {
+      display: none;
+    }
+
+    /* ================= BUTTONS & INPUTS ================= */
+    .btn {
+      min-height: 44px;
+      padding: 0 var(--sp-md);
+      border-radius: var(--radius-md);
+      font-size: var(--t-label);
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--sp-xs);
+      white-space: nowrap;
+    }
+
+    .btn-lg {
+      min-height: var(--sp-2xl);
+      width: 100%;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent-hover), var(--accent), var(--accent-dark));
+      color: var(--bg-primary);
+    }
+
+    .btn-secondary {
+      background: var(--bg-surface-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: var(--text-primary);
+    }
+
+    .btn-danger-ghost {
+      background: var(--danger-dim);
+      color: var(--danger);
+      border: 1px solid rgba(192, 85, 74, 0.35);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-xs);
+    }
+
+    .field label {
+      font-size: var(--t-label);
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input, .textarea, .select {
+      width: 100%;
+      min-height: var(--sp-2xl);
+      padding: var(--sp-sm) var(--sp-md);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-size: var(--t-body);
+      font-weight: 400;
+      line-height: 1.5;
+      outline: none;
+    }
+
+    .input.has-trailing {
+      padding-right: var(--sp-2xl);
+    }
+
+    .input:focus, .textarea:focus, .select:focus {
+      border-color: var(--accent);
+    }
+
+    .textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+
+    .input-trailing-btn {
+      position: absolute;
+      right: var(--sp-xs);
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    /* ================= PORTAL & ADMIN LAUNCH ================= */
+    .launch-screen {
+      min-height: 100%;
+      padding: var(--sp-lg) var(--sp-md);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+      background: radial-gradient(circle at 50% 18%, rgba(217, 164, 99, 0.12), transparent 55%), var(--bg-primary);
+    }
+
+    .launch-sound {
+      position: absolute;
+      top: var(--sp-md);
+      right: var(--sp-md);
+    }
+
+    .launch-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: var(--sp-sm);
+      margin-bottom: var(--sp-xl);
+    }
+
+    .aperture-badge {
+      width: 64px;
+      height: 64px;
+      border-radius: var(--radius-full);
+      border: 2px solid var(--accent);
+      background: var(--bg-surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      box-shadow: 0 0 24px rgba(217, 164, 99, 0.25);
+    }
+
+    .launch-heading {
+      margin: 0;
+      font-size: var(--t-display);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: 0.04em;
+    }
+
+    .launch-sub {
+      margin: 0;
+      font-size: var(--t-body);
+      color: var(--text-secondary);
+    }
+
+    .status-pill-mono {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sp-xs);
+      padding: var(--sp-xs) var(--sp-md);
+      border-radius: var(--radius-full);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      font-family: var(--font-mono);
+      font-size: var(--t-label);
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .launch-form {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-md);
+    }
+
+    .alert-inline {
+      padding: var(--sp-sm) var(--sp-md);
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(192, 85, 74, 0.4);
+      background: var(--danger-dim);
+      color: var(--danger);
+      font-size: var(--t-body);
+      display: none;
+    }
+
+    .alert-inline.is-visible {
+      display: block;
+    }
+
+    .launch-footer-link {
+      margin-top: var(--sp-md);
+      text-align: center;
+    }
+
+    .text-link-btn {
+      min-height: 44px;
+      padding: 0 var(--sp-md);
+      font-size: var(--t-label);
+      font-weight: 700;
+      color: var(--text-secondary);
+      text-decoration: underline;
+    }
+
+    /* ================= TRACKER CONTENT ================= */
+    .kpi-strip {
+      display: flex;
+      gap: var(--sp-sm);
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      padding: var(--sp-md) var(--sp-md) var(--sp-xs);
+      scrollbar-width: none;
+    }
+
+    .kpi-strip::-webkit-scrollbar { display: none; }
+
+    .kpi-card {
+      min-width: 152px;
+      padding: var(--sp-md);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      scroll-snap-align: start;
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-xs);
+      text-align: left;
+      flex-shrink: 0;
+    }
+
+    .kpi-card.is-tappable {
+      border-color: var(--border-highlight);
+    }
+
+    .kpi-label {
+      font-family: var(--font-mono);
+      font-size: var(--t-label);
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: var(--t-display);
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-sub {
+      font-family: var(--font-mono);
+      font-size: var(--t-label);
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .search-block {
+      padding: var(--sp-sm) var(--sp-md) 0;
+    }
+
+    .chip-row {
+      display: flex;
+      gap: var(--sp-sm);
+      overflow-x: auto;
+      padding: var(--sp-sm) var(--sp-md);
+      scrollbar-width: none;
+    }
+
+    .chip-row::-webkit-scrollbar { display: none; }
+
+    .chip {
+      min-height: 36px;
+      padding: var(--sp-xs) var(--sp-md);
+      border-radius: var(--radius-full);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: var(--t-label);
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sp-xs);
+    }
+
+    .chip.is-active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    .card-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-md);
+      padding: var(--sp-sm) var(--sp-md) 0;
+    }
+
+    .mobile-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: var(--sp-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-sm);
+    }
+
+    .card-top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--sp-sm);
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: var(--t-heading);
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--text-primary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+    }
+
+    .card-subtitle {
+      font-size: var(--t-body);
+      color: var(--text-secondary);
+      overflow-wrap: anywhere;
+    }
+
+    .card-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-sm);
+      flex-wrap: wrap;
+    }
+
+    .meta-mono {
+      font-family: var(--font-mono);
+      font-size: var(--t-label);
+      font-weight: 700;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-pill {
+      min-height: 32px;
+      padding: var(--sp-xs) var(--sp-sm);
+      border-radius: var(--radius-full);
+      font-family: var(--font-mono);
+      font-size: var(--t-label);
+      font-weight: 700;
+      border: 1px solid currentColor;
+      background: transparent;
+      flex-shrink: 0;
+    }
+
+    .status-upcoming { color: var(--status-upcoming); }
+    .status-ongoing { color: var(--status-ongoing); }
+    .status-pending { color: var(--status-pending); }
+    .status-completed { color: var(--status-completed); }
+    .status-suspended { color: var(--danger); }
+
+    .progress-track {
+      width: 100%;
+      height: 4px;
+      border-radius: var(--radius-full);
+      background: var(--bg-surface-elevated);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: var(--radius-full);
+      background: var(--accent);
+    }
+
+    .card-actions {
+      display: flex;
+      gap: var(--sp-sm);
+      margin-top: var(--sp-xs);
+    }
+
+    .card-actions .btn {
+      flex: 1;
+    }
+
+    .contact-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--sp-sm);
+    }
+
+    .contact-chip {
+      min-height: 44px;
+      padding: var(--sp-xs) var(--sp-md);
+      border-radius: var(--radius-full);
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: var(--t-label);
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--sp-xs);
+      overflow-wrap: anywhere;
+    }
+
+    .drawer-wrap {
+      margin-top: var(--sp-lg);
+      padding: 0 var(--sp-md);
+    }
+
+    .drawer-toggle {
+      width: 100%;
+      min-height: var(--sp-2xl);
+      padding: var(--sp-sm) var(--sp-md);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: var(--t-label);
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .drawer-body {
+      margin-top: var(--sp-sm);
+      display: none;
+      flex-direction: column;
+      gap: var(--sp-md);
+    }
+
+    .drawer-body.is-open {
+      display: flex;
+    }
+
+    /* ================= ANALYTICS ================= */
+    .bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-xs);
+    }
+
+    .bar-row-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: var(--t-label);
+      font-weight: 700;
+    }
+
+    /* ================= INVOICE STUDIO A4 PREVIEW ================= */
+    .a4-stage {
+      padding: var(--sp-md);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--sp-md);
+    }
+
+    .a4-wrap {
+      width: 358px;
+      height: 506px;
+      overflow: hidden;
+      border-radius: var(--radius-md);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      background: #ffffff;
+      position: relative;
+    }
+
+    .a4-sheet {
+      width: 900px;
+      min-height: 1272px;
+      transform: scale(0.3977);
+      transform-origin: top left;
+      background: #ffffff;
+      color: #141210;
+      padding: 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .a4-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2px solid #141210;
+      padding-bottom: 24px;
+    }
+
+    .a4-logo-box {
+      width: 64px;
+      height: 64px;
+      border: 2px solid #141210;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: var(--t-display);
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .a4-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .a4-table th, .a4-table td {
+      padding: 16px 8px;
+      border-bottom: 1px solid #d4cfc7;
+      text-align: left;
+      font-size: var(--t-body);
+    }
+
+    .a4-table th:last-child, .a4-table td:last-child {
+      text-align: right;
+    }
+
+    .a4-totals {
+      margin-left: auto;
+      width: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .a4-totals-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: var(--t-body);
+    }
+
+    .a4-totals-row.grand {
+      font-size: var(--t-heading);
+      font-weight: 700;
+      border-top: 2px solid #141210;
+      padding-top: 8px;
+    }
+
+    /* ================= FULL-SCREEN 100dvh SHEETS ================= */
+    .fullscreen-sheet {
+      position: absolute;
+      inset: 0;
+      z-index: 100;
+      background: var(--bg-primary);
+      display: none;
+      flex-direction: column;
+    }
+
+    .fullscreen-sheet.is-open {
+      display: flex;
+    }
+
+    .fullscreen-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: var(--sp-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-md);
+    }
+
+    .fullscreen-footer {
+      padding: var(--sp-md);
+      background: var(--glass-bottom);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      gap: var(--sp-sm);
+    }
+
+    .fullscreen-footer .btn {
+      flex: 1;
+    }
+
+    /* ================= ROUNDED BOTTOM SHEETS ================= */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 110;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-end;
+    }
+
+    .sheet-backdrop.is-open {
+      display: flex;
+    }
+
+    .bottom-sheet {
+      width: 100%;
+      max-height: 85%;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-highlight);
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      padding-bottom: var(--sp-md);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: sheetUp 240ms var(--ease-sheet);
+    }
+
+    @keyframes sheetUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .grab-handle {
+      width: var(--sp-xl);
+      height: var(--sp-xs);
+      border-radius: var(--radius-full);
+      background: var(--border-highlight);
+      margin: var(--sp-sm) auto;
+      flex-shrink: 0;
+    }
+
+    .sheet-head {
+      padding: 0 var(--sp-md) var(--sp-sm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-size: var(--t-heading);
+      font-weight: 700;
+    }
+
+    .sheet-body {
+      padding: var(--sp-md);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-sm);
+    }
+
+    .sheet-row-btn {
+      width: 100%;
+      min-height: var(--sp-2xl);
+      padding: var(--sp-sm) var(--sp-md);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-sm);
+      font-size: var(--t-body);
+      text-align: left;
+    }
+
+    .sheet-row-btn.is-danger {
+      color: var(--danger);
+      border-color: rgba(192, 85, 74, 0.35);
+      background: var(--danger-dim);
+    }
+
+    .sheet-meta-pill {
+      padding: var(--sp-sm) var(--sp-md);
+      border-radius: var(--radius-md);
+      background: var(--bg-primary);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: var(--t-label);
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    /* ================= IN-FRAME TOAST ================= */
+    .phone-toast {
+      position: absolute;
+      left: var(--sp-md);
+      right: var(--sp-md);
+      bottom: 80px;
+      z-index: 200;
+      padding: var(--sp-sm) var(--sp-md);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--accent);
+      color: var(--text-primary);
+      font-size: var(--t-body);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      display: none;
+    }
+
+    .phone-toast.is-above-action {
+      bottom: 144px;
+    }
+
+    .phone-toast.is-visible {
+      display: block;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.is-active { display: block; }
+
+    .saved-toolbar {
+      padding: var(--sp-md) var(--sp-md) 0;
+      display: flex;
+      align-items: center;
+      gap: var(--sp-sm);
+    }
+
+    .saved-toolbar .input {
+      flex: 1;
+    }
+
+    .defaults-form {
+      padding: var(--sp-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-md);
+    }
+
+    .divider-line {
+      height: 1px;
+      background: var(--border-subtle);
+      margin: var(--sp-sm) 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .bottom-sheet { animation: none; }
+      * { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="review-header">
+    <div class="review-title-group">
+      <h1 class="review-title">Luminosity — Phase 14 Mobile Redesign Mockups</h1>
+      <p class="review-subtitle">Interactive 390px × 844px phone frames · All sample data invented · Gate: MOB-01 / D-16</p>
+    </div>
+    <nav class="review-nav" aria-label="Jump to screen">
+      <button type="button" class="review-nav-btn is-active" data-jump="portal">1. Portal</button>
+      <button type="button" class="review-nav-btn" data-jump="tracker">2. Tracker</button>
+      <button type="button" class="review-nav-btn" data-jump="invoices">3. Invoice Studio</button>
+      <button type="button" class="review-nav-btn" data-jump="admin">4. Admin Console</button>
+      <button type="button" class="review-nav-btn" data-jump="choices">Choices to approve</button>
+    </nav>
+  </header>
+
+  <main class="workbench">
+    <section class="choices-panel" id="choicesPanel" aria-labelledby="choicesHeading">
+      <div class="choices-panel-head">
+        <h2 id="choicesHeading">Choices to approve</h2>
+        <span class="choices-badge">9 contract items · Reply &ldquo;approve&rdquo; or list changes</span>
+      </div>
+      <ol class="choices-list">
+        <li><strong>Remaining Payments KPI action:</strong> the Remaining Payments KPI card opens the all-projects Remaining Payments window, because the Payment Ledger named in the UI contract needs a single project.</li>
+        <li><strong>Tracker KPI strip contents:</strong> the KPI strip shows the four cards above (Remaining Payments, Gross Revenue, Net Profit, Projects).</li>
+        <li><strong>Secondary actions in overflow menus:</strong> Clone Project sits in the project <code>⋯</code>, Duplicate and Export PDF in the saved-invoice <code>⋯</code>, and Create Project for a client in the client <code>⋯</code>.</li>
+        <li><strong>Client billed total calculation:</strong> a client&rsquo;s &ldquo;billed&rdquo; total is the sum of agreed fees of the linked projects.</li>
+        <li><strong>Projects sorting on mobile:</strong> a Sort chip keeps the table&rsquo;s sort choices on phones (D-04).</li>
+        <li><strong>Saved-invoice sorting on mobile:</strong> saved-invoice column sorting stays as a row of chips.</li>
+        <li><strong>Log Out &amp; Studio Portal placement:</strong> Log Out moves to the bottom of Defaults and Admin keeps the Studio Portal link as a top-bar icon.</li>
+        <li><strong>Bottom sheet dismissal:</strong> bottom sheets close by backdrop, close button or Escape, with no swipe gesture.</li>
+        <li><strong>Lockout wording:</strong> the lockout message keeps the server wording &ldquo;Too many failed attempts. Try again in N minutes.&rdquo; rather than the UI contract&rsquo;s fixed &ldquo;15 minutes&rdquo; sentence.</li>
+      </ol>
+    </section>
+
+    <div class="frames-grid">
+      <!-- ==================== SCREEN 1: PORTAL ==================== -->
+      <section
+        class="screen-slot"
+        data-screen="portal"
+        id="screen-portal"
+      >
+        <div class="screen-slot-head">
+          <span class="screen-slot-label">1. Studio Portal</span>
+          <span class="screen-slot-meta">390px × 844px · D-14 · No tab bar</span>
+        </div>
+        <div class="phone-frame" id="frame-portal">
+          <div class="phone-scroll no-tabs">
+            <div class="launch-screen">
+              <button
+                type="button"
+                class="icon-btn launch-sound"
+                id="portalSoundBtn"
+                aria-label="Toggle studio sound effects"
+                aria-pressed="true"
+              >
+                <svg class="svg-icon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              </button>
+
+              <div class="launch-brand">
+                <div class="aperture-badge" aria-hidden="true">
+                  <svg class="svg-icon lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="14.31" y1="8" x2="20.05" y2="17.94"/><line x1="9.69" y1="8" x2="21.17" y2="8"/><line x1="7.38" y1="12" x2="13.12" y2="2.06"/><line x1="9.69" y1="16" x2="3.95" y2="6.06"/><line x1="14.31" y1="16" x2="2.83" y2="16"/><line x1="16.62" y1="12" x2="10.88" y2="21.94"/></svg>
+                </div>
+                <h2 class="launch-heading">LUMINOSITY</h2>
+                <p class="launch-sub">Studio &amp; Financial Suite</p>
+                <span class="status-pill-mono">Executive Portal • Encrypted</span>
+              </div>
+
+              <form class="launch-form" id="portalForm" novalidate>
+                <div class="field">
+                  <label for="portalUserId">Studio User ID</label>
+                  <input class="input" id="portalUserId" type="text" value="demo_producer" autocomplete="username">
+                </div>
+                <div class="field">
+                  <label for="portalPass">Password</label>
+                  <div class="input-wrap">
+                    <input class="input has-trailing" id="portalPass" type="password" value="demo-pass-0000" autocomplete="current-password">
+                    <button
+                      type="button"
+                      class="icon-btn input-trailing-btn"
+                      data-toggle-pass="portalPass"
+                      aria-label="Show password"
+                      aria-pressed="false"
+                    >
+                      <svg class="svg-icon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="alert-inline" id="portalAlert" role="alert">Too many failed attempts. Try again in 12 minutes.</div>
+                <button type="submit" class="btn btn-primary btn-lg">ENTER STUDIO PORTAL</button>
+              </form>
+
+              <div class="launch-footer-link">
+                <button type="button" class="text-link-btn" id="portalLockoutDemoBtn">Preview lockout alert copy</button>
+              </div>
+            </div>
+          </div>
+          <div class="phone-toast" id="toast-portal" role="status"></div>
+        </div>
+      </section>
+
+      <!-- ==================== SCREEN 2: TRACKER ==================== -->
+      <section
+        class="screen-slot"
+        data-screen="tracker"
+        id="screen-tracker"
+      >
+        <div class="screen-slot-head">
+          <span class="screen-slot-label">2. Project Tracker</span>
+          <span class="screen-slot-meta">390px × 844px · D-01–D-08</span>
+        </div>
+        <div class="phone-frame" id="frame-tracker" data-bg="tracker">
+          <header class="top-bar">
+            <div class="top-bar-left">
+              <span class="brand-mark" aria-hidden="true">L</span>
+              <span class="top-bar-title" id="trackerTopTitle">Projects</span>
+            </div>
+            <div class="top-bar-right">
+              <button type="button" class="icon-btn" id="trackerCloudBtn" aria-label="Cloud sync status: Connected">
+                <span class="cloud-dot"></span>
+              </button>
+              <button type="button" class="icon-btn" id="trackerRemindersBtn" aria-label="Reminders (2 unread)" aria-expanded="false">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                <span class="bell-badge" id="trackerBellCount">2</span>
+              </button>
+              <button type="button" class="icon-btn" id="trackerMoreBtn" aria-label="More studio actions" aria-expanded="false">
+                <svg class="svg-icon" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+              </button>
+            </div>
+          </header>
+
+          <div class="phone-scroll has-fab" id="trackerScroll">
+            <!-- Projects Tab -->
+            <div class="tab-panel is-active" data-tracker-panel="projects">
+              <div class="kpi-strip" aria-label="Studio KPIs">
+                <button type="button" class="kpi-card is-tappable" id="kpiRemainingBtn">
+                  <span class="kpi-label">REMAINING PAYMENTS</span>
+                  <span class="kpi-value">₹1,15,000</span>
+                  <span class="kpi-sub">2 open balances ↗</span>
+                </button>
+                <div class="kpi-card">
+                  <span class="kpi-label">GROSS REVENUE</span>
+                  <span class="kpi-value">₹4,80,000</span>
+                  <span class="kpi-sub">4 projects</span>
+                </div>
+                <div class="kpi-card">
+                  <span class="kpi-label">NET PROFIT</span>
+                  <span class="kpi-value">₹3,92,000</span>
+                  <span class="kpi-sub">81.7% margin</span>
+                </div>
+                <div class="kpi-card">
+                  <span class="kpi-label">PROJECTS</span>
+                  <span class="kpi-value">4</span>
+                  <span class="kpi-sub">3 active · 1 settled</span>
+                </div>
+              </div>
+
+              <div class="search-block">
+                <input class="input" id="trackerProjectSearch" type="search" placeholder="Search projects or clients..." aria-label="Search projects">
+              </div>
+
+              <div class="chip-row" id="trackerFilterChips" role="group" aria-label="Filter and sort projects">
+                <button type="button" class="chip is-active" data-filter="all">All</button>
+                <button type="button" class="chip" data-filter="upcoming">Upcoming</button>
+                <button type="button" class="chip" data-filter="ongoing">Ongoing</button>
+                <button type="button" class="chip" data-filter="pending">Pending</button>
+                <button type="button" class="chip" data-filter="completed">Completed</button>
+                <button type="button" class="chip" id="trackerDatesChip">Dates</button>
+                <button type="button" class="chip" id="trackerSortChip">Sort: Recent</button>
+              </div>
+
+              <div class="card-stack" id="trackerProjectCards"></div>
+
+              <div class="drawer-wrap">
+                <button type="button" class="drawer-toggle" id="completedDrawerBtn" aria-expanded="false">
+                  <span id="completedDrawerLabel">Completed &amp; Paid (1)</span>
+                  <span>Show</span>
+                </button>
+                <div class="drawer-body" id="completedDrawerBody"></div>
+              </div>
+            </div>
+
+            <!-- Clients Tab -->
+            <div class="tab-panel" data-tracker-panel="clients">
+              <div class="search-block">
+                <input class="input" id="trackerClientSearch" type="search" placeholder="Search clients or companies..." aria-label="Search clients">
+              </div>
+              <div class="card-stack" id="trackerClientCards"></div>
+            </div>
+
+            <!-- Analytics Tab -->
+            <div class="tab-panel" data-tracker-panel="analytics">
+              <div class="card-stack">
+                <article class="mobile-card">
+                  <h3 class="card-title">Revenue &amp; Profit</h3>
+                  <div class="card-meta-row">
+                    <span class="meta-mono">GROSS BILLED</span>
+                    <span class="meta-mono">₹4,80,000</span>
+                  </div>
+                  <div class="card-meta-row">
+                    <span class="meta-mono">EXPENSES</span>
+                    <span class="meta-mono">₹88,000</span>
+                  </div>
+                  <div class="card-meta-row">
+                    <span class="meta-mono">NET PROFIT</span>
+                    <span class="meta-mono" style="color: var(--status-completed);">₹3,92,000</span>
+                  </div>
+                  <div class="progress-track"><div class="progress-fill" style="width: 82%;"></div></div>
+                </article>
+
+                <article class="mobile-card">
+                  <h3 class="card-title">Pipeline Breakdown</h3>
+                  <div class="bar-row">
+                    <div class="bar-row-head"><span>Ongoing (1)</span><span class="mono">₹1,80,000</span></div>
+                    <div class="progress-track"><div class="progress-fill" style="width: 55%; background: var(--status-ongoing);"></div></div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="bar-row-head"><span>Upcoming (1)</span><span class="mono">₹1,20,000</span></div>
+                    <div class="progress-track"><div class="progress-fill" style="width: 38%; background: var(--status-upcoming);"></div></div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="bar-row-head"><span>Pending (1)</span><span class="mono">₹65,000</span></div>
+                    <div class="progress-track"><div class="progress-fill" style="width: 24%; background: var(--status-pending);"></div></div>
+                  </div>
+                  <div class="bar-row">
+                    <div class="bar-row-head"><span>Completed (1)</span><span class="mono">₹1,15,000</span></div>
+                    <div class="progress-track"><div class="progress-fill" style="width: 35%; background: var(--status-completed);"></div></div>
+                  </div>
+                </article>
+
+                <article class="mobile-card">
+                  <h3 class="card-title">Collection Health</h3>
+                  <p class="card-subtitle">76% of agreed studio fees collected across active and settled shoots.</p>
+                  <div class="progress-track"><div class="progress-fill" style="width: 76%;"></div></div>
+                </article>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" class="fab" id="trackerFab" aria-label="New Project">
+            <svg class="svg-icon lg" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+
+          <nav class="bottom-tabs" role="tablist" aria-label="Tracker sections">
+            <button type="button" class="tab-btn" role="tab" aria-selected="true" data-tracker-tab="projects">
+              <svg class="svg-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+              <span>Projects</span>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tracker-tab="clients">
+              <svg class="svg-icon" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Clients</span>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tracker-tab="analytics">
+              <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              <span>Analytics</span>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tracker-tab="invoices">
+              <svg class="svg-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              <span>Invoices</span>
+            </button>
+          </nav>
+
+          <!-- Full-Screen: Project Form -->
+          <div class="fullscreen-sheet" id="fsProjectForm" role="dialog" aria-label="Project Form">
+            <header class="top-bar">
+              <span class="top-bar-title" id="fsProjectFormTitle">New Project</span>
+              <button type="button" class="icon-btn" data-close-overlay="fsProjectForm" aria-label="Close Project Form">
+                <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </header>
+            <div class="fullscreen-body">
+              <div class="field">
+                <label for="pfTitle">Project Title / Client</label>
+                <input class="input" id="pfTitle" type="text" placeholder="e.g. Autumn Lookbook Campaign">
+              </div>
+              <div class="field">
+                <label for="pfClient">Saved Client (Optional)</label>
+                <select class="select" id="pfClient">
+                  <option>Northstar Creative</option>
+                  <option>Kestrel Audio</option>
+                  <option>Solstice Films</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="pfDates">Project Dates (Optional for Edit Projects)</label>
+                <input class="input" id="pfDates" type="text" placeholder="12 Oct – 18 Oct or leave blank">
+              </div>
+              <div class="field">
+                <label for="pfFee">Agreed Quotation / Total Project Fee (₹)</label>
+                <input class="input mono" id="pfFee" type="number" value="180000">
+              </div>
+              <div class="field">
+                <label for="pfScope">Deliverables &amp; Scope</label>
+                <textarea class="textarea" id="pfScope">2-day studio shoot, 24 retouched hero stills, color-graded 60s launch film.</textarea>
+              </div>
+            </div>
+            <footer class="fullscreen-footer">
+              <button type="button" class="btn btn-secondary" data-close-overlay="fsProjectForm">Cancel</button>
+              <button type="button" class="btn btn-primary" id="saveProjectMockBtn">Save Project</button>
+            </footer>
+          </div>
+
+          <!-- Full-Screen: Client Form -->
+          <div class="fullscreen-sheet" id="fsClientForm" role="dialog" aria-label="Client Form">
+            <header class="top-bar">
+              <span class="top-bar-title" id="fsClientFormTitle">Add Client</span>
+              <button type="button" class="icon-btn" data-close-overlay="fsClientForm" aria-label="Close Client Form">
+                <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </header>
+            <div class="fullscreen-body">
+              <div class="field">
+                <label for="cfName">Client Name</label>
+                <input class="input" id="cfName" type="text" placeholder="e.g. Maya Lin">
+              </div>
+              <div class="field">
+                <label for="cfCompany">Company</label>
+                <input class="input" id="cfCompany" type="text" placeholder="e.g. Northstar Creative">
+              </div>
+              <div class="field">
+                <label for="cfPhone">Phone</label>
+                <input class="input mono" id="cfPhone" type="tel" value="+91 00000 00004">
+              </div>
+              <div class="field">
+                <label for="cfEmail">Email</label>
+                <input class="input" id="cfEmail" type="email" value="contact@northstar-creative.example.com">
+              </div>
+            </div>
+            <footer class="fullscreen-footer">
+              <button type="button" class="btn btn-secondary" data-close-overlay="fsClientForm">Cancel</button>
+              <button type="button" class="btn btn-primary" id="saveClientMockBtn">Save Client</button>
+            </footer>
+          </div>
+
+          <!-- Full-Screen: Payment Ledger (Single Project) -->
+          <div class="fullscreen-sheet" id="fsPaymentLedger" role="dialog" aria-label="Payment Ledger">
+            <header class="top-bar">
+              <span class="top-bar-title" id="fsLedgerTitle">Payment Ledger</span>
+              <button type="button" class="icon-btn" data-close-overlay="fsPaymentLedger" aria-label="Close Payment Ledger">
+                <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </header>
+            <div class="fullscreen-body">
+              <article class="mobile-card">
+                <span class="meta-mono" id="fsLedgerSubtitle">Northstar Creative</span>
+                <div class="card-meta-row">
+                  <span class="meta-mono">AGREED FEE</span>
+                  <span class="meta-mono" id="fsLedgerTotal">₹1,80,000</span>
+                </div>
+                <div class="card-meta-row">
+                  <span class="meta-mono">COLLECTED</span>
+                  <span class="meta-mono" id="fsLedgerPaid" style="color: var(--status-completed);">₹90,000</span>
+                </div>
+                <div class="card-meta-row">
+                  <span class="meta-mono">REMAINING</span>
+                  <span class="meta-mono" id="fsLedgerDue" style="color: var(--accent);">₹90,000</span>
+                </div>
+              </article>
+              <article class="mobile-card">
+                <span class="meta-mono">INSTALLMENT 1 · BANK TRANSFER</span>
+                <div class="card-meta-row">
+                  <span>Booking Advance</span>
+                  <span class="mono" style="font-weight: 700;">₹90,000</span>
+                </div>
+              </article>
+              <div class="field">
+                <label for="ledgerAmt">New Payment Amount (₹)</label>
+                <input class="input mono" id="ledgerAmt" type="number" value="45000">
+              </div>
+            </div>
+            <footer class="fullscreen-footer">
+              <button type="button" class="btn btn-primary" id="recordPayMockBtn">Record Payment</button>
+            </footer>
+          </div>
+
+          <!-- Full-Screen: Remaining Payments (All Projects) -->
+          <div class="fullscreen-sheet" id="fsRemainingPayments" role="dialog" aria-label="Remaining Payments">
+            <header class="top-bar">
+              <span class="top-bar-title">Remaining Payments</span>
+              <button type="button" class="icon-btn" data-close-overlay="fsRemainingPayments" aria-label="Close Remaining Payments">
+                <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </header>
+            <div class="fullscreen-body" id="remainingPaymentsBody"></div>
+            <footer class="fullscreen-footer">
+              <button type="button" class="btn btn-secondary" data-close-overlay="fsRemainingPayments">Done</button>
+            </footer>
+          </div>
+
+          <!-- Full-Screen: Financial Summary -->
+          <div class="fullscreen-sheet" id="fsFinancialSummary" role="dialog" aria-label="Financial Summary">
+            <header class="top-bar">
+              <span class="top-bar-title">Financial Summary</span>
+              <button type="button" class="icon-btn" data-close-overlay="fsFinancialSummary" aria-label="Close Financial Summary">
+                <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </header>
+            <div class="fullscreen-body">
+              <article class="mobile-card">
+                <h3 class="card-title" id="fsSummaryProjectName">Project Summary</h3>
+                <div class="card-meta-row"><span class="meta-mono">AGREED FEE</span><span class="meta-mono">₹1,80,000</span></div>
+                <div class="card-meta-row"><span class="meta-mono">GEAR &amp; CREW</span><span class="meta-mono">₹34,000</span></div>
+                <div class="card-meta-row"><span class="meta-mono">NET PROFIT</span><span class="meta-mono" style="color: var(--status-completed);">₹1,46,000</span></div>
+              </article>
+            </div>
+            <footer class="fullscreen-footer">
+              <button type="button" class="btn btn-secondary" data-close-overlay="fsFinancialSummary">Close</button>
+            </footer>
+          </div>
+
+          <!-- Bottom Sheet: Header Overflow (...) -->
+          <div class="sheet-backdrop" id="sheetTrackerOverflow" role="dialog" aria-label="More studio actions">
+            <div class="bottom-sheet">
+              <div class="grab-handle" aria-hidden="true"></div>
+              <div class="sheet-head">
+                <h3 class="sheet-title">Studio Menu</h3>
+                <button type="button" class="icon-btn" data-close-overlay="sheetTrackerOverflow" aria-label="Close Studio Menu">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+              <div class="sheet-body">
+                <div class="sheet-meta-pill"><span>SIGNED IN AS</span><span>demo_producer</span></div>
+                <button type="button" class="sheet-row-btn" id="trackerOverflowSoundBtn">
+                  <span>Sound Effects</span><span class="meta-mono" id="trackerSoundState">ON</span>
+                </button>
+                <button type="button" class="sheet-row-btn" id="trackerOverflowDataBtn">
+                  <span>Data &amp; Export Center</span><span class="meta-mono">JSON / CSV</span>
+                </button>
+                <button type="button" class="sheet-row-btn" id="trackerOverflowSignOutBtn">
+                  <span>Sign Out</span><span class="meta-mono">Portal</span>
+                </button>
+                <button type="button" class="sheet-row-btn is-danger" id="trackerOverflowResetBtn">
+                  <span>Reset All Data</span><span class="meta-mono">Danger</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Sheet: Reminders -->
+          <div class="sheet-backdrop" id="sheetReminders" role="dialog" aria-label="Reminders">
+            <div class="bottom-sheet">
+              <div class="grab-handle" aria-hidden="true"></div>
+              <div class="sheet-head">
+                <h3 class="sheet-title">Reminders</h3>
+                <button type="button" class="icon-btn" data-close-overlay="sheetReminders" aria-label="Close Reminders">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+              <div class="sheet-body">
+                <article class="mobile-card">
+                  <span class="meta-mono" style="color: var(--accent);">DUE IN 2 DAYS</span>
+                  <strong>Balance ₹90,000 — Autumn Lookbook Campaign</strong>
+                  <span class="card-subtitle">Northstar Creative</span>
+                </article>
+                <article class="mobile-card">
+                  <span class="meta-mono" style="color: var(--status-upcoming);">SHOOT IN 5 DAYS</span>
+                  <strong>Horizon Soundstage Shoot</strong>
+                  <span class="card-subtitle">Solstice Films · 02 Nov</span>
+                </article>
+                <button type="button" class="btn btn-secondary btn-lg" id="ackRemindersBtn">Acknowledge All</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Sheet: Project Card Overflow (...) -->
+          <div class="sheet-backdrop" id="sheetProjectMenu" role="dialog" aria-label="Project Actions">
+            <div class="bottom-sheet">
+              <div class="grab-handle" aria-hidden="true"></div>
+              <div class="sheet-head">
+                <h3 class="sheet-title" id="sheetProjectMenuTitle">Project Actions</h3>
+                <button type="button" class="icon-btn" data-close-overlay="sheetProjectMenu" aria-label="Close Project Actions">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+              <div class="sheet-body">
+                <button type="button" class="sheet-row-btn" id="projActionSummaryBtn"><span>Financial Summary</span><span class="meta-mono">View</span></button>
+                <button type="button" class="sheet-row-btn" id="projActionCloneBtn"><span>Clone Project</span><span class="meta-mono">Duplicate</span></button>
+                <button type="button" class="sheet-row-btn is-danger" id="projActionDeleteBtn"><span>Delete Project</span><span class="meta-mono">Permanent</span></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Sheet: Client Card Overflow (...) -->
+          <div class="sheet-backdrop" id="sheetClientMenu" role="dialog" aria-label="Client Actions">
+            <div class="bottom-sheet">
+              <div class="grab-handle" aria-hidden="true"></div>
+              <div class="sheet-head">
+                <h3 class="sheet-title" id="sheetClientMenuTitle">Client Actions</h3>
+                <button type="button" class="icon-btn" data-close-overlay="sheetClientMenu" aria-label="Close Client Actions">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+              <div class="sheet-body">
+                <button type="button" class="sheet-row-btn" id="clientActionCreateProjBtn"><span>Create Project</span><span class="meta-mono">Pre-filled</span></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Sheet: Delete Project Confirm -->
+          <div class="sheet-backdrop" id="sheetDeleteProject" role="dialog" aria-label="Delete Project">
+            <div class="bottom-sheet">
+              <div class="grab-handle" aria-hidden="true"></div>
+              <div class="sheet-head">
+                <h3 class="sheet-title">Delete Project</h3>
+                <button type="button" class="icon-btn" data-close-overlay="sheetDeleteProject" aria-label="Close Delete Project">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+              <div class="sheet-body">
+                <p id="deleteProjectCopy" style="margin: 0;">Permanently delete this project and its payment records? This cannot be undone.</p>
+                <div class="card-actions">
+                  <button type="button" class="btn btn-secondary" data-close-overlay="sheetDeleteProject">Keep Project</button>
+                  <button type="button" class="btn btn-danger" id="confirmDeleteProjectBtn">Delete Project</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="phone-toast" id="toast-tracker" role="status"></div>
+        </div>
+      </section>
+
+      <!-- ==================== SCREEN 3: INVOICE STUDIO ==================== -->
+      <section
+        class="screen-slot"
+        data-screen="invoices"
+        id="screen-invoices"
+      >
+        <div class="screen-slot-head">
+          <span class="screen-slot-label">3. Invoice Studio</span>
+          <span class="screen-slot-meta">390px × 844px · D-09–D-12</span>
+        </div>
+        <div class="phone-frame" id="frame-invoices">
+          <header class="top-bar">
+            <div class="top-bar-left">
+              <button type="button" class="back-btn" id="invBackTrackerBtn">← Tracker</button>
+              <span class="top-bar-title" id="invTopTitle">Invoice Studio</span>
+            </div>
+            <div class="top-bar-right">
+              <button type="button" class="icon-btn" id="invCloudBtn" aria-label="Cloud sync status: Connected">
+                <span class="cloud-dot"></span>
+              </button>
+              <button type="button" class="icon-btn" id="invSoundBtn" aria-label="Toggle studio sound effects" aria-pressed="true">
+                <svg class="svg-icon" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+              </button>
+            </div>
+          </header>
+
+          <div class="phone-scroll has-action-bar" id="invScroll">
+            <!-- Edit Tab -->
+            <div class="tab-panel is-active" data-inv-panel="edit">
+              <div class="defaults-form">
+                <div class="field">
+                  <label for="invNum">Invoice #</label>
+                  <input class="input mono" id="invNum" type="text" value="OCT0482">
+                </div>
+                <div class="field">
+                  <label for="invClientName">Client name</label>
+                  <input class="input" id="invClientName" type="text" value="Maya Lin">
+                </div>
+                <div class="field">
+                  <label for="invClientCo">Client company</label>
+                  <input class="input" id="invClientCo" type="text" value="Northstar Creative">
+                </div>
+                <div class="field">
+                  <label for="invEmail">Email</label>
+                  <input class="input" id="invEmail" type="email" value="maya.lin@northstar-creative.example.com">
+                </div>
+                <div class="field">
+                  <label for="invPhone">Phone</label>
+                  <input class="input mono" id="invPhone" type="tel" value="+91 00000 00001">
+                </div>
+                <article class="mobile-card">
+                  <span class="meta-mono">LINE ITEM 1</span>
+                  <strong>Autumn Lookbook Campaign Shoot &amp; Retouching</strong>
+                  <span class="meta-mono">QTY 1 × ₹1,80,000</span>
+                </article>
+                <div class="field">
+                  <label for="invAdvance">Advance paid (₹)</label>
+                  <input class="input mono" id="invAdvance" type="number" value="90000">
+                </div>
+              </div>
+            </div>
+
+            <!-- Preview Tab -->
+            <div class="tab-panel" data-inv-panel="preview">
+              <div class="a4-stage">
+                <span class="meta-mono">SCALED A4 PREVIEW · FIT TO 390px</span>
+                <div class="a4-wrap">
+                  <div class="a4-sheet">
+                    <div class="a4-head">
+                      <div>
+                        <div class="a4-logo-box">L</div>
+                        <div style="font-size: 28px; font-weight: 700;">Solstice Films</div>
+                        <div>14 Studio Lane, Demo District</div>
+                        <div>studio@solstice-films.example.com · +91 00000 00000</div>
+                      </div>
+                      <div style="text-align: right;">
+                        <div style="font-size: 28px; font-weight: 700;">INVOICE</div>
+                        <div class="mono" style="font-weight: 700;">#OCT0482</div>
+                        <div class="mono">18 Oct 2026</div>
+                      </div>
+                    </div>
+                    <div>
+                      <div class="mono" style="font-size: 12px; font-weight: 700;">BILL TO</div>
+                      <div style="font-size: 18px; font-weight: 700;">Maya Lin — Northstar Creative</div>
+                      <div>maya.lin@northstar-creative.example.com · +91 00000 00001</div>
+                    </div>
+                    <table class="a4-table">
+                      <thead>
+                        <tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td>Autumn Lookbook Campaign Shoot &amp; Retouching</td><td>1</td><td class="mono">₹1,80,000</td><td class="mono">₹1,80,000</td></tr>
+                      </tbody>
+                    </table>
+                    <div class="a4-totals">
+                      <div class="a4-totals-row"><span>Subtotal</span><span class="mono">₹1,80,000</span></div>
+                      <div class="a4-totals-row"><span>Advance Paid</span><span class="mono">-₹90,000</span></div>
+                      <div class="a4-totals-row grand"><span>Balance Due</span><span class="mono">₹90,000</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Saved Tab -->
+            <div class="tab-panel" data-inv-panel="saved">
+              <div class="saved-toolbar">
+                <input class="input" id="invSavedSearch" type="search" placeholder="Search saved invoices..." aria-label="Search saved invoices">
+                <button type="button" class="icon-btn" id="invSavedListMoreBtn" aria-label="Invoice backup and export options" aria-expanded="false">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>
+                </button>
+              </div>
+              <div class="chip-row" id="invSortChips" role="group" aria-label="Sort saved invoices">
+                <button type="button" class="chip is-active" data-inv-sort="date">Sort: Date</button>
+                <button type="button" class="chip" data-inv-sort="total">Total</button>
+                <button type="button" class="chip" data-inv-sort="client">Client</button>
+                <button type="button" class="chip" data-inv-sort="id">Invoice #</button>
+              </div>
+              <div class="card-stack" id="invSavedCards"></div>
+            </div>
+
+            <!-- Defaults Tab -->
+            <div class="tab-panel" data-inv-panel="defaults">
+              <div class="defaults-form">
+                <div class="field">
+                  <label for="defStudio">Business / Studio name</label>
+                  <input class="input" id="defStudio" type="text" value="Solstice Films">
+                </div>
+                <div class="field">
+                  <label for="defEmail">Email</label>
+                  <input class="input" id="defEmail" type="email" value="studio@solstice-films.example.com">
+                </div>
+                <div class="field">
+                  <label for="defPhone">Phone</label>
+                  <input class="input mono" id="defPhone" type="tel" value="+91 00000 00000">
+                </div>
+                <div class="field">
+                  <label for="defCurrency">Currency symbol</label>
+                  <input class="input mono" id="defCurrency" type="text" value="₹">
+                </div>
+                <button type="button" class="btn btn-primary btn-lg" id="saveDefaultsBtn">Save defaults</button>
+                <div class="divider-line"></div>
+                <button type="button" class="btn btn-danger-ghost btn-lg" id="invDefaultsLogoutBtn">Log Out</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Contextual Sticky Action Bar -->
+          <div class="context-action-bar" id="invActionBar"></div>
+
+          <nav class="bottom-tabs" role="tablist" aria-label="Invoice Studio sections">
+            <button type="button" class="tab-btn" role="tab" aria-selected="true" data-inv-tab="edit">
+              <svg class="svg-icon" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              <span>Edit</span>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-inv-tab="preview">
+              <svg class="svg-icon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <span>Preview</span>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-inv-tab="saved">
+              <svg class="svg-icon" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+              <span>Saved</span>
+            </button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-inv-tab="defaults">
+              <svg class="svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <span>Defaults</span>
+            </button>
+          </nav>
+
+          <!-- Bottom Sheet: Saved List Overflow (...) -->
+          <div class="sheet-backdrop" id="sheetInvListMenu" role="dialog" aria-label="Invoice backup and export options">
+            <div class="bottom-sheet">
+              <div class="grab-handle" aria-hidden="true"></div>
+              <div class="sheet-head">
+                <h3 class="sheet-title">Saved Invoices Backup</h3>
+                <button type="button" class="icon-btn" data-close-overlay="sheetInvListMenu" aria-label="Close Saved Invoices Backup">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+              <div class="sheet-body">
+                <button type="button" class="sheet-row-btn" data-inv-backup="CSV Export"><span>CSV Export</span><span class="meta-mono">.csv</span></button>
+                <button type="button" class="sheet-row-btn" data-inv-backup="Backup JSON"><span>Backup JSON</span><span class="meta-mono">.json</span></button>
+                <button type="button" class="sheet-row-btn" data-inv-backup="Restore JSON"><span>Restore JSON</span><span class="meta-mono">Import</span></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Sheet: Saved Invoice Row Overflow (...) -->
+          <div class="sheet-backdrop" id="sheetInvRowMenu" role="dialog" aria-label="Invoice Row Actions">
+            <div class="bottom-sheet">
+              <div class="grab-handle" aria-hidden="true"></div>
+              <div class="sheet-head">
+                <h3 class="sheet-title" id="sheetInvRowTitle">Invoice Actions</h3>
+                <button type="button" class="icon-btn" data-close-overlay="sheetInvRowMenu" aria-label="Close Invoice Actions">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+              <div class="sheet-body">
+                <button type="button" class="sheet-row-btn" id="invRowDuplicateBtn"><span>Duplicate</span><span class="meta-mono">New ID</span></button>
+                <button type="button" class="sheet-row-btn" id="invRowExportPdfBtn"><span>Export PDF</span><span class="meta-mono">A4 PDF</span></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Sheet: Delete Invoice Confirm -->
+          <div class="sheet-backdrop" id="sheetDeleteInvoice" role="dialog" aria-label="Delete Invoice">
+            <div class="bottom-sheet">
+              <div class="grab-handle" aria-hidden="true"></div>
+              <div class="sheet-head">
+                <h3 class="sheet-title">Delete Invoice</h3>
+                <button type="button" class="icon-btn" data-close-overlay="sheetDeleteInvoice" aria-label="Close Delete Invoice">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+              <div class="sheet-body">
+                <p id="deleteInvoiceCopy" style="margin: 0;">Delete invoice from saved history?</p>
+                <div class="card-actions">
+                  <button type="button" class="btn btn-secondary" data-close-overlay="sheetDeleteInvoice">Keep Invoice</button>
+                  <button type="button" class="btn btn-danger" id="confirmDeleteInvBtn">Delete Invoice</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="phone-toast is-above-action" id="toast-invoices" role="status"></div>
+        </div>
+      </section>
+
+      <!-- ==================== SCREEN 4: ADMIN CONSOLE ==================== -->
+      <section
+        class="screen-slot"
+        data-screen="admin"
+        id="screen-admin"
+      >
+        <div class="screen-slot-head">
+          <span class="screen-slot-label">4. Admin Console</span>
+          <span class="screen-slot-meta">390px × 844px · D-13 · Gate → 2 tabs</span>
+        </div>
+        <div class="phone-frame" id="frame-admin">
+          <!-- Admin Lock Screen (No Tab Bar) -->
+          <div class="phone-scroll no-tabs" id="adminGatePanel">
+            <div class="launch-screen">
+              <div class="launch-brand">
+                <div class="aperture-badge" aria-hidden="true">
+                  <svg class="svg-icon lg" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </div>
+                <h2 class="launch-heading">ADMIN CONSOLE</h2>
+                <p class="launch-sub">Provisioned Studio Accounts</p>
+                <span class="status-pill-mono">Restricted • Admin Secret</span>
+              </div>
+              <form class="launch-form" id="adminUnlockForm" novalidate>
+                <div class="field">
+                  <label for="adminSecretInput">Admin Secret Key</label>
+                  <div class="input-wrap">
+                    <input class="input has-trailing" id="adminSecretInput" type="password" value="demo-admin-secret">
+                    <button
+                      type="button"
+                      class="icon-btn input-trailing-btn"
+                      data-toggle-pass="adminSecretInput"
+                      aria-label="Show password"
+                      aria-pressed="false"
+                    >
+                      <svg class="svg-icon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg">UNLOCK ADMIN CONSOLE</button>
+              </form>
+              <div class="launch-footer-link">
+                <button type="button" class="text-link-btn" id="adminBackPortalBtn">Back to Studio Portal</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin Unlocked Console (2 Tabs) -->
+          <div id="adminUnlockedPanel" style="display: none; flex-direction: column; height: 100%;">
+            <header class="top-bar">
+              <div class="top-bar-left">
+                <span class="brand-mark" aria-hidden="true">L</span>
+                <span class="top-bar-title">STUDIO ADMIN</span>
+                <span class="status-pill-mono" id="adminCountPill">3</span>
+              </div>
+              <div class="top-bar-right">
+                <button type="button" class="icon-btn" id="adminPortalIconBtn" aria-label="Open Studio Portal">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </button>
+                <button type="button" class="icon-btn" id="adminRefreshBtn" aria-label="Refresh studio users">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                </button>
+                <button type="button" class="icon-btn" id="adminLockBtn" aria-label="Lock admin console">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                </button>
+              </div>
+            </header>
+
+            <div class="phone-scroll">
+              <!-- Users Tab -->
+              <div class="tab-panel is-active" data-admin-panel="users">
+                <div class="card-stack" id="adminUserCards"></div>
+              </div>
+
+              <!-- Add User Tab -->
+              <div class="tab-panel" data-admin-panel="add">
+                <form class="defaults-form" id="adminCreateForm" novalidate>
+                  <div class="field">
+                    <label for="newUserId">Studio User ID</label>
+                    <input class="input mono" id="newUserId" type="text" placeholder="e.g. demo_colorist">
+                  </div>
+                  <div class="field">
+                    <label for="newUserName">Display Name</label>
+                    <input class="input" id="newUserName" type="text" placeholder="e.g. Rohan Mehta">
+                  </div>
+                  <div class="field">
+                    <label for="newUserPass">Initial Password</label>
+                    <div class="input-wrap">
+                      <input class="input has-trailing" id="newUserPass" type="password" value="demo-temp-0000">
+                      <button
+                        type="button"
+                        class="icon-btn input-trailing-btn"
+                        data-toggle-pass="newUserPass"
+                        aria-label="Show password"
+                        aria-pressed="false"
+                      >
+                        <svg class="svg-icon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-lg">Create Studio User</button>
+                </form>
+              </div>
+            </div>
+
+            <nav class="bottom-tabs" role="tablist" aria-label="Admin Console sections">
+              <button type="button" class="tab-btn" role="tab" aria-selected="true" data-admin-tab="users">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                <span>Users</span>
+              </button>
+              <button type="button" class="tab-btn" role="tab" aria-selected="false" data-admin-tab="add">
+                <svg class="svg-icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+                <span>Add User</span>
+              </button>
+            </nav>
+          </div>
+
+          <!-- Bottom Sheet: Reset Password -->
+          <div class="sheet-backdrop" id="sheetAdminReset" role="dialog" aria-label="Reset Password">
+            <div class="bottom-sheet">
+              <div class="grab-handle" aria-hidden="true"></div>
+              <div class="sheet-head">
+                <h3 class="sheet-title" id="adminResetTitle">Reset Password</h3>
+                <button type="button" class="icon-btn" data-close-overlay="sheetAdminReset" aria-label="Close Reset Password">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+              <div class="sheet-body">
+                <div class="field">
+                  <label for="adminResetPassInput">New Password</label>
+                  <input class="input" id="adminResetPassInput" type="password" value="demo-reset-0000">
+                </div>
+                <div class="card-actions">
+                  <button type="button" class="btn btn-secondary" data-close-overlay="sheetAdminReset">Keep Current</button>
+                  <button type="button" class="btn btn-primary" id="confirmAdminResetBtn">Update Password</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Sheet: Delete User -->
+          <div class="sheet-backdrop" id="sheetAdminDelete" role="dialog" aria-label="Delete Studio User">
+            <div class="bottom-sheet">
+              <div class="grab-handle" aria-hidden="true"></div>
+              <div class="sheet-head">
+                <h3 class="sheet-title">Delete Studio User</h3>
+                <button type="button" class="icon-btn" data-close-overlay="sheetAdminDelete" aria-label="Close Delete Studio User">
+                  <svg class="svg-icon" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+              <div class="sheet-body">
+                <p id="adminDeleteCopy" style="margin: 0;">Permanently delete this studio account? Their session will be revoked immediately.</p>
+                <div class="card-actions">
+                  <button type="button" class="btn btn-secondary" data-close-overlay="sheetAdminDelete">Keep User</button>
+                  <button type="button" class="btn btn-danger" id="confirmAdminDeleteBtn">Confirm Delete</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="phone-toast" id="toast-admin" role="status"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STATUS_CYCLE = ['upcoming', 'ongoing', 'pending', 'completed'];
+      var SORT_MODES = ['Recent', 'Highest Fee', 'Balance Due'];
+
+      var state = {
+        trackerTab: 'projects',
+        trackerFilter: 'all',
+        trackerSortIdx: 0,
+        trackerDatesOnly: false,
+        trackerSoundOn: true,
+        activeProjectId: null,
+        activeClientId: null,
+        invTab: 'edit',
+        invSort: 'date',
+        activeInvId: null,
+        adminUnlocked: false,
+        adminTab: 'users',
+        activeAdminUserId: null,
+        projects: [
+          {
+            id: 'prj_demo_01',
+            title: 'Autumn Lookbook Campaign — Extended Studio Retouching & Multi-Format Delivery',
+            clientId: 'cli_demo_01',
+            client: 'Northstar Creative',
+            status: 'ongoing',
+            dates: '12 Oct – 18 Oct',
+            total: 180000,
+            paid: 90000
+          },
+          {
+            id: 'prj_demo_02',
+            title: 'Kestrel Product Launch Edit',
+            clientId: 'cli_demo_02',
+            client: 'Kestrel Audio',
+            status: 'pending',
+            dates: '',
+            total: 65000,
+            paid: 40000
+          },
+          {
+            id: 'prj_demo_03',
+            title: 'Horizon Soundstage Shoot',
+            clientId: 'cli_demo_03',
+            client: 'Solstice Films',
+            status: 'upcoming',
+            dates: '02 Nov – 04 Nov',
+            total: 120000,
+            paid: 120000
+          },
+          {
+            id: 'prj_demo_04',
+            title: 'Meridian Brand Film',
+            clientId: 'cli_demo_01',
+            client: 'Northstar Creative',
+            status: 'completed',
+            dates: '14 Sep – 16 Sep',
+            total: 115000,
+            paid: 115000
+          }
+        ],
+        clients: [
+          {
+            id: 'cli_demo_01',
+            name: 'Maya Lin',
+            company: 'Northstar Creative',
+            phone: '+91 00000 00001',
+            email: 'maya.lin@northstar-creative.example.com'
+          },
+          {
+            id: 'cli_demo_02',
+            name: 'Arjun Patel',
+            company: 'Kestrel Audio',
+            phone: '+91 00000 00002',
+            email: 'arjun@kestrel-audio.example.com'
+          },
+          {
+            id: 'cli_demo_03',
+            name: 'Elena Brooks',
+            company: 'Solstice Films',
+            phone: '+91 00000 00003',
+            email: 'elena@solstice-films.example.com'
+          }
+        ],
+        invoices: [
+          {
+            id: 'OCT0482',
+            client: 'Maya Lin — Northstar Creative',
+            project: 'Autumn Lookbook Campaign',
+            date: '2026-10-18',
+            total: 180000
+          },
+          {
+            id: 'SEP0319',
+            client: 'Elena Brooks — Solstice Films',
+            project: 'Horizon Soundstage Shoot',
+            date: '2026-09-22',
+            total: 120000
+          }
+        ],
+        users: [
+          { id: 'demo_producer', name: 'Aanya Verma', active: true, created: '2026-08-10' },
+          { id: 'demo_editor', name: 'Kabir Sen', active: true, created: '2026-09-04' },
+          { id: 'demo_director', name: 'Nadia Khan', active: false, created: '2026-09-19' }
+        ]
+      };
+
+      var toastTimers = {};
+
+      function fmtINR(n) {
+        return '₹' + Number(n || 0).toLocaleString('en-IN');
+      }
+
+      function esc(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(frame, msg) {
+        var el = document.getElementById('toast-' + frame);
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('is-visible');
+        clearTimeout(toastTimers[frame]);
+        toastTimers[frame] = setTimeout(function () {
+          el.classList.remove('is-visible');
+        }, 2400);
+      }
+
+      function focusScreen(name) {
+        var slot = name === 'choices'
+          ? document.getElementById('choicesPanel')
+          : document.getElementById('screen-' + name);
+        if (slot) slot.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        document.querySelectorAll('.review-nav-btn').forEach(function (b) {
+          b.classList.toggle('is-active', b.getAttribute('data-jump') === name);
+        });
+        document.querySelectorAll('.phone-frame').forEach(function (f) {
+          f.classList.toggle('is-highlighted', f.id === 'frame-' + name);
+        });
+      }
+
+      function openOverlay(id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.classList.add('is-open');
+        syncTrackerFab();
+      }
+
+      function closeOverlay(id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('is-open');
+        syncTrackerFab();
+      }
+
+      function closeAllOverlays() {
+        document.querySelectorAll('.sheet-backdrop.is-open, .fullscreen-sheet.is-open').forEach(function (el) {
+          el.classList.remove('is-open');
+        });
+        syncTrackerFab();
+      }
+
+      /* ========== WORKBENCH NAV & PASSWORD TOGGLES ========== */
+      document.querySelectorAll('.review-nav-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          focusScreen(btn.getAttribute('data-jump'));
+        });
+      });
+
+      document.querySelectorAll('[data-toggle-pass]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var input = document.getElementById(btn.getAttribute('data-toggle-pass'));
+          if (!input) return;
+          var showing = input.type === 'text';
+          input.type = showing ? 'password' : 'text';
+          btn.setAttribute('aria-pressed', String(!showing));
+          btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+        });
+      });
+
+      document.querySelectorAll('[data-close-overlay]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          closeOverlay(btn.getAttribute('data-close-overlay'));
+        });
+      });
+
+      document.querySelectorAll('.sheet-backdrop').forEach(function (bd) {
+        bd.addEventListener('click', function (e) {
+          if (e.target === bd) closeOverlay(bd.id);
+        });
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeAllOverlays();
+      });
+
+      /* ========== SCREEN 1: PORTAL ========== */
+      document.getElementById('portalSoundBtn').addEventListener('click', function () {
+        var pressed = this.getAttribute('aria-pressed') === 'true';
+        this.setAttribute('aria-pressed', String(!pressed));
+        showToast('portal', pressed ? 'Studio sound muted' : 'Studio sound enabled');
+      });
+
+      document.getElementById('portalLockoutDemoBtn').addEventListener('click', function () {
+        var alertEl = document.getElementById('portalAlert');
+        alertEl.classList.toggle('is-visible');
+      });
+
+      document.getElementById('portalForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        showToast('portal', 'Signed in as demo_producer — opening Tracker');
+        setTimeout(function () { focusScreen('tracker'); }, 500);
+      });
+
+      /* ========== SCREEN 2: TRACKER ========== */
+      function syncTrackerFab() {
+        var fab = document.getElementById('trackerFab');
+        var hasOpen = Boolean(document.querySelector('#frame-tracker .is-open'));
+        if (hasOpen || state.trackerTab === 'analytics') {
+          fab.classList.add('is-hidden');
+          return;
+        }
+        fab.classList.remove('is-hidden');
+        fab.setAttribute('aria-label', state.trackerTab === 'clients' ? 'Add Client' : 'New Project');
+      }
+
+      function setTrackerTab(tab) {
+        if (tab === 'invoices') {
+          showToast('tracker', 'Switching to Invoice Studio');
+          focusScreen('invoices');
+          return;
+        }
+        state.trackerTab = tab;
+        var titles = { projects: 'Projects', clients: 'Clients', analytics: 'Analytics' };
+        document.getElementById('trackerTopTitle').textContent = titles[tab] || 'Projects';
+        document.querySelectorAll('[data-tracker-tab]').forEach(function (b) {
+          b.setAttribute('aria-selected', String(b.getAttribute('data-tracker-tab') === tab));
+        });
+        document.querySelectorAll('[data-tracker-panel]').forEach(function (p) {
+          p.classList.toggle('is-active', p.getAttribute('data-tracker-panel') === tab);
+        });
+        document.getElementById('trackerScroll').classList.toggle('has-fab', tab !== 'analytics');
+        syncTrackerFab();
+      }
+
+      function renderProjectCard(p) {
+        var bal = Math.max(0, p.total - p.paid);
+        var pct = p.total > 0 ? Math.min(100, Math.round((p.paid / p.total) * 100)) : 0;
+        var dateLabel = p.dates ? esc(p.dates) : '—';
+        return (
+          '<article class="mobile-card" data-project-card="' + esc(p.id) + '">' +
+            '<div class="card-top-row">' +
+              '<h3 class="card-title">' + esc(p.title) + '</h3>' +
+              '<button type="button" class="icon-btn" data-project-more="' + esc(p.id) + '" aria-label="More actions for ' + esc(p.title) + '">' +
+                '<svg class="svg-icon" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>' +
+              '</button>' +
+            '</div>' +
+            '<div class="card-meta-row">' +
+              '<span class="card-subtitle">' + esc(p.client) + '</span>' +
+              '<button type="button" class="status-pill status-' + esc(p.status) + '" data-cycle-status="' + esc(p.id) + '">' + esc(p.status.toUpperCase()) + '</button>' +
+            '</div>' +
+            '<div class="card-meta-row">' +
+              '<span class="meta-mono">' + dateLabel + '</span>' +
+              '<span class="meta-mono">' + fmtINR(p.paid) + ' / ' + fmtINR(p.total) + '</span>' +
+            '</div>' +
+            '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%;"></div></div>' +
+            '<div class="card-meta-row">' +
+              '<span class="meta-mono">BALANCE ' + fmtINR(bal) + '</span>' +
+              '<span class="meta-mono">' + pct + '% PAID</span>' +
+            '</div>' +
+            '<div class="card-actions">' +
+              '<button type="button" class="btn btn-secondary" data-open-ledger="' + esc(p.id) + '">Payments</button>' +
+              '<button type="button" class="btn btn-secondary" data-open-invoice="' + esc(p.id) + '">Invoice</button>' +
+            '</div>' +
+          '</article>'
+        );
+      }
+
+      function renderTrackerProjects() {
+        var q = (document.getElementById('trackerProjectSearch').value || '').trim().toLowerCase();
+        var active = [];
+        var settled = [];
+
+        state.projects.forEach(function (p) {
+          var isSettled = p.status === 'completed' && p.paid >= p.total;
+          if (isSettled && state.trackerFilter === 'all') {
+            settled.push(p);
+            return;
+          }
+          if (state.trackerFilter !== 'all' && p.status !== state.trackerFilter) return;
+          if (state.trackerDatesOnly && !p.dates) return;
+          if (q && (p.title + ' ' + p.client).toLowerCase().indexOf(q) === -1) return;
+          active.push(p);
+        });
+
+        var sortMode = SORT_MODES[state.trackerSortIdx];
+        if (sortMode === 'Highest Fee') {
+          active.sort(function (a, b) { return b.total - a.total; });
+        } else if (sortMode === 'Balance Due') {
+          active.sort(function (a, b) { return (b.total - b.paid) - (a.total - a.paid); });
+        }
+
+        var container = document.getElementById('trackerProjectCards');
+        if (!active.length) {
+          container.innerHTML = '<article class="mobile-card"><h3 class="card-title">No matching projects</h3><p class="card-subtitle" style="margin:0;">Clear your search or status filter to view all projects.</p></article>';
+        } else {
+          container.innerHTML = active.map(renderProjectCard).join('');
+        }
+
+        document.getElementById('completedDrawerLabel').textContent = 'Completed & Paid (' + settled.length + ')';
+        document.getElementById('completedDrawerBody').innerHTML = settled.map(renderProjectCard).join('');
+      }
+
+      function renderTrackerClients() {
+        var q = (document.getElementById('trackerClientSearch').value || '').trim().toLowerCase();
+        var list = state.clients.filter(function (c) {
+          return !q || (c.name + ' ' + c.company).toLowerCase().indexOf(q) !== -1;
+        });
+        var html = list.map(function (c) {
+          var linked = state.projects.filter(function (p) { return p.clientId === c.id; });
+          var billed = linked.reduce(function (sum, p) { return sum + Number(p.total || 0); }, 0);
+          return (
+            '<article class="mobile-card">' +
+              '<div class="card-top-row">' +
+                '<div>' +
+                  '<h3 class="card-title">' + esc(c.name) + '</h3>' +
+                  '<div class="card-subtitle">' + esc(c.company) + '</div>' +
+                '</div>' +
+                '<button type="button" class="icon-btn" data-client-more="' + esc(c.id) + '" aria-label="More actions for ' + esc(c.name) + '">' +
+                  '<svg class="svg-icon" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>' +
+                '</button>' +
+              '</div>' +
+              '<div class="card-meta-row">' +
+                '<span class="meta-mono">' + linked.length + ' LINKED PROJECTS</span>' +
+                '<span class="meta-mono">BILLED ' + fmtINR(billed) + '</span>' +
+              '</div>' +
+              '<div class="contact-chips">' +
+                '<a class="contact-chip" href="tel:' + esc(c.phone.replace(/\s+/g, '')) + '">' + esc(c.phone) + '</a>' +
+                '<a class="contact-chip" href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' +
+              '</div>' +
+              '<div class="card-actions">' +
+                '<button type="button" class="btn btn-secondary" data-edit-client="' + esc(c.id) + '">Edit</button>' +
+                '<button type="button" class="btn btn-danger-ghost" data-del-client="' + esc(c.id) + '">Delete</button>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
+        document.getElementById('trackerClientCards').innerHTML = html || '<article class="mobile-card"><h3 class="card-title">No clients yet</h3></article>';
+      }
+
+      function openProjectLedger(projectId) {
+        var p = state.projects.find(function (x) { return x.id === projectId; });
+        if (!p) return;
+        state.activeProjectId = p.id;
+        document.getElementById('fsLedgerTitle').textContent = 'Payment Ledger';
+        document.getElementById('fsLedgerSubtitle').textContent = p.title;
+        document.getElementById('fsLedgerTotal').textContent = fmtINR(p.total);
+        document.getElementById('fsLedgerPaid').textContent = fmtINR(p.paid);
+        document.getElementById('fsLedgerDue').textContent = fmtINR(Math.max(0, p.total - p.paid));
+        openOverlay('fsPaymentLedger');
+      }
+
+      function openRemainingPaymentsWindow() {
+        var openList = state.projects.filter(function (p) { return p.total > p.paid; });
+        var html = openList.map(function (p) {
+          var due = p.total - p.paid;
+          return (
+            '<article class="mobile-card">' +
+              '<h3 class="card-title">' + esc(p.title) + '</h3>' +
+              '<span class="card-subtitle">' + esc(p.client) + '</span>' +
+              '<div class="card-meta-row">' +
+                '<span class="meta-mono">BALANCE DUE</span>' +
+                '<span class="meta-mono" style="color: var(--accent);">' + fmtINR(due) + '</span>' +
+              '</div>' +
+              '<button type="button" class="btn btn-secondary btn-lg" data-remaining-ledger="' + esc(p.id) + '">Open Payment Ledger</button>' +
+            '</article>'
+          );
+        }).join('');
+        document.getElementById('remainingPaymentsBody').innerHTML = html;
+        openOverlay('fsRemainingPayments');
+      }
+
+      document.querySelectorAll('[data-tracker-tab]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setTrackerTab(btn.getAttribute('data-tracker-tab'));
+        });
+      });
+
+      document.getElementById('trackerCloudBtn').addEventListener('click', function () {
+        showToast('tracker', 'Cloud Sync: Connected');
+      });
+      document.getElementById('trackerRemindersBtn').addEventListener('click', function () {
+        openOverlay('sheetReminders');
+      });
+      document.getElementById('trackerMoreBtn').addEventListener('click', function () {
+        openOverlay('sheetTrackerOverflow');
+      });
+      document.getElementById('kpiRemainingBtn').addEventListener('click', openRemainingPaymentsWindow);
+
+      document.getElementById('trackerFab').addEventListener('click', function () {
+        if (state.trackerTab === 'clients') {
+          document.getElementById('fsClientFormTitle').textContent = 'Add Client';
+          openOverlay('fsClientForm');
+        } else {
+          document.getElementById('fsProjectFormTitle').textContent = 'New Project';
+          document.getElementById('pfTitle').value = '';
+          openOverlay('fsProjectForm');
+        }
+      });
+
+      document.getElementById('trackerProjectSearch').addEventListener('input', renderTrackerProjects);
+      document.getElementById('trackerClientSearch').addEventListener('input', renderTrackerClients);
+
+      document.querySelectorAll('#trackerFilterChips [data-filter]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          state.trackerFilter = chip.getAttribute('data-filter');
+          document.querySelectorAll('#trackerFilterChips [data-filter]').forEach(function (c) {
+            c.classList.toggle('is-active', c === chip);
+          });
+          renderTrackerProjects();
+        });
+      });
+
+      document.getElementById('trackerDatesChip').addEventListener('click', function () {
+        state.trackerDatesOnly = !state.trackerDatesOnly;
+        this.classList.toggle('is-active', state.trackerDatesOnly);
+        renderTrackerProjects();
+      });
+
+      document.getElementById('trackerSortChip').addEventListener('click', function () {
+        state.trackerSortIdx = (state.trackerSortIdx + 1) % SORT_MODES.length;
+        this.textContent = 'Sort: ' + SORT_MODES[state.trackerSortIdx];
+        this.classList.toggle('is-active', state.trackerSortIdx > 0);
+        renderTrackerProjects();
+      });
+
+      document.getElementById('completedDrawerBtn').addEventListener('click', function () {
+        var body = document.getElementById('completedDrawerBody');
+        var open = !body.classList.contains('is-open');
+        body.classList.toggle('is-open', open);
+        this.setAttribute('aria-expanded', String(open));
+        this.lastElementChild.textContent = open ? 'Hide' : 'Show';
+      });
+
+      document.getElementById('frame-tracker').addEventListener('click', function (e) {
+        var target = e.target;
+        var cycleBtn = target.closest('[data-cycle-status]');
+        if (cycleBtn) {
+          var pid = cycleBtn.getAttribute('data-cycle-status');
+          var proj = state.projects.find(function (x) { return x.id === pid; });
+          if (proj) {
+            var nextIdx = (STATUS_CYCLE.indexOf(proj.status) + 1) % STATUS_CYCLE.length;
+            proj.status = STATUS_CYCLE[nextIdx];
+            renderTrackerProjects();
+            showToast('tracker', 'Status set to ' + proj.status.toUpperCase());
+          }
+          return;
+        }
+        var moreBtn = target.closest('[data-project-more]');
+        if (moreBtn) {
+          state.activeProjectId = moreBtn.getAttribute('data-project-more');
+          var mp = state.projects.find(function (x) { return x.id === state.activeProjectId; });
+          document.getElementById('sheetProjectMenuTitle').textContent = mp ? mp.title : 'Project Actions';
+          openOverlay('sheetProjectMenu');
+          return;
+        }
+        var ledgerBtn = target.closest('[data-open-ledger]');
+        if (ledgerBtn) {
+          openProjectLedger(ledgerBtn.getAttribute('data-open-ledger'));
+          return;
+        }
+        var remLedgerBtn = target.closest('[data-remaining-ledger]');
+        if (remLedgerBtn) {
+          closeOverlay('fsRemainingPayments');
+          openProjectLedger(remLedgerBtn.getAttribute('data-remaining-ledger'));
+          return;
+        }
+        var invBtn = target.closest('[data-open-invoice]');
+        if (invBtn) {
+          setInvTab('preview');
+          focusScreen('invoices');
+          showToast('invoices', 'Opened on Preview from Tracker handoff (D-12)');
+          return;
+        }
+        var cliMore = target.closest('[data-client-more]');
+        if (cliMore) {
+          state.activeClientId = cliMore.getAttribute('data-client-more');
+          var mc = state.clients.find(function (x) { return x.id === state.activeClientId; });
+          document.getElementById('sheetClientMenuTitle').textContent = mc ? mc.name : 'Client Actions';
+          openOverlay('sheetClientMenu');
+          return;
+        }
+        var editCli = target.closest('[data-edit-client]');
+        if (editCli) {
+          document.getElementById('fsClientFormTitle').textContent = 'Edit Client';
+          openOverlay('fsClientForm');
+          return;
+        }
+        var delCli = target.closest('[data-del-client]');
+        if (delCli) {
+          showToast('tracker', 'Delete client confirmation ready');
+          return;
+        }
+        var card = target.closest('[data-project-card]');
+        if (card && !target.closest('button, a')) {
+          var ep = state.projects.find(function (x) { return x.id === card.getAttribute('data-project-card'); });
+          document.getElementById('fsProjectFormTitle').textContent = 'Edit Project';
+          document.getElementById('pfTitle').value = ep ? ep.title : '';
+          openOverlay('fsProjectForm');
+        }
+      });
+
+      document.getElementById('saveProjectMockBtn').addEventListener('click', function () {
+        closeOverlay('fsProjectForm');
+        showToast('tracker', 'Project saved');
+      });
+      document.getElementById('saveClientMockBtn').addEventListener('click', function () {
+        closeOverlay('fsClientForm');
+        showToast('tracker', 'Client saved');
+      });
+      document.getElementById('recordPayMockBtn').addEventListener('click', function () {
+        closeOverlay('fsPaymentLedger');
+        showToast('tracker', 'Payment recorded');
+      });
+      document.getElementById('ackRemindersBtn').addEventListener('click', function () {
+        document.getElementById('trackerBellCount').textContent = '0';
+        closeOverlay('sheetReminders');
+        showToast('tracker', 'All reminders acknowledged');
+      });
+      document.getElementById('trackerOverflowSoundBtn').addEventListener('click', function () {
+        state.trackerSoundOn = !state.trackerSoundOn;
+        document.getElementById('trackerSoundState').textContent = state.trackerSoundOn ? 'ON' : 'OFF';
+        showToast('tracker', state.trackerSoundOn ? 'Sound enabled' : 'Sound muted');
+      });
+      document.getElementById('trackerOverflowDataBtn').addEventListener('click', function () {
+        closeOverlay('sheetTrackerOverflow');
+        showToast('tracker', 'Data & Export Center opened');
+      });
+      document.getElementById('trackerOverflowSignOutBtn').addEventListener('click', function () {
+        closeOverlay('sheetTrackerOverflow');
+        focusScreen('portal');
+        showToast('portal', 'Signed out of studio session');
+      });
+      document.getElementById('trackerOverflowResetBtn').addEventListener('click', function () {
+        closeOverlay('sheetTrackerOverflow');
+        showToast('tracker', 'Reset All Data requires confirmation');
+      });
+      document.getElementById('projActionSummaryBtn').addEventListener('click', function () {
+        closeOverlay('sheetProjectMenu');
+        var p = state.projects.find(function (x) { return x.id === state.activeProjectId; });
+        document.getElementById('fsSummaryProjectName').textContent = p ? p.title : 'Financial Summary';
+        openOverlay('fsFinancialSummary');
+      });
+      document.getElementById('projActionCloneBtn').addEventListener('click', function () {
+        closeOverlay('sheetProjectMenu');
+        showToast('tracker', 'Project cloned into active list');
+      });
+      document.getElementById('projActionDeleteBtn').addEventListener('click', function () {
+        closeOverlay('sheetProjectMenu');
+        var p = state.projects.find(function (x) { return x.id === state.activeProjectId; });
+        document.getElementById('deleteProjectCopy').textContent =
+          'Permanently delete "' + (p ? p.title : 'this project') + '" and its payment records? This cannot be undone.';
+        openOverlay('sheetDeleteProject');
+      });
+      document.getElementById('confirmDeleteProjectBtn').addEventListener('click', function () {
+        state.projects = state.projects.filter(function (x) { return x.id !== state.activeProjectId; });
+        closeOverlay('sheetDeleteProject');
+        renderTrackerProjects();
+        renderTrackerClients();
+        showToast('tracker', 'Project deleted');
+      });
+      document.getElementById('clientActionCreateProjBtn').addEventListener('click', function () {
+        closeOverlay('sheetClientMenu');
+        document.getElementById('fsProjectFormTitle').textContent = 'New Project (Client Pre-filled)';
+        openOverlay('fsProjectForm');
+      });
+
+      /* ========== SCREEN 3: INVOICE STUDIO ========== */
+      function setInvTab(tab) {
+        state.invTab = tab;
+        document.querySelectorAll('[data-inv-tab]').forEach(function (b) {
+          b.setAttribute('aria-selected', String(b.getAttribute('data-inv-tab') === tab));
+        });
+        document.querySelectorAll('[data-inv-panel]').forEach(function (p) {
+          p.classList.toggle('is-active', p.getAttribute('data-inv-panel') === tab);
+        });
+        var bar = document.getElementById('invActionBar');
+        var scroll = document.getElementById('invScroll');
+        var toast = document.getElementById('toast-invoices');
+        if (tab === 'edit') {
+          bar.classList.remove('is-hidden');
+          bar.innerHTML =
+            '<button type="button" class="btn btn-secondary" style="flex:1;" id="invSaveBtn">Save Invoice</button>' +
+            '<button type="button" class="btn btn-primary" style="flex:1;" id="invPreviewBtn">Preview Invoice</button>';
+          scroll.classList.add('has-action-bar');
+          toast.classList.add('is-above-action');
+        } else if (tab === 'preview') {
+          bar.classList.remove('is-hidden');
+          bar.innerHTML =
+            '<button type="button" class="btn btn-ghost" id="invNewDraftBtn">New Draft</button>' +
+            '<button type="button" class="btn btn-secondary" style="flex:1;" id="invPrintBtn">Print Invoice</button>' +
+            '<button type="button" class="btn btn-primary" style="flex:1;" id="invExportPdfBtn">Export PDF</button>';
+          scroll.classList.add('has-action-bar');
+          toast.classList.add('is-above-action');
+        } else {
+          bar.classList.add('is-hidden');
+          bar.innerHTML = '';
+          scroll.classList.remove('has-action-bar');
+          toast.classList.remove('is-above-action');
+        }
+      }
+
+      function renderSavedInvoices() {
+        var q = (document.getElementById('invSavedSearch').value || '').trim().toLowerCase();
+        var rows = state.invoices.filter(function (inv) {
+          return !q || (inv.id + ' ' + inv.client + ' ' + inv.project).toLowerCase().indexOf(q) !== -1;
+        }).slice();
+
+        if (state.invSort === 'total') {
+          rows.sort(function (a, b) { return b.total - a.total; });
+        } else if (state.invSort === 'client') {
+          rows.sort(function (a, b) { return a.client.localeCompare(b.client); });
+        } else if (state.invSort === 'id') {
+          rows.sort(function (a, b) { return a.id.localeCompare(b.id); });
+        } else {
+          rows.sort(function (a, b) { return b.date.localeCompare(a.date); });
+        }
+
+        document.getElementById('invSavedCards').innerHTML = rows.map(function (inv) {
+          return (
+            '<article class="mobile-card">' +
+              '<div class="card-top-row">' +
+                '<span class="card-title mono">#' + esc(inv.id) + '</span>' +
+                '<div style="display:flex;align-items:center;gap:4px;">' +
+                  '<span class="card-title mono">' + fmtINR(inv.total) + '</span>' +
+                  '<button type="button" class="icon-btn" data-inv-row-more="' + esc(inv.id) + '" aria-label="More actions for invoice ' + esc(inv.id) + '">' +
+                    '<svg class="svg-icon" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>' +
+                  '</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="card-subtitle">' + esc(inv.client) + '</div>' +
+              '<div class="card-meta-row">' +
+                '<span class="meta-mono">' + esc(inv.project) + '</span>' +
+                '<span class="meta-mono">' + esc(inv.date) + '</span>' +
+              '</div>' +
+              '<div class="card-actions">' +
+                '<button type="button" class="btn btn-secondary" data-inv-load="' + esc(inv.id) + '">Load</button>' +
+                '<button type="button" class="btn btn-danger-ghost" data-inv-del="' + esc(inv.id) + '">Delete</button>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join('') || '<article class="mobile-card"><h3 class="card-title">No saved invoices yet</h3></article>';
+      }
+
+      document.querySelectorAll('[data-inv-tab]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setInvTab(btn.getAttribute('data-inv-tab'));
+        });
+      });
+
+      document.getElementById('invActionBar').addEventListener('click', function (e) {
+        var id = e.target.id;
+        if (id === 'invSaveBtn') showToast('invoices', 'Invoice #OCT0482 saved');
+        if (id === 'invPreviewBtn') setInvTab('preview');
+        if (id === 'invNewDraftBtn') { setInvTab('edit'); showToast('invoices', 'Started new invoice draft'); }
+        if (id === 'invPrintBtn') showToast('invoices', 'Opening A4 print dialog');
+        if (id === 'invExportPdfBtn') showToast('invoices', 'Exporting #OCT0482.pdf');
+      });
+
+      document.getElementById('invBackTrackerBtn').addEventListener('click', function () {
+        focusScreen('tracker');
+      });
+      document.getElementById('invCloudBtn').addEventListener('click', function () {
+        showToast('invoices', 'Cloud Sync: Connected');
+      });
+      document.getElementById('invSoundBtn').addEventListener('click', function () {
+        var pressed = this.getAttribute('aria-pressed') === 'true';
+        this.setAttribute('aria-pressed', String(!pressed));
+        showToast('invoices', pressed ? 'Sound muted' : 'Sound enabled');
+      });
+      document.getElementById('invSavedListMoreBtn').addEventListener('click', function () {
+        openOverlay('sheetInvListMenu');
+      });
+      document.getElementById('invSavedSearch').addEventListener('input', renderSavedInvoices);
+
+      document.querySelectorAll('#invSortChips [data-inv-sort]').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          state.invSort = chip.getAttribute('data-inv-sort');
+          document.querySelectorAll('#invSortChips [data-inv-sort]').forEach(function (c) {
+            c.classList.toggle('is-active', c === chip);
+          });
+          renderSavedInvoices();
+        });
+      });
+
+      document.querySelectorAll('[data-inv-backup]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          closeOverlay('sheetInvListMenu');
+          showToast('invoices', btn.getAttribute('data-inv-backup') + ' triggered');
+        });
+      });
+
+      document.getElementById('invSavedCards').addEventListener('click', function (e) {
+        var loadBtn = e.target.closest('[data-inv-load]');
+        if (loadBtn) {
+          setInvTab('preview');
+          showToast('invoices', 'Loaded invoice #' + loadBtn.getAttribute('data-inv-load'));
+          return;
+        }
+        var rowMore = e.target.closest('[data-inv-row-more]');
+        if (rowMore) {
+          state.activeInvId = rowMore.getAttribute('data-inv-row-more');
+          document.getElementById('sheetInvRowTitle').textContent = 'Invoice #' + state.activeInvId;
+          openOverlay('sheetInvRowMenu');
+          return;
+        }
+        var delBtn = e.target.closest('[data-inv-del]');
+        if (delBtn) {
+          state.activeInvId = delBtn.getAttribute('data-inv-del');
+          document.getElementById('deleteInvoiceCopy').textContent =
+            'Delete invoice #' + state.activeInvId + ' from saved history?';
+          openOverlay('sheetDeleteInvoice');
+        }
+      });
+
+      document.getElementById('invRowDuplicateBtn').addEventListener('click', function () {
+        closeOverlay('sheetInvRowMenu');
+        showToast('invoices', 'Duplicated #' + state.activeInvId + ' as new draft');
+      });
+      document.getElementById('invRowExportPdfBtn').addEventListener('click', function () {
+        closeOverlay('sheetInvRowMenu');
+        showToast('invoices', 'Exporting #' + state.activeInvId + '.pdf');
+      });
+      document.getElementById('confirmDeleteInvBtn').addEventListener('click', function () {
+        state.invoices = state.invoices.filter(function (x) { return x.id !== state.activeInvId; });
+        closeOverlay('sheetDeleteInvoice');
+        renderSavedInvoices();
+        showToast('invoices', 'Invoice deleted');
+      });
+      document.getElementById('saveDefaultsBtn').addEventListener('click', function () {
+        showToast('invoices', 'Studio defaults saved');
+      });
+      document.getElementById('invDefaultsLogoutBtn').addEventListener('click', function () {
+        focusScreen('portal');
+        showToast('portal', 'Logged out from Invoice Studio');
+      });
+
+      /* ========== SCREEN 4: ADMIN CONSOLE ========== */
+      function setAdminUnlocked(unlocked) {
+        state.adminUnlocked = unlocked;
+        document.getElementById('adminGatePanel').style.display = unlocked ? 'none' : 'block';
+        document.getElementById('adminUnlockedPanel').style.display = unlocked ? 'flex' : 'none';
+      }
+
+      function setAdminTab(tab) {
+        state.adminTab = tab;
+        document.querySelectorAll('[data-admin-tab]').forEach(function (b) {
+          b.setAttribute('aria-selected', String(b.getAttribute('data-admin-tab') === tab));
+        });
+        document.querySelectorAll('[data-admin-panel]').forEach(function (p) {
+          p.classList.toggle('is-active', p.getAttribute('data-admin-panel') === tab);
+        });
+      }
+
+      function renderAdminUsers() {
+        document.getElementById('adminCountPill').textContent = String(state.users.length);
+        document.getElementById('adminUserCards').innerHTML = state.users.map(function (u) {
+          var badgeClass = u.active ? 'status-completed' : 'status-suspended';
+          var badgeText = u.active ? 'ACTIVE' : 'SUSPENDED';
+          var toggleLabel = u.active ? 'Suspend' : 'Activate';
+          return (
+            '<article class="mobile-card">' +
+              '<div class="card-top-row">' +
+                '<span class="card-title mono">' + esc(u.id) + '</span>' +
+                '<span class="status-pill ' + badgeClass + '">' + badgeText + '</span>' +
+              '</div>' +
+              '<div class="card-subtitle">' + esc(u.name) + '</div>' +
+              '<div class="meta-mono">CREATED ' + esc(u.created) + '</div>' +
+              '<div class="card-actions">' +
+                '<button type="button" class="btn btn-secondary" data-admin-reset="' + esc(u.id) + '">Reset Password</button>' +
+                '<button type="button" class="btn btn-secondary" data-admin-toggle="' + esc(u.id) + '">' + toggleLabel + '</button>' +
+              '</div>' +
+              '<button type="button" class="btn btn-danger-ghost btn-lg" data-admin-delete="' + esc(u.id) + '">Delete User</button>' +
+            '</article>'
+          );
+        }).join('') || '<article class="mobile-card"><h3 class="card-title">No studio users provisioned yet</h3></article>';
+      }
+
+      document.getElementById('adminUnlockForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        setAdminUnlocked(true);
+        showToast('admin', 'Admin console unlocked');
+      });
+      document.getElementById('adminBackPortalBtn').addEventListener('click', function () {
+        focusScreen('portal');
+      });
+      document.getElementById('adminPortalIconBtn').addEventListener('click', function () {
+        focusScreen('portal');
+      });
+      document.getElementById('adminRefreshBtn').addEventListener('click', function () {
+        showToast('admin', 'Studio users list refreshed');
+      });
+      document.getElementById('adminLockBtn').addEventListener('click', function () {
+        setAdminUnlocked(false);
+        showToast('admin', 'Admin console locked');
+      });
+
+      document.querySelectorAll('[data-admin-tab]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          setAdminTab(btn.getAttribute('data-admin-tab'));
+        });
+      });
+
+      document.getElementById('adminUserCards').addEventListener('click', function (e) {
+        var resetBtn = e.target.closest('[data-admin-reset]');
+        if (resetBtn) {
+          state.activeAdminUserId = resetBtn.getAttribute('data-admin-reset');
+          document.getElementById('adminResetTitle').textContent = 'Reset: ' + state.activeAdminUserId;
+          openOverlay('sheetAdminReset');
+          return;
+        }
+        var toggleBtn = e.target.closest('[data-admin-toggle]');
+        if (toggleBtn) {
+          var uid = toggleBtn.getAttribute('data-admin-toggle');
+          var u = state.users.find(function (x) { return x.id === uid; });
+          if (u) {
+            u.active = !u.active;
+            renderAdminUsers();
+            showToast('admin', u.id + (u.active ? ' activated' : ' suspended'));
+          }
+          return;
+        }
+        var delBtn = e.target.closest('[data-admin-delete]');
+        if (delBtn) {
+          state.activeAdminUserId = delBtn.getAttribute('data-admin-delete');
+          document.getElementById('adminDeleteCopy').textContent =
+            'Permanently delete studio account "' + state.activeAdminUserId + '"? Their session will be revoked immediately.';
+          openOverlay('sheetAdminDelete');
+        }
+      });
+
+      document.getElementById('confirmAdminResetBtn').addEventListener('click', function () {
+        closeOverlay('sheetAdminReset');
+        showToast('admin', 'Password updated for ' + state.activeAdminUserId);
+      });
+      document.getElementById('confirmAdminDeleteBtn').addEventListener('click', function () {
+        state.users = state.users.filter(function (x) { return x.id !== state.activeAdminUserId; });
+        closeOverlay('sheetAdminDelete');
+        renderAdminUsers();
+        showToast('admin', 'Deleted user ' + state.activeAdminUserId);
+      });
+
+      document.getElementById('adminCreateForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var id = (document.getElementById('newUserId').value || '').trim() || 'demo_member';
+        var name = (document.getElementById('newUserName').value || '').trim() || 'Demo Member';
+        state.users.unshift({ id: id, name: name, active: true, created: '2026-12-30' });
+        document.getElementById('newUserId').value = '';
+        document.getElementById('newUserName').value = '';
+        renderAdminUsers();
+        setAdminTab('users');
+        showToast('admin', 'Created studio user ' + id);
+      });
+
+      /* Initial render */
+      renderTrackerProjects();
+      renderTrackerClients();
+      setInvTab('edit');
+      renderSavedInvoices();
+      renderAdminUsers();
+    })();
+  </script>
+</body>
+</html>
