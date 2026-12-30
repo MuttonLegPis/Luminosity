@@ -1,10 +1,11 @@
 ---
 phase: "14"
 slug: "app-like-mobile-redesign"
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: "2026-12-30"
+reviewed_at: "2026-12-30"
 ---
 
 # Phase 14 — UI Design Contract
@@ -29,35 +30,38 @@ created: "2026-12-30"
 
 ## Spacing Scale
 
-Declared values (multiples of 4 only):
+Declared values (multiples of 4 only — every margin, padding, and gap in this contract uses strictly one of these 7 tokens):
 
 | Token | Value | Usage |
 |-------|-------|-------|
-| xs | 4px | Icon-to-label gaps, chip inner gaps, hairline offsets |
-| sm | 8px | Compact element spacing, card metadata rows, action button gaps |
-| md | 16px | Default screen horizontal padding, card padding, form field stack gap |
-| lg | 24px | Section breaks, bottom sheet header padding, modal vertical rhythm |
-| xl | 32px | Empty-state vertical padding, Portal brand-to-form gap |
+| xs | 4px | Icon-to-label gaps, chip inner gaps, hairline offsets, KPI bottom breathing room |
+| sm | 8px | Compact element spacing, card metadata rows, KPI card gap, contextual bar vertical padding, bottom-sheet grab handle margins |
+| md | 16px | Default screen horizontal padding, card padding, card stack gap, form field stack gap, sticky action bar padding |
+| lg | 24px | Section breaks, bottom sheet header padding, modal vertical rhythm, Portal/Admin Gate vertical padding |
+| xl | 32px | Empty-state vertical padding, Portal brand-to-form gap, grab handle width (`32px × 4px`) |
 | 2xl | 48px | Touch-friendly primary form controls & CTA height (`min-height: 48px`) |
 | 3xl | 64px | Bottom tab bar base height (`64px + env(safe-area-inset-bottom)`) |
 
-**Exceptions (touch-target & chrome ergonomics):**
+**Documented non-spacing chrome/ergonomic exceptions:**
 - `44px × 44px` minimum interactive hit target for all icon-only buttons, header actions, close (`×`) buttons, and card overflow (`⋯`) triggers (WCAG 2.5.5 / Android & iOS HIG).
-- `56px` fixed height for the mobile Top App Bar (`56px + env(safe-area-inset-top)`) and `56px × 56px` circular/pill gold Floating Action Button (FAB).
-- `12px` (`--radius-md`) for elevated mobile cards and inputs; `20px` (`--radius-lg`) for bottom-sheet top corners; `9999px` (`--radius-full`) for pills, active tab indicators, and FAB.
+- `56px` fixed height for the mobile Top App Bar (`56px + env(safe-area-inset-top)`) and `56px × 56px` circular gold Floating Action Button (FAB).
+- Composite scroll-clearance offsets derived strictly from standard tokens: `80px` (`64px` tab bar + `16px` `md` clearance) and `144px` (`64px` tab bar + `64px` contextual bar clearance + `16px` `md` gap).
+- Border-radius tokens (non-spacing): `12px` (`--radius-md`) for elevated mobile cards and inputs; `20px` (`--radius-lg`) for bottom-sheet top corners; `9999px` (`--radius-full`) for pills, active tab indicators, and FAB.
 
 ---
 
 ## Typography
 
+Strictly **4 distinct font sizes** (`12px`, `16px`, `18px`, `28px`) and **2 font weights** (`400`, `700`) across all mobile chrome, forms, cards, and overlays:
+
 | Role | Size | Weight | Line Height | Font Family | Usage |
 |------|------|--------|-------------|-------------|-------|
-| Label | 12px | 700 | 1.33 (16px) | `JetBrains Mono` / `Plus Jakarta Sans` | Bottom tab labels (`11–12px` tabular), status pills, chip labels, form field labels, timestamps, currency sub-captions |
-| Body | 14px | 400 | 1.5 (21px) | `Plus Jakarta Sans` | Card subtitles, client details, form inputs (note: `16px` input font-size override on iOS/Android focus to prevent auto-zoom, rendered at weight 400), empty-state body, confirmation text, toast copy |
-| Heading | 18px | 700 | 1.25 (22.5px) | `Plus Jakarta Sans` | Mobile Top App Bar title, full-screen sheet title, card primary titles (`16–18px`), bottom-sheet headers, Analytics section titles |
+| Label | 12px | 700 | 1.33 (16px) | `JetBrains Mono` / `Plus Jakarta Sans` | Bottom tab labels, status pills, chip labels, form field labels, timestamps, metadata dates, currency sub-captions |
+| Body | 16px | 400 | 1.5 (24px) | `Plus Jakarta Sans` | Card subtitles, client details, form inputs (natively prevents iOS/Android focus auto-zoom with no extra input size), empty-state body, confirmation text, toast copy |
+| Heading | 18px | 700 | 1.25 (22.5px) | `Plus Jakarta Sans` | Mobile Top App Bar title, full-screen sheet title, card primary titles (Project Title, Client Name, Saved Invoice ID), bottom-sheet headers, Analytics section titles |
 | Display | 28px | 700 | 1.2 (33.6px) | `Plus Jakarta Sans` | Portal launch screen `LUMINOSITY` wordmark, Admin Secret Gate heading, KPI primary figures (`JetBrains Mono` 700 tabular-nums) |
 
-> **Weight discipline:** Strictly 2 weights across mobile chrome and cards: **400 (Regular)** for body/inputs/descriptions and **700 (Bold)** for headings, labels, buttons, badges, and numeric figures. Avoid introducing intermediate weights (`500`/`600`) in new mobile rules. All currency amounts and invoice IDs use `font-variant-numeric: tabular-nums`.
+> **Weight & numeric discipline:** Strictly 2 weights across mobile chrome and cards: **400 (Regular)** for body/inputs/descriptions and **700 (Bold)** for headings, labels, buttons, badges, and numeric figures. Avoid introducing intermediate weights (`500`/`600`) in new mobile rules. All currency amounts and invoice IDs use `font-variant-numeric: tabular-nums`.
 
 ---
 
@@ -88,7 +92,7 @@ Declared values (multiples of 4 only):
 **Accent (`#d9a463`) reserved for:**
 1. Active bottom tab icon, label, and translucent gold pill background (`rgba(217, 164, 99, 0.14)`).
 2. Tracker Floating Action Button (FAB) fill (`linear-gradient(135deg, #e5b47a, #d9a463, #b9803c)` with `#12100e` icon).
-3. Primary CTA button on each screen/sheet (`ENTER STUDIO PORTAL`, `Save Project`, `Save Client`, `Record Payment`, `Export PDF`, `UNLOCK ADMIN CONSOLE`, `Create Studio User`).
+3. Primary CTA button on each screen/sheet (`ENTER STUDIO PORTAL`, `Save Project`, `Save Client`, `Record Payment`, `Preview Invoice`, `Export PDF`, `UNLOCK ADMIN CONSOLE`, `Create Studio User`).
 4. Active filter chip border/text and focused input ring (`border-color: var(--accent)`).
 5. Project card payment-progress fill bar and active Reminders bell badge dot.
 6. Brand aperture glow ring on Portal and Admin Gate.
@@ -117,7 +121,7 @@ Declared values (multiples of 4 only):
 - **Height:** `calc(56px + env(safe-area-inset-top))` (`padding-top: env(safe-area-inset-top)`), `padding-inline: 16px`.
 - **Surface:** `background: rgba(20, 18, 16, 0.84); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-bottom: 1px solid rgba(221, 215, 201, 0.12);`.
 - **Position:** `position: sticky; top: 0; z-index: 40;`.
-- **Layout:** Left cluster = compact brand mark (`28px × 28px`) or back button (`← Tracker`) + screen title (`18px` bold, `white-space: nowrap; overflow: hidden; text-overflow: ellipsis`). Right cluster = icon actions (`44px × 44px` hit target each, `4px` gap).
+- **Layout:** Left cluster = compact brand mark (`24px × 24px`) or back button (`← Tracker`) + screen title (`18px` bold, `white-space: nowrap; overflow: hidden; text-overflow: ellipsis`). Right cluster = icon actions (`44px × 44px` hit target each, `4px` gap).
 
 ### 2. Frosted Obsidian Glass Bottom Tab Bar
 - **Shown on:** Tracker (4 tabs), Invoice Studio (4 tabs), Unlocked Admin Console (2 tabs). **Omitted on:** Portal (`luminosity/index.html`) and Admin Secret Gate (`#adminGateView`).
@@ -125,11 +129,11 @@ Declared values (multiples of 4 only):
 - **Surface:** `background: rgba(20, 18, 16, 0.88); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border-top: 1px solid rgba(221, 215, 201, 0.12);`.
 - **Position:** `position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;`.
 - **Tab items:** Equal-width flex items (`min-height: 48px`, `role="tab"`, `aria-selected`), vertical stack of `20px` SVG icon + `12px` bold label (`4px` gap). Active tab receives a pill indicator (`background: rgba(217, 164, 99, 0.14); border: 1px solid rgba(217, 164, 99, 0.35); border-radius: 9999px;`) around the icon or tab item with `#d9a463` icon + label; inactive tabs use `#a39c8d`.
-- **Page clearance:** `body` / scrollable container adds `padding-bottom: calc(80px + env(safe-area-inset-bottom))` (or `calc(140px + env(safe-area-inset-bottom))` when a FAB or contextual sticky action bar is present).
+- **Page clearance:** `body` / scrollable container adds `padding-bottom: calc(80px + env(safe-area-inset-bottom))` (or `calc(144px + env(safe-area-inset-bottom))` when a FAB or contextual sticky action bar is present).
 
 ### 3. Floating Action Button (FAB — Tracker Only, D-02)
-- **Position:** `position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 65;`.
-- **Dimensions:** `56px × 56px` circular button (or pill with icon + short label if space allows, default `56px × 56px` circle with `24px` `+` icon and descriptive `aria-label` updated per tab).
+- **Position:** `position: fixed; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 65;`.
+- **Dimensions:** `56px × 56px` circular button with `24px` `+` icon and descriptive `aria-label` updated per tab.
 - **Style:** Gold accent gradient, `#12100e` icon, `box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 20px rgba(217, 164, 99, 0.28)`.
 - **Context awareness:**
   - Projects tab → `aria-label="New Project"`, opens Project Form.
@@ -138,30 +142,47 @@ Declared values (multiples of 4 only):
   - Hidden whenever any full-screen sheet, bottom sheet, or Reminders tray is open.
 
 ### 4. Full-Screen `100dvh` Forms & Ledgers (D-07)
-- **Applies to:** Project Form, Client Form, Payment Ledger, Financial Summary (`tracker.html`), Reset Password modal (or bottom sheet on `admin.html`).
+- **Applies to:** Project Form, Client Form, Payment Ledger, Financial Summary (`tracker.html`).
 - **Layout:** `position: fixed; inset: 0; width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; display: flex; flex-direction: column; background: var(--bg-primary); z-index: 100;`.
 - **Structure:**
   1. **Sticky Header (`56px + env(safe-area-inset-top)`):** Title (`18px` bold) on left, `44px × 44px` close (`×`) button on right, frosted obsidian surface with bottom hairline border.
-  2. **Scrollable Body (`flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px;`):** Single-column form fields (`min-height: 48px`, `font-size: 16px` on inputs to prevent mobile browser zoom).
-  3. **Sticky Bottom Action Bar (`padding: 12px 16px calc(12px + env(safe-area-inset-bottom))`):** Frosted obsidian surface with top hairline border; full-width primary gold CTA (`min-height: 48px`) + secondary ghost button where applicable.
+  2. **Scrollable Body (`flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px;`):** Single-column form fields (`min-height: 48px`, `16px` Body font size).
+  3. **Sticky Bottom Action Bar (`padding: 16px 16px calc(16px + env(safe-area-inset-bottom))`):** Frosted obsidian surface with top hairline border; full-width primary gold CTA (`min-height: 48px`) + secondary ghost button where applicable (`gap: 8px`).
 
 ### 5. Rounded Bottom Sheets (D-07)
-- **Applies to:** Reminders Tray, Data & Export Center, Tracker Overflow (`⋯`) menu, Project Card Overflow (`⋯`) menu, Saved Invoices Overflow (`⋯`) menu, Confirm / Delete dialogs.
+- **Applies to:** Reminders Tray, Data & Export Center, Tracker Overflow (`⋯`) menu, Project Card Overflow (`⋯`) menu, Saved Invoices Overflow (`⋯`) menu, Admin Reset Password / Delete modals, Confirm / Delete dialogs.
 - **Backdrop:** `rgba(0, 0, 0, 0.65)` with `backdrop-filter: blur(4px)`, `z-index: 110`; tapping backdrop dismisses the sheet.
 - **Sheet container:** Anchored to bottom (`left: 0; right: 0; bottom: 0; max-height: 85dvh; border-radius: 20px 20px 0 0; background: var(--bg-surface); border-top: 1px solid var(--border-highlight); padding-bottom: calc(16px + env(safe-area-inset-bottom));`).
-- **Grab handle:** Centered `36px × 4px` pill (`background: var(--border-highlight); border-radius: 9999px; margin: 10px auto 6px;`) + header row with title and `44px × 44px` close (`×`) button.
-- **Dismissal:** Backdrop tap, close (`×`) button, `Escape` key, and optional downward drag on the handle (`> 80px` threshold).
+- **Grab handle:** Centered `32px × 4px` pill (`background: var(--border-highlight); border-radius: 9999px; margin: 8px auto 8px;`) + header row (`padding: 0 16px 8px;`) with `18px` bold title and `44px × 44px` close (`×`) button.
+- **Dismissal:** Backdrop tap, close (`×`) button, `Escape` key, and optional downward drag on the handle (`> 64px` threshold).
 
-### 6. Z-Index & Toast Layering (`<= 768px`)
+### 6. Icon-Only Button Accessibility Contract (`aria-label`)
+Every icon-only control across all four screens must expose a descriptive `aria-label` (and `aria-pressed` / `aria-expanded` where stateful):
+
+| Control | Screen(s) | Required `aria-label` |
+|---------|-----------|-----------------------|
+| Top bar Overflow (`⋯`) | Tracker | `aria-label="More studio actions"` (`aria-expanded`) |
+| Project card Overflow (`⋯`) | Tracker | `aria-label="More actions for {Project Title}"` (`aria-expanded`) |
+| Saved Invoices Overflow (`⋯`) | Invoice Studio | `aria-label="Invoice backup and export options"` (`aria-expanded`) |
+| Sheet / Modal Close (`×`) | All | `aria-label="Close {Sheet Title}"` |
+| Cloud Sync status dot (`#headerCloudDot`) | Tracker, Invoice Studio | `aria-label="Cloud sync status: {Connected\|Syncing\|Offline}"` |
+| Reminders Bell (`#remindersBtn`) | Tracker | `aria-label="Reminders ({N} unread)"` (`aria-expanded`) |
+| Sound toggle (`#soundToggleBtn`, `#mobileSoundToggleBtn`) | Portal, Tracker, Invoice Studio | `aria-label="Toggle studio sound effects"` (`aria-pressed`) |
+| Admin Refresh (`#refreshUsersBtn`) | Admin | `aria-label="Refresh studio users"` |
+| Admin Lock (`#lockConsoleBtn`) | Admin | `aria-label="Lock admin console"` |
+| Password / Secret visibility toggle | Portal, Admin | `aria-label="Show password"` / `aria-label="Hide password"` (`aria-pressed`) |
+| Floating Action Button (`+`) | Tracker | `aria-label="New Project"` (Projects tab) / `aria-label="Add Client"` (Clients tab) |
+
+### 7. Z-Index & Toast Layering (`<= 768px`)
 - `z-index: 40` — Sticky Top App Bar
 - `z-index: 55` — Invoice Studio Contextual Sticky Action Bar (directly above bottom tab bar)
 - `z-index: 60` — Fixed Bottom Tab Bar
 - `z-index: 65` — Tracker FAB
 - `z-index: 100` — Full-Screen `100dvh` Forms & Ledgers
 - `z-index: 110` — Rounded Bottom Sheets & Confirm Dialogs
-- `z-index: 200` — Toast notifications (`left: 16px; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom));`, shifted to `calc(140px + env(safe-area-inset-bottom))` on Invoice Studio Edit/Preview when the contextual action bar is visible).
+- `z-index: 200` — Toast notifications (`left: 16px; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom));`, shifted to `calc(144px + env(safe-area-inset-bottom))` on Invoice Studio Edit/Preview when the contextual action bar is visible).
 
-### 7. Motion & Reduced Motion
+### 8. Motion & Reduced Motion
 - Sheet entry: `transform: translateY(100%)` → `translateY(0)` in `240ms cubic-bezier(0.16, 1, 0.3, 1)`.
 - Respect `@media (prefers-reduced-motion: reduce)` by disabling slide/scale transitions (`transition: none; animation: none;`).
 
@@ -170,66 +191,70 @@ Declared values (multiples of 4 only):
 ## Per-Screen Layout & Interaction Contracts (`<= 768px`)
 
 ### Screen 1: Tracker (`luminosity/tracker.html`) — D-01 through D-08
-- **Top App Bar (D-03):** Left: Brand mark + `LUMINOSITY` (or active tab title: `Projects`, `Clients`, `Analytics`). Right: Cloud Sync dot (`#headerCloudDot`, status-colored `10px` dot inside a `44px × 44px` status button showing tooltip/toast on tap) + Reminders Bell (`#remindersBtn` with `#remindersBadge` and `#remindersPushDot`) + Overflow button (`⋯`, `44px × 44px`). Hide `#shortcutsBtn`, `#activeUserChip` text clutter, `#dataBtn`, `#soundToggleBtn`, `#logoutBtn`, `#resetBtn`, `#mobileInvoiceNavBtn`, and `.right-edge-strip` from the top bar; relocate Sound toggle, Data & Export Center, Active User handle, Sign Out, and Danger Reset into the Overflow (`⋯`) bottom sheet.
+- **Primary Visual Focal Point:** The active tab's single-column Project Card stack (elevated dark cards with gold payment-progress fill bar and 1-tap `Payments` / `Invoice` footer actions), anchored by the gold context-aware FAB in the bottom-right corner.
+- **Top App Bar (D-03):** Left: Brand mark (`24px × 24px`) + `LUMINOSITY` (or active tab title: `Projects`, `Clients`, `Analytics`). Right: Cloud Sync dot (`#headerCloudDot`, status-colored `8px` dot inside a `44px × 44px` status button showing tooltip/toast on tap) + Reminders Bell (`#remindersBtn` with `#remindersBadge` and `#remindersPushDot`) + Overflow button (`⋯`, `44px × 44px`). Hide `#shortcutsBtn`, `#activeUserChip` text clutter, `#dataBtn`, `#soundToggleBtn`, `#logoutBtn`, `#resetBtn`, `#mobileInvoiceNavBtn`, and `.right-edge-strip` from the top bar; relocate Sound toggle, Data & Export Center, Active User handle, Sign Out, and Danger Reset into the Overflow (`⋯`) bottom sheet.
 - **Bottom Tab Bar (D-01):** 4 equal tabs:
   1. **Projects** (default active) — shows mobile Projects card list (forces card view, hides desktop Table/Grid toggle `#viewToggleBtn`).
   2. **Clients** — activates existing Clients view (`#clientsView`), hides Projects/Analytics.
   3. **Analytics** — activates existing Analytics view (`#statsView`), hides FAB.
   4. **Invoices** — 1-tap navigation to `/luminosity/invoices` (triggers existing slide/navigation handoff).
 - **Projects Tab Content (D-04, D-05, D-08):**
-  1. **KPI Strip (D-04):** Single-row horizontal snap-scrolling strip (`display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 12px 16px 4px; scrollbar-width: none;`) containing 4 compact KPI cards (`min-width: 148px; scroll-snap-align: start;`), including Remaining Payments tappable card that opens `#paymentLedgerModalOverlay`.
-  2. **Search & Filter Row (D-04):** Full-width compact search input (`min-height: 44px`) followed by a single-row horizontally scrollable filter chip bar (`All`, `Upcoming`, `Ongoing`, `Pending`, `Completed`, plus Date Range filter chip).
-  3. **Project Cards (D-05):** Vertical single-column stack (`gap: 12px; padding: 0 16px;`). Each card displays:
-     - Top row: Project Title (`16px` bold, 2-line clamp) + tappable Status pill (`min-height: 32px` inside `44px` tap area, cycles/selects status) + `⋯` overflow button (`44px × 44px`, opens bottom sheet with **Financial Summary** and **Delete Project**).
-     - Meta row: Client name (`14px` secondary) + Shoot/Delivery date range (`12px` mono).
-     - Financial row: Total vs. Paid/Balance figures (`12px` mono tabular-nums) + `4px` payment progress bar (`--accent` fill over `--bg-surface-elevated`).
-     - Action footer: Two equal-width direct buttons (`min-height: 44px`): **Payments** (opens Payment Ledger full-screen view) and **Invoice** (triggers Official Invoice handoff). Tapping the card body outside buttons opens Project Edit full-screen view.
-  4. **Completed & Paid Drawer (D-08):** Preserved at the bottom of the Projects tab, collapsed by default with count badge (`Completed & Paid (N)`), expanding into the same mobile Project card layout.
+  1. **KPI Strip (D-04):** Single-row horizontal snap-scrolling strip (`display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 16px 16px 4px; scrollbar-width: none;`) containing 4 compact KPI cards (`min-width: 144px; padding: 16px; scroll-snap-align: start;`), including Remaining Payments tappable card that opens `#paymentLedgerModalOverlay`.
+  2. **Search & Filter Row (D-04):** Full-width compact search input (`min-height: 48px`, `16px` Body) followed by a single-row horizontally scrollable filter chip bar (`gap: 8px; padding: 8px 16px;`) containing `All`, `Upcoming`, `Ongoing`, `Pending`, `Completed`, plus Date Range filter chip.
+  3. **Project Cards (D-05):** Vertical single-column stack (`gap: 16px; padding: 0 16px;`). Each card (`padding: 16px`) displays:
+     - Top row: Project Title (`18px` bold, 2-line clamp) + tappable Status pill (`min-height: 32px` inside `44px` tap area, cycles/selects status) + `⋯` overflow button (`44px × 44px`, opens bottom sheet with **Financial Summary** and **Delete Project**).
+     - Meta row (`gap: 8px`): Client name (`16px` secondary) + Shoot/Delivery date range (`12px` mono).
+     - Financial row (`gap: 8px`): Total vs. Paid/Balance figures (`12px` mono tabular-nums) + `4px` payment progress bar (`--accent` fill over `--bg-surface-elevated`).
+     - Action footer (`gap: 8px`): Two equal-width direct buttons (`min-height: 44px`): **Payments** (opens Payment Ledger full-screen view) and **Invoice** (triggers Official Invoice handoff). Tapping the card body outside buttons opens Project Edit full-screen view.
+  4. **Completed & Paid Drawer (D-08):** Preserved at the bottom of the Projects tab (`margin-top: 24px; padding: 0 16px;`), collapsed by default with count badge (`Completed & Paid (N)`), expanding into the same mobile Project card layout.
 - **Clients Tab Content (D-06):**
-  - Compact search input at top + single-column Client card list (`gap: 12px`).
-  - Each Client card displays: Client Name (`16px` bold), Company (`14px` secondary), linked project count + billed total (`12px` mono), 1-tap `tel:` and `mailto:` contact chips (`min-height: 44px`), and direct **Edit** and **Delete** buttons (`min-height: 44px`).
+  - Compact search input (`min-height: 48px`) at top + single-column Client card list (`gap: 16px; padding: 0 16px;`).
+  - Each Client card (`padding: 16px`) displays: Client Name (`18px` bold), Company (`16px` secondary), linked project count + billed total (`12px` mono), 1-tap `tel:` and `mailto:` contact chips (`min-height: 44px`, `gap: 8px`), and direct **Edit Client** and **Delete Client** buttons (`min-height: 44px`, `gap: 8px`).
 - **Analytics Tab Content (D-08):**
   - All existing charts, pie breakdowns, and revenue summaries stack into full-width single-column dark cards (`padding: 16px; gap: 16px;`), zero horizontal overflow.
 
 ### Screen 2: Invoice Studio (`luminosity/invoices.html`) — D-09 through D-12
-- **Top App Bar (D-09):** Compact frosted obsidian bar holding `[← Tracker]` (`#mobileTrackerNavBtn`, `min-height: 44px`), centered/left screen title (`Invoice Studio` or active invoice `#ID` chip), and right-side Cloud Sync dot + Sound toggle (`#mobileSoundToggleBtn`, `44px × 44px`). Desktop `.left-edge-strip` and `.sidebar .brand` are hidden at `<= 768px`; existing `#mobileModeBar` two-button Controls/Preview bar is replaced at `<= 768px` (while preserved verbatim at `769px–900px`).
+- **Primary Visual Focal Point:** The responsive scaled A4 `#sheet` invoice preview (on the `Preview` tab, defaulting open on Tracker handoff) or the active invoice form (on the `Edit` tab), paired with the gold primary CTA (`Export PDF` / `Preview Invoice`) in the contextual sticky action bar.
+- **Top App Bar (D-09):** Compact frosted obsidian bar holding `[← Tracker]` (`#mobileTrackerNavBtn`, `min-height: 44px`), centered/left screen title (`Invoice Studio` or active invoice `#ID` chip, `18px` bold), and right-side Cloud Sync dot (`8px` inside `44px × 44px`) + Sound toggle (`#mobileSoundToggleBtn`, `44px × 44px`). Desktop `.left-edge-strip` and `.sidebar .brand` are hidden at `<= 768px`; existing `#mobileModeBar` two-button Controls/Preview bar is replaced at `<= 768px` (while preserved verbatim at `769px–900px`).
 - **Bottom Tab Bar (D-09):** 4 equal tabs flattening the old 2-level switcher:
-  1. **Edit** — shows Invoice form fields (`[data-panel="invoice"]`) in a clean single-column mobile layout (`min-height: 48px` inputs).
+  1. **Edit** — shows Invoice form fields (`[data-panel="invoice"]`) in a clean single-column mobile layout (`min-height: 48px` inputs, `16px` padding and stack gap).
   2. **Preview** — shows `#stageInvoiceView` with responsive scaled A4 `#sheet`.
   3. **Saved** — shows `#stageDatabaseView` rendered as a mobile Saved Invoice card list (D-11).
-  4. **Defaults** — shows Company/Logo/Tax/Notes settings panel (`[data-panel="settings"]`).
+  4. **Defaults** — shows Company/Logo/Tax/Notes settings panel (`[data-panel="settings"]`, `16px` padding and stack gap).
 - **Smart Default Tab on Boot (D-12):**
   - When `invoiceApp:incoming_project` contains a valid staged project from Tracker's "Official Invoice" button, open directly on **Preview** at `<= 768px` (ready to verify and export immediately).
   - When navigating to `/luminosity/invoices` directly (no valid staged handoff), open on **Edit** at `<= 768px`.
 - **Contextual Sticky Action Bar (D-10):**
-  - Positioned fixed directly above the bottom tab bar (`bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 55; padding: 10px 16px; background: rgba(20, 18, 16, 0.92); backdrop-filter: blur(16px); border-top: 1px solid var(--border-subtle);`).
-  - On **Edit** tab: **Save** (secondary surface button, `min-height: 44px`) + **Preview** (primary gold button, `min-height: 44px`).
-  - On **Preview** tab: **New draft** (ghost/icon button) + **Print** (secondary button) + **Export PDF** (primary gold button, `min-height: 44px`).
+  - Positioned fixed directly above the bottom tab bar (`bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 55; padding: 8px 16px; gap: 8px; background: rgba(20, 18, 16, 0.92); backdrop-filter: blur(16px); border-top: 1px solid var(--border-subtle);`).
+  - On **Edit** tab: **Save Invoice** (secondary surface button, `min-height: 44px`) + **Preview Invoice** (primary gold button, `min-height: 44px`).
+  - On **Preview** tab: **New Draft** (ghost button, `min-height: 44px`) + **Print Invoice** (secondary button, `min-height: 44px`) + **Export PDF** (primary gold button, `min-height: 44px`).
   - Hidden on **Saved** and **Defaults** tabs.
 - **Responsive A4 Sheet Scaling on Preview Tab (Discretion):**
-  - Compute `--sheet-scale = Math.min(1, (containerWidth - 24) / 900)` on `ResizeObserver` / `resize` / tab switch to `Preview` (at `360px` → `~0.373`, at `390px` → `~0.406`, at `768px` → `~0.826`).
+  - Compute `--sheet-scale = Math.min(1, (containerWidth - 32) / 900)` on `ResizeObserver` / `resize` / tab switch to `Preview` (accounting for `16px` horizontal padding on each side: at `360px` → `~0.364`, at `390px` → `~0.398`, at `768px` → `~0.818`).
   - Set `.sheet-wrap` explicit `height: calc(var(--sheet-natural-height) * var(--sheet-scale))` so scaled transform leaves no dead vertical whitespace below the invoice and never triggers horizontal scroll.
 - **Saved Invoices Mobile Card List (D-11):**
-  - Search input (`#dbSearch`) + count summary + `⋯` overflow button (opens bottom sheet containing CSV Export, Backup JSON, and Restore JSON).
-  - Convert `#dbTable` rows at `<= 768px` into elevated dark cards (`--bg-surface`, `12px` radius, `16px` padding): Top row = `#InvoiceID` (`JetBrains Mono` bold) + Total (`₹...` bold tabular-nums); Middle row = Client name + Project name + Date; Action row = **Load** (`min-height: 44px`, switches to `Edit` or `Preview`) + **Delete** (`min-height: 44px`, danger ghost).
+  - Search input (`#dbSearch`, `min-height: 48px`) + count summary + `⋯` overflow button (`44px × 44px`, opens bottom sheet containing CSV Export, Backup JSON, and Restore JSON).
+  - Convert `#dbTable` rows at `<= 768px` into elevated dark cards (`--bg-surface`, `12px` radius, `16px` padding, `16px` stack gap): Top row = `#InvoiceID` (`18px` `JetBrains Mono` bold) + Total (`18px` bold tabular-nums); Middle row = Client name (`16px`) + Project name (`16px` secondary) + Date (`12px` mono); Action row (`gap: 8px`) = **Load Invoice** (`min-height: 44px`, opens invoice in `Edit` or `Preview`) + **Delete Invoice** (`min-height: 44px`, danger ghost).
 
 ### Screen 3: Admin Console (`admin.html`) — D-13
+- **Primary Visual Focal Point:** On the Gate view, the centered aperture mark, `ADMIN CONSOLE` display heading, and full-width gold `UNLOCK ADMIN CONSOLE` CTA; on the Unlocked Console, the Provisioned Studio Users card stack with status pills and direct account-management actions.
 - **View 1 — Admin Secret Gate (`#adminGateView`):**
-  - No bottom tab bar. Full-bleed dark obsidian launch layout matching Portal (`padding: 24px 16px`), centered aperture badge, `ADMIN CONSOLE` heading (`28px` bold), `48px` secret input with `44px × 44px` show/hide toggle, full-width `48px` gold `UNLOCK ADMIN CONSOLE` button, and `Back to Studio Portal` link.
+  - No bottom tab bar. Full-bleed dark obsidian launch layout matching Portal (`padding: 24px 16px`), centered aperture badge, `ADMIN CONSOLE` heading (`28px` bold), `48px` secret input (`16px` Body) with `44px × 44px` show/hide toggle, full-width `48px` gold `UNLOCK ADMIN CONSOLE` button, and `Back to Studio Portal` link.
 - **View 2 — Unlocked Console (`#adminConsoleView`):**
-  - **Top App Bar:** Left: Brand mark + `STUDIO ADMIN` + user count pill (`#adminUserCountPill`). Right: Refresh icon button (`#refreshUsersBtn`, `44px × 44px`) + Lock icon button (`#lockConsoleBtn`, `44px × 44px`).
+  - **Top App Bar:** Left: Brand mark (`24px × 24px`) + `STUDIO ADMIN` (`18px` bold) + user count pill (`#adminUserCountPill`, `12px` mono). Right: Refresh icon button (`#refreshUsersBtn`, `44px × 44px`) + Lock icon button (`#lockConsoleBtn`, `44px × 44px`).
   - **Bottom Tab Bar:** 2 equal tabs:
-    1. **Users** (default active) — displays Provisioned Users as mobile account cards (`--bg-surface`, `12px` radius, `16px` padding): Studio User ID (`JetBrains Mono` bold) + Active/Suspended status pill, Display Name, Created timestamp, and a 3-button action row (**Reset Password**, **Suspend / Activate**, **Delete**, each `min-height: 44px`).
-    2. **Add User** — displays the `#createUserForm` card in a focused single-column mobile form with `48px` inputs and full-width `48px` gold `Create Studio User` button.
-  - **Modals (`#resetPasswordModalOverlay`, `#deleteUserModalOverlay`):** Present as rounded bottom sheets at `<= 768px` with `48px` inputs and full-width stacked or 50/50 `44px+` action buttons.
+    1. **Users** (default active) — displays Provisioned Users as mobile account cards (`--bg-surface`, `12px` radius, `16px` padding, `16px` stack gap): Studio User ID (`18px` `JetBrains Mono` bold) + Active/Suspended status pill (`12px`), Display Name (`16px`), Created timestamp (`12px` mono), and a 3-button action row (`gap: 8px`: **Reset Password**, **Suspend / Activate**, **Delete User**, each `min-height: 44px`).
+    2. **Add User** — displays the `#createUserForm` card (`padding: 16px; gap: 16px;`) in a focused single-column mobile form with `48px` inputs (`16px` Body) and full-width `48px` gold `Create Studio User` button.
+  - **Modals (`#resetPasswordModalOverlay`, `#deleteUserModalOverlay`):** Present as rounded bottom sheets at `<= 768px` with `48px` inputs (`16px` Body) and full-width stacked or 50/50 `44px+` action buttons (`gap: 8px`).
 
 ### Screen 4: Studio Portal (`luminosity/index.html`) — D-14
+- **Primary Visual Focal Point:** Centered Brand Aperture (`64px` badge) and `LUMINOSITY` (`28px` bold) display wordmark over the obsidian particle backdrop, leading directly into the login inputs and full-width gold `ENTER STUDIO PORTAL` CTA.
 - **No bottom tab bar.**
 - **Full-bleed app launch layout (`<= 768px`):**
   - Remove `.login-card` desktop border, box-shadow, and card background (`background: transparent; border: none; box-shadow: none; padding: 24px 16px; max-width: 100%;`) so the form sits cleanly over the obsidian `#12100e` backdrop and ambient particle canvas (`#bgCanvas`).
   - Top-right floating `44px × 44px` Sound Toggle (`#soundToggleBtn`) respecting `env(safe-area-inset-top)`.
-  - Centered Brand Aperture (`64px` badge), `LUMINOSITY` (`28px` bold), `Studio & Financial Suite` subtitle, and `Executive Portal • Encrypted` status pill.
-  - Single-column login form with `min-height: 48px` inputs (`font-size: 16px` to prevent zoom), `44px × 44px` password visibility toggle, inline `#loginError` alert, and full-width `min-height: 48px` gold `ENTER STUDIO PORTAL` CTA.
+  - Centered Brand Aperture (`64px` badge), `LUMINOSITY` (`28px` bold), `Studio & Financial Suite` subtitle (`16px` secondary), and `Executive Portal • Encrypted` status pill (`12px` mono), separated from the form by `32px` (`xl`).
+  - Single-column login form (`gap: 16px`) with `min-height: 48px` inputs (`16px` Body), `44px × 44px` password visibility toggle, inline `#loginError` alert, and full-width `min-height: 48px` gold `ENTER STUDIO PORTAL` CTA.
   - `min-height: 100dvh` flex container with `overflow-y: auto` so opening the Android/iOS soft keyboard never traps the submit button off-screen.
 
 ---
@@ -241,14 +266,14 @@ Declared values (multiples of 4 only):
 | Primary CTA — Portal | Portal | `ENTER STUDIO PORTAL` |
 | Primary CTA — Tracker Projects | Tracker | `New Project` (FAB `aria-label`) / `Save Project` (form submit) |
 | Primary CTA — Tracker Clients | Tracker | `Add Client` (FAB `aria-label`) / `Save Client` (form submit) |
-| Primary CTA — Invoice Edit | Invoice Studio | `Preview` (contextual bar primary) + `Save` (secondary) |
-| Primary CTA — Invoice Preview | Invoice Studio | `Export PDF` (contextual bar primary) + `Print` + `New draft` |
+| Primary CTA — Invoice Edit | Invoice Studio | `Preview Invoice` (contextual bar primary) + `Save Invoice` (secondary) |
+| Primary CTA — Invoice Preview | Invoice Studio | `Export PDF` (contextual bar primary) + `Print Invoice` + `New Draft` |
 | Primary CTA — Admin Gate | Admin | `UNLOCK ADMIN CONSOLE` |
 | Primary CTA — Admin Add User | Admin | `Create Studio User` |
 | Empty state — Projects | Tracker | Heading: `No projects yet` — Body: `Tap + to log your first shoot, payment schedule, and expenses.` |
 | Empty state — Filtered Projects | Tracker | Heading: `No matching projects` — Body: `Clear your search or status filter to view all projects.` |
 | Empty state — Clients | Tracker | Heading: `No clients yet` — Body: `Tap + to add a studio client with contact details and billing history.` |
-| Empty state — Saved Invoices | Invoice Studio | Heading: `No saved invoices yet` — Body: `Open the Edit tab and tap Save to store your first invoice.` |
+| Empty state — Saved Invoices | Invoice Studio | Heading: `No saved invoices yet` — Body: `Open the Edit tab and tap Save Invoice to store your first invoice.` |
 | Empty state — Admin Users | Admin | Heading: `No studio users provisioned yet` — Body: `Switch to the Add User tab to create a Studio User ID and initial password.` |
 | Error state — Portal / Admin Lockout | Portal / Admin | `Too many failed attempts. Wait 15 minutes and try again.` (matches Phase 13 `SECR-03` lockout copy) |
 | Error state — Cloud Sync Offline | Tracker / Invoices | `Offline — changes saved locally. Reconnect to sync with cloud.` |
@@ -263,19 +288,20 @@ Declared values (multiples of 4 only):
 
 ## UI Considerations
 
-Applicable state considerations resolved: 8 covered, 3 backstop, 0 unresolved.
+Applicable state considerations resolved (via `ui-consideration-probe` across `E1`–`E8`, 0 unclassified): 7 explicit, 3 backstop, 0 unresolved.
 
 | Category | Element(s) | Status | Resolution / Reason |
 |----------|------------|--------|---------------------|
-| empty | Tracker Projects list, Clients list, Saved Invoices list, Admin Users list | ✅ covered | Each empty list renders its documented `## Copywriting Contract` heading and next-step body centered in the active mobile tab without broken table headers. |
-| loading | Tracker cloud boot, Admin users fetch, Invoice PDF export | ✅ covered | Cloud dot pulses (`--accent`) while syncing; Admin Users tab shows `Loading studio accounts...` card skeleton/row; `Export PDF` disables button during generation. |
-| error | Portal login/lockout, Invoice handoff (`INV-05`), Offline sync | ✅ covered | Errors render the documented `## Copywriting Contract` messages inside visible `role="alert"` inline blocks or sticky toasts positioned above the bottom tab bar. |
+| empty | Tracker Projects list, Clients list, Saved Invoices list, Admin Users list, Portal/Admin forms | ✅ covered | Each empty list renders its documented `## Copywriting Contract` heading and next-step body centered in the active mobile tab without broken table headers; empty forms show clear labels and placeholders. |
+| loading | Tracker cloud boot, Admin users fetch, Invoice PDF export, Portal/Admin submit | ✅ covered | Cloud dot pulses (`--accent`) while syncing; Admin Users tab shows `Loading studio accounts...` card row; `Export PDF` and auth submit buttons disable during in-flight work. |
+| error | Portal login/lockout, Invoice handoff (`INV-05`), Offline sync, Admin errors | ✅ covered | Errors render the documented `## Copywriting Contract` messages inside visible `role="alert"` inline blocks or sticky toasts positioned above the bottom tab bar. |
 | populated | Project cards, Client cards, Saved Invoice cards, Admin User cards | ✅ covered | Cards render all required fields from D-05, D-06, D-11, and D-13 with `>= 44px` touch targets and zero horizontal overflow at `360px`, `390px`, and `768px`. |
+| partial | Optional fields on Project cards, Client cards, Saved Invoices, and Admin User cards | ✅ covered | Omit missing optional chips (`tel:`, `mailto:`, company) without empty gaps, render `"—"` for unset dates or never-signed-in timestamps, keep card action footers aligned, and preserve the `"L"` box when no invoice logo is uploaded (`INV-02`). |
 | zero-one-many | Tracker KPI strip, Completed & Paid drawer, Payment installments, Invoice line items | ✅ covered | `0` items collapse cleanly (Completed drawer hidden or `(0)` collapsed); `1` item renders without orphan grid gaps; `many` items scroll smoothly within `100dvh` sheets or snap-scroll horizontally for KPIs. |
 | overflow | Mobile viewport (`360px` / `390px` / `768px`), A4 Invoice `#sheet`, KPI strip | ✅ covered | `html, body` enforce zero horizontal page scroll (`scrollWidth <= innerWidth`); KPI strip and filter chips scroll horizontally inside their own container; `#sheet` scales via `--sheet-scale` so A4 preview never overflows. |
-| long-text | Project titles, Client emails/companies, Studio User IDs, Invoice descriptions | 🧪 backstop | Visual check at `360px` confirms 2-line clamp on Project titles, `overflow-wrap: anywhere` on emails/IDs, and no button text wrapping that breaks `44px` row alignment. |
-| viewport-transition | Resizing across `768px` boundary (`768px` ↔ `769px` ↔ `900px` ↔ `1280px`) | 🧪 backstop | Visual & behavioral check confirms `769px–900px` preserves existing `#mobileModeBar` and `tracker.css <= 860px` rules, and `> 900px` is visually identical to pre-Phase-14 desktop. |
-| real-device-touch | Android Chrome keyboard focus, gesture bar safe areas, real tap ergonomics | 🧪 backstop | User sign-off on a real Android phone (`MOB-05`) verifying `env(safe-area-inset-bottom)` clearance, soft-keyboard scroll on Portal/forms, and 1-tap navigation across all four screens. |
+| long-text | Project titles, Client emails/companies, Studio User IDs, Invoice descriptions | 🧪 backstop | Visual check at `360px` confirms 2-line clamp on Project titles, `overflow-wrap: anywhere` on emails/IDs, and no button text wrapping that breaks `44px` row alignment (`verification: backstop`). |
+| viewport-transition | Resizing across `768px` boundary (`768px` ↔ `769px` ↔ `900px` ↔ `1280px`) | 🧪 backstop | Visual & behavioral check confirms `769px–900px` preserves existing `#mobileModeBar` and `tracker.css <= 860px` rules, and `> 900px` is visually identical to pre-Phase-14 desktop (`verification: backstop`). |
+| real-device-touch | Android Chrome keyboard focus, gesture bar safe areas, real tap ergonomics | 🧪 backstop | User sign-off on a real Android phone (`MOB-05`) verifying `env(safe-area-inset-bottom)` clearance, soft-keyboard scroll on Portal/forms, and 1-tap navigation across all four screens (`verification: backstop`). |
 
 ---
 
@@ -284,7 +310,7 @@ Applicable state considerations resolved: 8 covered, 3 backstop, 0 unresolved.
 Before any production CSS or JS is modified in `luminosity/` or `admin.html`, Phase 14 execution must produce a standalone, clickable HTML/CSS interactive mockup preview (e.g. `.planning/phases/14-app-like-mobile-redesign/mockups/index.html` or `14-MOCKUPS.html`) displaying **390px phone-frame previews** for all four screens:
 1. **Studio Portal** — full-bleed dark obsidian launch screen.
 2. **Project Tracker** — interactive 4-tab bottom bar (`Projects · Clients · Analytics · Invoices`), KPI snap strip, Project cards with `Payments`/`Invoice`/`⋯`, context-aware gold FAB, full-screen Project Form preview, and Overflow/Reminders bottom sheets.
-3. **Invoice Studio** — interactive 4-tab bottom bar (`Edit · Preview · Saved · Defaults`), contextual sticky action bar (`Save` + `Preview` on Edit; `Export PDF` + `Print` + `New draft` on Preview), scaled A4 sheet, and Saved Invoice cards.
+3. **Invoice Studio** — interactive 4-tab bottom bar (`Edit · Preview · Saved · Defaults`), contextual sticky action bar (`Save Invoice` + `Preview Invoice` on Edit; `Export PDF` + `Print Invoice` + `New Draft` on Preview), scaled A4 sheet, and Saved Invoice cards.
 4. **Admin Console** — Admin Secret Gate (no tab bar) + Unlocked 2-tab Console (`Users · Add User`) with mobile user cards.
 
 **Gate rule:** No production mobile implementation begins until the user explicitly reviews and approves these interactive mockups.
@@ -301,12 +327,12 @@ Before any production CSS or JS is modified in `luminosity/` or `admin.html`, Ph
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS
 
-**Approval:** pending
+**Approval:** approved
