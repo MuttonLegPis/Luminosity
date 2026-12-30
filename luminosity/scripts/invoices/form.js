@@ -377,7 +377,16 @@
             persistNoteEl.appendChild(dotEl);
           }
         }
-        dotEl.className = 'cloud-status-dot ' + (dotState || 'unconfigured');
+        const nextDotClass = 'cloud-status-dot ' + (dotState || 'unconfigured');
+        dotEl.className = nextDotClass;
+
+        const mobileDotEl = document.getElementById('mobileCloudDot');
+        if (mobileDotEl) {
+          mobileDotEl.className = nextDotClass;
+        }
+        if (typeof N.updateCloudAccessibility === 'function') {
+          N.updateCloudAccessibility({ detail: { status: dotState || 'unconfigured' } });
+        }
 
         let textEl = persistNoteEl.querySelector ? persistNoteEl.querySelector('.cloud-status-text') : null;
         if (!textEl) {

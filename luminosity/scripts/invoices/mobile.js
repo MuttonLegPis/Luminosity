@@ -148,16 +148,20 @@
     }
   }
 
-  function updateCloudAccessibility() {
+  function updateCloudAccessibility(e) {
     const btn = document.getElementById('mobileCloudBtn');
     const dot = document.getElementById('mobileCloudDot') || document.getElementById('invoiceCloudDot');
     if (!dot) return;
 
+    const eventStatus = e && e.detail && typeof e.detail.status === 'string' ? e.detail.status : '';
     const cls = dot.classList;
     let statusLabel = 'Offline';
-    if (cls && cls.contains('connected')) {
+    if (eventStatus === 'connected' || (!eventStatus && cls && cls.contains('connected'))) {
       statusLabel = 'Connected';
-    } else if (cls && (cls.contains('syncing') || cls.contains('connecting'))) {
+    } else if (
+      eventStatus === 'syncing' || eventStatus === 'connecting' ||
+      (!eventStatus && cls && (cls.contains('syncing') || cls.contains('connecting')))
+    ) {
       statusLabel = 'Syncing';
     }
 
@@ -339,6 +343,16 @@
       window.addEventListener('studio:db-status', updateCloudAccessibility);
     }
 
+    if (typeof window.MutationObserver === 'function') {
+      const mobileCloudDot = document.getElementById('mobileCloudDot');
+      if (mobileCloudDot) {
+        try {
+          const cloudObs = new window.MutationObserver(() => updateCloudAccessibility());
+          cloudObs.observe(mobileCloudDot, { attributes: true, attributeFilter: ['class'] });
+        } catch (_) {}
+      }
+    }
+
     const mql = window.matchMedia('(max-width: 768px)');
     if (mql) {
       const onChange = () => {
@@ -365,6 +379,7 @@
   N.showMobileTab = showMobileTab;
   N.syncMobileTabs = syncMobileTabs;
   N.confirmDelete = confirmDelete;
+  N.updateCloudAccessibility = updateCloudAccessibility;
 
   bindMobileChrome();
 })(window);
