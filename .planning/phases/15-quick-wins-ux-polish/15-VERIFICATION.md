@@ -1,7 +1,7 @@
 ---
 phase: 15-quick-wins-ux-polish
 verified: 2027-01-02T09:30:00Z
-status: human_needed
+status: passed
 score: 4/4 automated success criteria verified (6/6 requirements satisfied in code + tests)
 behavior_unverified: 0
 overrides_applied: 0

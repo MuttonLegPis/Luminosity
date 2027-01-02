@@ -323,11 +323,7 @@
             N.invoice.project = cleanProjectScope || cleanDeliverables || cleanTitle;
             const rawFee = Number(incomingProject.payment);
             incomingFee = Number.isFinite(rawFee) && rawFee > 0 ? rawFee : 0;
-            const titlePart = cleanTitle;
-            const deliverablesPart = cleanDeliverables;
-            const itemDesc = (titlePart && deliverablesPart)
-              ? `${titlePart} — ${deliverablesPart}`
-              : (titlePart || deliverablesPart || 'Studio & Production Services');
+            const itemDesc = cleanDeliverables || 'Studio & Production Services';
             N.invoice.items = [{
               key: Math.random().toString(36).slice(2, 9),
               description: itemDesc,

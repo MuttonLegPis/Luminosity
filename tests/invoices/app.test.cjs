@@ -1161,7 +1161,7 @@ test('incoming handoff: newer stagedAt wins; staging keys cleared once the draft
   assert.equal(h.sessionStorage.getItem('invoiceApp:incoming_project'), null, 'sessionStorage staging cleared');
   const draft = h.kvJson('invoice:draft');
   assert.ok(draft, 'staged draft committed to the store');
-  assert.equal(draft.items[0].description, 'SS Version');
+  assert.equal(draft.items[0].description, 'Studio & Production Services', 'description uses deliverables only, never project title');
   assert.equal(draft.items[0].price, 200);
 });
 
@@ -1192,7 +1192,7 @@ test('incoming handoff maps the full tracker payload onto the invoice', async ()
   assert.equal(h.el('invoiceDate').value, '2026-12-15');
   const draft = h.kvJson('invoice:draft');
   assert.equal(draft.clientId, 'c-9');
-  assert.equal(draft.items[0].description, 'Neon Nights — 4 shoot days + edit', 'title — deliverables with em dash');
+  assert.equal(draft.items[0].description, '4 shoot days + edit', 'deliverables only without project title');
   assert.equal(draft.items[0].price, 1500, 'payment coerced to number');
   assert.equal(draft.advance, 300, 'paid becomes advance');
   assert.equal(draft.discount, 0);
@@ -1697,7 +1697,7 @@ test('AUTO-01: garbage handoff values never leak into invoice fields or overwrit
   assert.equal(h.el('billEmail').value, '', 'NULL email sanitized to empty');
   assert.equal(h.el('projectDetails').value, 'Commercial Edit', 'whitespace projectScope falls back to title');
   const desc = h.el('itemsContainer').querySelectorAll('.item-desc')[0];
-  assert.equal(desc.value, 'Commercial Edit', 'garbage deliverables omitted from line item description');
+  assert.equal(h.kvJson('invoice:draft').items[0].description, 'Studio & Production Services', 'garbage deliverables fall back cleanly without injecting project title');
   assert.equal(h.window.InvoiceStudio.settings.bizName, 'Luminav Films', 'studio defaults untouched');
   assert.equal(h.window.InvoiceStudio.settings.bizEmail, 'studio@luminav.example', 'studio email untouched');
   assert.equal(h.window.InvoiceStudio.settings.currency, '₹', 'studio currency untouched');

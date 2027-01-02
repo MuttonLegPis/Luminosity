@@ -58,7 +58,7 @@ Archive: [v0.1.3-ROADMAP.md](milestones/v0.1.3-ROADMAP.md) · [v0.1.3-REQUIREMEN
 
 ### 🚧 v0.1.5-alpha Quick Wins, UX Polish & Safety Net
 
-- [x] **Phase 15: Quick Wins & UX Polish** (4/4 plans) — completed 2027-01-02 (pending UAT)
+- [x] **Phase 15: Quick Wins & UX Polish** (4/4 plans) — completed 2027-01-02
 - [ ] **Phase 16: Live Browser E2E Safety Net** - Playwright / browser E2E smoke tests covering login → tracker → client → invoice → PDF export
 
 ## Phase Details
