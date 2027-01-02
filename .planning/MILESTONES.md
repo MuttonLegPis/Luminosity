@@ -1,5 +1,18 @@
 # Milestones
 
+## v0.1.5-alpha Quick Wins, UX Polish & Safety Net (Shipped: 2027-01-02)
+
+**Phases completed:** 2 phases (15–16), 7 plans
+**Audit:** `passed` ([v0.1.5-alpha-MILESTONE-AUDIT.md](milestones/v0.1.5-alpha-MILESTONE-AUDIT.md)) — 8/8 requirements satisfied, both phases `SECURED` (0 open threats), `npm test` **394/394**, `npm run test:e2e` **8/8**
+
+**Key accomplishments:**
+- Hardened Tracker → Invoice Studio autofill (`AUTO-01`, `AUTO-02`): 13-key sanitized handoff, `pendingDate -> start -> todayISO()`, deliverables-only line-item description, case-insensitive `savedClients` fallback, untouched studio defaults, and non-blocking warning/sticky corrupt notices.
+- Completed Admin password reset UX (`ADMN-01`, `ADMN-02`): cookie-gated `PATCH /api/admin/users` via Supabase Auth Admin API, `#resetConfirmPassword` + visibility toggle, `#f87171` inline mismatch validation, `closeAllModals()` reset, and 67/67 admin tests.
+- Shipped CSS-only loading polish (`UXPL-01`, `UXPL-02`): shared `luminosity/styles/loading.css` across all 4 screens with skeletons, top progress bars, button spinners, `prefers-reduced-motion` static fallbacks, deterministic `try/finally` clearing, and `html2canvas` PDF exclusion.
+- Built repeatable offline Playwright E2E safety net (`E2ET-01`, `E2ET-02`): exact-pinned `@playwright/test@1.66.1`, CSP-mirroring local server (`tests/e2e/server.cjs`), offline mocked Supabase/API/WSS harness (`tests/e2e/mocks.cjs`), strict `console.error`/`pageerror`/`securitypolicyviolation` gate (`tests/e2e/fixtures.cjs`), desktop full workflow (`smoke.spec.cjs`), and `390×844` mobile overflow pass (`mobile.spec.cjs`).
+
+---
+
 ## v0.1.3 Hardening, Mobile Redesign & Debt Paydown (Shipped: 2026-12-30)
 
 **Phases completed:** 4 phases (11–14), 17 plans

@@ -20,7 +20,9 @@ Each studio user can securely log in to manage their own projects, clients, paym
 
 ## Current State
 
-- **Latest Shipped Milestone:** `v0.1.3 Hardening, Mobile Redesign & Debt Paydown` (2026-12-30) — History purge & 278-test safety net, module splits, invoicing fixes, `script-src 'self'` CSP + HttpOnly admin cookies + Supabase login lockout, and approved `<= 768px` app-like mobile layouts across all 4 screens.
+- **Latest Shipped Milestone:** `v0.1.5-alpha Quick Wins, UX Polish & Safety Net` (2027-01-02) — Hardened Tracker → Invoice Studio autofill, Admin confirm-password reset UX, CSS-only `loading.css` across all 4 screens, and offline Playwright E2E safety net (`npm test` 394/394, `npm run test:e2e` 8/8, both phases `SECURED`).
+- **Previous Shipped Milestone:** `v0.1.3 Hardening, Mobile Redesign & Debt Paydown` (2026-12-30) — History purge & 278-test safety net, module splits, invoicing fixes, `script-src 'self'` CSP + HttpOnly admin cookies + Supabase login lockout, and approved `<= 768px` app-like mobile layouts across all 4 screens.
+- **Next Milestone:** `v0.2.0-alpha` (Branding & UI Overhaul — run `/gsd-new-milestone` to define fresh requirements).
 
 ## Last Milestone: v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish (shipped 2026-12-25)
 
@@ -73,7 +75,7 @@ Each studio user can securely log in to manage their own projects, clients, paym
 
 ### Active
 
-v0.1.5-alpha scope — see `.planning/REQUIREMENTS.md`.
+None — `v0.1.5-alpha` is shipped and archived. Run `/gsd-new-milestone` to start `v0.2.0-alpha` with fresh requirements.
 
 ### Out of Scope
 

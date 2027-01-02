@@ -6,7 +6,7 @@
 - ✅ **v0.1.1 alpha 0.1.1** — Phases 5–7 (shipped 2026-12-24)
 - ✅ **v0.1.2 Subfolder Migration, Restructure, Landing Page & Polish** — Phases 8–10 (shipped 2026-12-25)
 - ✅ **v0.1.3 Hardening, Mobile Redesign & Debt Paydown** — Phases 11–14 (shipped 2026-12-30)
-- 🚧 **v0.1.5-alpha Quick Wins, UX Polish & Safety Net** — Phases 15–16 (in progress)
+- ✅ **v0.1.5-alpha Quick Wins, UX Polish & Safety Net** — Phases 15–16 (shipped 2027-01-02)
 
 ## Phases
 
@@ -56,40 +56,15 @@ Archive: [v0.1.3-ROADMAP.md](milestones/v0.1.3-ROADMAP.md) · [v0.1.3-REQUIREMEN
 
 </details>
 
-### 🚧 v0.1.5-alpha Quick Wins, UX Polish & Safety Net
+<details>
+<summary>✅ v0.1.5-alpha Quick Wins, UX Polish & Safety Net (Phases 15–16) — SHIPPED 2027-01-02</summary>
 
 - [x] **Phase 15: Quick Wins & UX Polish** (4/4 plans) — completed 2027-01-02
 - [x] **Phase 16: Live Browser E2E Safety Net** (3/3 plans) — completed 2027-01-02
 
-## Phase Details
+Archive: [v0.1.5-alpha-ROADMAP.md](milestones/v0.1.5-alpha-ROADMAP.md) · [v0.1.5-alpha-REQUIREMENTS.md](milestones/v0.1.5-alpha-REQUIREMENTS.md) · [v0.1.5-alpha-MILESTONE-AUDIT.md](milestones/v0.1.5-alpha-MILESTONE-AUDIT.md)
 
-### Phase 15: Quick Wins & UX Polish
-**Goal**: Streamline invoice creation from Project Log, enable secure admin password resets, and add responsive, CSP-safe loading states across all four screens
-**Depends on**: Nothing (builds on `v0.1.4` baseline)
-**Requirements**: AUTO-01, AUTO-02, ADMN-01, ADMN-02, UXPL-01, UXPL-02
-**Success Criteria** (what must be TRUE):
-  1. Launching **Official Invoice** from a Project Log (`Opal`) row accurately autofills project, client, line-item, payment/advance, and pending-date fields in Invoice Studio (`Indigolite`), never overwriting studio defaults with blanks or `"undefined"`/`"null"`
-  2. Admin can change/reset any provisioned user's password from `/admin` through an authenticated server endpoint (`api/admin/users.js`) backed by the Supabase Auth Admin API, with inline validation and no plaintext password storage or viewing
-  3. Portal, Tracker, Invoice Studio, and Admin show CSS-only skeleton loaders, progress bars, or loading animations during hydration, sync/save, user fetch, and PDF export — honoring `prefers-reduced-motion`
-  4. Every loading state clears cleanly on success, empty state, offline fallback, and API error, with zero inline scripts, `script-src 'self'` CSP intact, and `npm test` green
-**UI hint**: yes
-**Plans**: TBD
-
-### Phase 16: Live Browser E2E Safety Net
-**Goal**: Establish a repeatable Playwright / browser E2E smoke suite verifying the core studio workflow end-to-end before larger `v0.2.0-alpha` UI/branding changes
-**Depends on**: Phase 15
-**Requirements**: E2ET-01, E2ET-02
-**Success Criteria** (what must be TRUE):
-  1. Developer can run the Playwright E2E smoke suite via a documented `npm` script covering `login → tracker → client → invoice → PDF export`
-  2. Tests assert zero unexpected console errors and zero CSP violations across every visited screen
-  3. Tests run deterministically without mutating production data (using isolated fixtures/mocks or dedicated local test harness)
-  4. Existing unit tests (`npm test`) and strict CSP (`script-src 'self'`) remain passing alongside the new E2E suite
-**Plans**: 3 plans
-
-Plans:
-- [x] 16-01-PLAN.md — Playwright setup, config, repo hygiene, and offline harness (`server.cjs`, `mocks.cjs`, `fixtures.cjs`)
-- [x] 16-02-PLAN.md — Desktop E2E full studio workflow (`login → tracker → client → invoice → PDF export`) and secondary screens (`smoke.spec.cjs`)
-- [x] 16-03-PLAN.md — Mobile (`390×844`) responsive E2E smoke pass and `README.md` documentation (`mobile.spec.cjs`, `README.md`)
+</details>
 
 ## Progress
 
