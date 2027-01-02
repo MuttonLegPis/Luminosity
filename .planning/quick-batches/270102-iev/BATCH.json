@@ -1,0 +1,88 @@
+{
+  "schema_version": 2,
+  "batch_id": "270102-iev",
+  "created_at": "2027-01-02T07:45:27.433Z",
+  "options": {},
+  "base_revision": "e002236ca5e01d439df5a253ef891b04b8cad0f1",
+  "head_revision": "23f6c27418c9a1bf337ecaeaa964383fa6e7181f",
+  "items": [
+    {
+      "quick_id": "270102-iew",
+      "client_id": null,
+      "description": "BUG-05 (Invoice save error handling): In luminosity/scripts/invoices/data.js, return a 3-state result ('saved' | 'savedLocally' | 'failed') from writeInvoiceToHistory instead of discarding savedLocally. In luminosity/scripts/invoices/form.js, handle 'failed' by flashing \"Not saved\" and calling showInvoiceNotice(..., 'error'), and route offline 'savedLocally' saves through the existing is-warning notice variant instead of a success flash. In luminosity/scripts/invoices/export.js, wrap both await N.saveCurrentInvoiceToHistory({ reuseUnchanged: true }) calls in try/catch and update the generic PDF fallback copy so it doesn't blame \"mobile browser\". Add/update unit tests in tests/invoices/. (Refs: .planning/phases/12-invoicing-fixes/12-UI-REVIEW.md, .planning/phases/11-backup-purge-test-safety-net-module-splits/11-UI-REVIEW.md)",
+      "status": "complete",
+      "depends_on": [],
+      "planned_files": [
+        "luminosity/scripts/invoices/data.js",
+        "luminosity/scripts/invoices/form.js",
+        "luminosity/scripts/invoices/export.js",
+        "tests/invoices/app.test.cjs"
+      ],
+      "directory": null,
+      "worktree": null,
+      "dispatched_worktree": null,
+      "dispatched_branch": null,
+      "dispatched_base": null,
+      "wave": 0,
+      "commit": "15bd4b8",
+      "failure_reason": null,
+      "planned": true,
+      "merged": false,
+      "merge_in_flight": null,
+      "verifier_status": null
+    },
+    {
+      "quick_id": "270102-iex",
+      "client_id": null,
+      "description": "BUG-07 (UI token & inline-style cleanup): Extract inline style= attributes from luminosity/invoices.html into classes in luminosity/styles/invoices.css; either load Fraunces via Google Fonts in invoices.html or replace 'Fraunces' with the already-loaded Plus Jakarta Sans in invoices.css; replace off-palette hex literals (#f5222d -> var(--danger), #3d63c9 -> a --link token) in invoices.css; and replace off-palette literals (#ef4444, #f87171, #fca5a5, #86efac, #141210) in luminosity/styles/admin.css with existing :root tokens. Run npm test after changes. (Refs: .planning/phases/11-backup-purge-test-safety-net-module-splits/11-UI-REVIEW.md, .planning/phases/12-invoicing-fixes/12-UI-REVIEW.md)",
+      "status": "complete",
+      "depends_on": [],
+      "planned_files": [
+        "luminosity/invoices.html",
+        "luminosity/styles/invoices.css",
+        "luminosity/styles/admin.css"
+      ],
+      "directory": null,
+      "worktree": null,
+      "dispatched_worktree": null,
+      "dispatched_branch": null,
+      "dispatched_base": null,
+      "wave": 0,
+      "commit": "40ad5d4",
+      "failure_reason": null,
+      "planned": true,
+      "merged": false,
+      "merge_in_flight": null,
+      "verifier_status": null
+    },
+    {
+      "quick_id": "270102-iey",
+      "client_id": null,
+      "description": "Deferred Phase 13 low-severity security follow-ups (IN-01..IN-04): In api/_lib/lockout.js, bucket non-IPv4-mapped IPv6 addresses to their /64 prefix when building lock keys (IN-01). Deduplicate readJsonBody, parseJsonSafe, and serviceHeaders in api/auth/login.js and api/admin/users.js by importing from ../_lib/auth (IN-03). In luminosity/scripts/portal/app.js, null-guard bgCanvas and bgCanvas.getContext('2d') before registering the loginForm submit handler (IN-04). Document the stateless 30-min cookie TTL trade-off for admin session logout (IN-02; do not add DB jti revocation unless needed). Add/update tests in tests/auth/, tests/admin/, and run npm test. (Ref: .planning/phases/13-security-hardening/13-REVIEW.md)",
+      "status": "complete",
+      "depends_on": [],
+      "planned_files": [
+        "api/_lib/lockout.js",
+        "api/auth/login.js",
+        "api/admin/users.js",
+        "api/_lib/admin-session.js",
+        "api/admin/session.js",
+        "luminosity/scripts/portal/app.js",
+        "tests/auth/login.test.cjs",
+        "tests/admin/users-api.test.cjs"
+      ],
+      "directory": null,
+      "worktree": null,
+      "dispatched_worktree": null,
+      "dispatched_branch": null,
+      "dispatched_base": null,
+      "wave": 0,
+      "commit": "7c0ad79",
+      "failure_reason": null,
+      "planned": true,
+      "merged": false,
+      "merge_in_flight": null,
+      "verifier_status": null
+    }
+  ]
+}

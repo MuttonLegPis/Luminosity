@@ -4,10 +4,10 @@ current_phase: 14
 current_phase_name: App-Like Mobile Redesign
 status: complete
 stopped_at: Archived v0.1.3 milestone
-last_updated: "2026-12-30T16:10:00.000Z"
+last_updated: "2027-01-02T07:52:08.740Z"
 last_activity: 2026-12-30
 last_activity_desc: Archived v0.1.3 milestone (Phases 11-14)
-state_head: b9aa17265891b4896c3aa175612a36c2af58d712
+state_head: 7c0ad79d55aa303972adc03c2fb5e8d8255b8c45
 progress:
   total_phases: 4
   completed_phases: 4
@@ -148,8 +148,8 @@ None yet.
 
 - [Phase 11]: History purge is complete; other clones must re-clone
 - [Phase 13]: Login-lockout table (SECR-03) added to `database/schema.sql` Section 11 and applied to live Supabase (`gtffdgujtkoqaprkohca`) on 2026-12-30 (`public.auth_lockouts`, `public.record_auth_failure`, `rls_enabled: true`)
-- [Phase 13]: Code review advisories (`13-REVIEW.md`, 0 critical / 1 high / 4 medium / 4 info): `WR-01` (High: `lockConsole` fires `DELETE /api/admin/session` without `keepalive: true`/await), `WR-02` (Medium: silent lockout bypass if Supabase env vars missing in `/api/admin/session`), `WR-03` (Medium: check-then-record TOCTOU window), `WR-04` (Medium: no TTL pruning on `public.auth_lockouts`), `WR-05` (Medium: `parseCookies` duplicate-name precedence / array header handling)
-- `CONCERNS.md` is stale on html2pdf (already vendored, with SRI-pinned CDN fallback) and on line counts — its pre-Phase-11 numbers (`db.js` 2103, `invoices/app.js` 1872, `push/client.js` 1390, `admin.html` 1268) no longer match the facade/helper layout
+- [Phase 13]: Code review advisories (`13-REVIEW.md` `WR-01`–`WR-05`) resolved in commit `712a79c` (`2026-12-30`). 4 low-severity `IN-01`–`IN-04` advisories remain deferred.
+- `.planning/codebase/CONCERNS.md` (and all 7 `.planning/codebase/` docs) refreshed for `v0.1.3` in commit `e002236` (`2027-01-02`).
 - [Phase 13]: UI review advisories (`11-UI-REVIEW.md`, 18/24): extract the inline `style=` attributes in `invoices.html` (simplifies future CSP work; `style-src 'unsafe-inline'` removal itself stays out of scope), offline-save "Saved Locally" flash should use the `is-warning` variant, off-palette hex literals in `admin.css`/`invoices.html`
 - [Phase 13]: UI review advisories (`12-UI-REVIEW.md`, 15/24): total save failure mislabeled as success (`writeInvoiceToHistory` discards `savedLocally`; `form.js` flashes "Saved Locally" with no error notice — data-loss adjacent), 'Fraunces' declared in `invoices.css` but never loaded, off-palette hex literals (`#f5222d`, `#3d63c9`) competing with color tokens
 
@@ -158,6 +158,9 @@ None yet.
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 1 | Create v0.1.1-alpha branch, commit current changes, and push to origin | 2026-12-23 | 0edc15b | — |
+| 270102-iew | BUG-05 (Invoice save error handling) | 2027-01-02 | 15bd4b8 | .planning/quick/270102-iew-bug-05-invoice-save-error-handling |
+| 270102-iex | BUG-07 (UI token & inline-style cleanup) | 2027-01-02 | 40ad5d4 | .planning/quick/270102-iex-bug-07-ui-token-inline-style-cleanup |
+| 270102-iey | Deferred Phase 13 security follow-ups (IN-01..IN-04) | 2027-01-02 | 7c0ad79 | .planning/quick/270102-iey-deferred-phase-13-low-severity-security-follow-ups |
 
 ## Deferred Items
 
