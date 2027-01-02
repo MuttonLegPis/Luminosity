@@ -322,6 +322,16 @@
           }
           N.invoice.id = cleanId;
           btn.disabled = true;
+          if (btn.classList) btn.classList.add('is-loading');
+          if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-busy', 'true');
+          const progressBar = document.getElementById('invoiceProgressBar');
+          if (progressBar) {
+            if (progressBar.classList) progressBar.classList.add('is-active');
+            if (typeof progressBar.setAttribute === 'function') progressBar.setAttribute('aria-hidden', 'false');
+          }
+          if (document.body && typeof document.body.setAttribute === 'function') {
+            document.body.setAttribute('aria-busy', 'true');
+          }
           try {
             const status = await N.saveCurrentInvoiceToHistory();
             const newId = String(N.invoice.id || '').trim();
@@ -344,6 +354,15 @@
             showInvoiceNotice('Invoice could not be saved. Your draft is still on this device only if local storage is available — retry before closing.', 'error');
           } finally {
             btn.disabled = false;
+            if (btn.classList) btn.classList.remove('is-loading');
+            if (typeof btn.removeAttribute === 'function') btn.removeAttribute('aria-busy');
+            if (progressBar) {
+              if (progressBar.classList) progressBar.classList.remove('is-active');
+              if (typeof progressBar.setAttribute === 'function') progressBar.setAttribute('aria-hidden', 'true');
+            }
+            if (document.body && typeof document.body.removeAttribute === 'function') {
+              document.body.removeAttribute('aria-busy');
+            }
           }
         });
         bindClick('btnResetForm', N.startNewInvoice);

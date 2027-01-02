@@ -17,9 +17,19 @@
         if (isExportingPdf) return;
         isExportingPdf = true;
         const previousText = btnEl ? btnEl.textContent : '';
+        const progressBar = document.getElementById('invoiceProgressBar');
         if (btnEl) {
           btnEl.textContent = 'Generating...';
           btnEl.style.pointerEvents = 'none';
+          if (btnEl.classList) btnEl.classList.add('is-loading');
+          if (typeof btnEl.setAttribute === 'function') btnEl.setAttribute('aria-busy', 'true');
+        }
+        if (progressBar) {
+          if (progressBar.classList) progressBar.classList.add('is-active');
+          if (typeof progressBar.setAttribute === 'function') progressBar.setAttribute('aria-hidden', 'false');
+        }
+        if (document.body && typeof document.body.setAttribute === 'function') {
+          document.body.setAttribute('aria-busy', 'true');
         }
         const previous = N.invoice;
         const isSame = targetInvoice === N.invoice;
@@ -82,6 +92,7 @@
                            element.classList?.contains('left-edge-strip') ||
                            element.classList?.contains('stage-toolbar') ||
                            element.classList?.contains('invoice-toast') ||
+                           element.classList?.contains('loading-progress-bar') ||
                            element.classList?.contains('sidebar');
                   }
                 },
@@ -134,6 +145,15 @@
           if (btnEl) {
             btnEl.textContent = previousText;
             btnEl.style.pointerEvents = '';
+            if (btnEl.classList) btnEl.classList.remove('is-loading');
+            if (typeof btnEl.removeAttribute === 'function') btnEl.removeAttribute('aria-busy');
+          }
+          if (progressBar) {
+            if (progressBar.classList) progressBar.classList.remove('is-active');
+            if (typeof progressBar.setAttribute === 'function') progressBar.setAttribute('aria-hidden', 'true');
+          }
+          if (document.body && typeof document.body.removeAttribute === 'function') {
+            document.body.removeAttribute('aria-busy');
           }
           isExportingPdf = false;
         }

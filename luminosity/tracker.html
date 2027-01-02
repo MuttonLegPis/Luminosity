@@ -22,6 +22,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Outfit:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700&family=Urbanist:ital,wght@0,300..900;1,300..900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/luminosity/styles/tracker.css">
+<link rel="stylesheet" href="/luminosity/styles/loading.css">
 <style>
   .push-device-section {
     padding: 12px;
@@ -214,7 +215,9 @@
 <script src="/luminosity/scripts/core/db/kv.js"></script>
 <script src="/luminosity/scripts/core/db.js"></script>
 </head>
-<body class="page-tracker">  <!-- HEADER -->
+<body class="page-tracker">
+  <div class="loading-progress-bar" id="trackerProgressBar" role="progressbar" aria-label="Loading" aria-hidden="true"></div>
+  <!-- HEADER -->
   <header class="header">
     <div class="header-inner">
       <div class="brand">

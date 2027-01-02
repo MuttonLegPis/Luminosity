@@ -1,0 +1,244 @@
+/* =========================================================================
+   LUMINOSITY — SHARED CSS-ONLY LOADING PRIMITIVES
+   Surface-aware shimmer skeletons, slim top progress bar, button spinners,
+   and prefers-reduced-motion static fallbacks. Zero JS, zero external URLs.
+   ========================================================================= */
+
+:root {
+  --loading-track: rgba(255, 255, 255, 0.08);
+  --loading-accent: var(--accent, #d9a463);
+  --loading-skeleton-base: rgba(255, 255, 255, 0.06);
+  --loading-skeleton-shimmer: rgba(217, 164, 99, 0.14);
+  --loading-skeleton-border: rgba(221, 215, 201, 0.12);
+  --loading-spinner-track: rgba(245, 242, 235, 0.25);
+  --loading-spinner-head: #f5f2eb;
+  --loading-spinner-ink: #12100e;
+}
+
+.loading-surface-light,
+.sheet,
+.paper {
+  --loading-track: rgba(28, 28, 28, 0.08);
+  --loading-skeleton-base: rgba(28, 28, 28, 0.06);
+  --loading-skeleton-shimmer: rgba(28, 28, 28, 0.12);
+  --loading-skeleton-border: rgba(28, 28, 28, 0.12);
+  --loading-spinner-track: rgba(28, 28, 28, 0.22);
+  --loading-spinner-head: #1c1c1c;
+}
+
+/* ---- SHIMMER SKELETON PRIMITIVES ---- */
+
+.skeleton {
+  position: relative;
+  display: block;
+  background-color: var(--loading-skeleton-base);
+  border-radius: 6px;
+  pointer-events: none;
+  user-select: none;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--loading-skeleton-shimmer) 50%,
+    transparent 100%
+  );
+  animation: luminShimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes luminShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-line {
+  height: 12px;
+  width: 100%;
+  border-radius: 4px;
+}
+
+.skeleton-line--sm {
+  height: 10px;
+  width: 42%;
+}
+
+.skeleton-line--md {
+  height: 12px;
+  width: 68%;
+}
+
+.skeleton-line--lg {
+  height: 16px;
+  width: 88%;
+}
+
+.skeleton-row td {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--loading-skeleton-border);
+  pointer-events: none;
+}
+
+.skeleton-row .skeleton-cell {
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+}
+
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--loading-skeleton-border);
+  background-color: var(--loading-skeleton-base);
+  pointer-events: none;
+  user-select: none;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+/* ---- SLIM TOP PROGRESS BAR ---- */
+
+.loading-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 300;
+  background-color: var(--loading-track);
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity 0.18s ease;
+}
+
+.loading-progress-bar.is-active,
+body[aria-busy="true"] .loading-progress-bar {
+  opacity: 1;
+}
+
+.loading-progress-bar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 38%;
+  background-color: var(--loading-accent);
+  transform: translateX(-100%);
+  animation: none;
+}
+
+.loading-progress-bar.is-active::after,
+body[aria-busy="true"] .loading-progress-bar::after {
+  animation: luminProgress 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes luminProgress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(365%);
+  }
+}
+
+/* ---- BUTTON LOADING SPINNERS ---- */
+
+.btn.is-loading,
+.portal-btn.is-loading {
+  position: relative;
+  color: transparent !important;
+  pointer-events: none;
+  cursor: progress;
+}
+
+.btn.is-loading > *,
+.portal-btn.is-loading > * {
+  opacity: 0;
+}
+
+.btn.is-loading::after,
+.portal-btn.is-loading::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  margin-left: -8px;
+  border-radius: 50%;
+  border: 2px solid var(--loading-spinner-track);
+  border-top-color: var(--loading-spinner-head);
+  animation: luminSpin 0.7s linear infinite;
+  pointer-events: none;
+}
+
+.btn-primary.is-loading::after,
+.portal-btn.is-loading::after {
+  border-color: rgba(18, 16, 14, 0.24);
+  border-top-color: var(--loading-spinner-ink);
+}
+
+@keyframes luminSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- REDUCED MOTION STATIC FALLBACKS ---- */
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    border: 1px solid var(--loading-skeleton-border);
+  }
+
+  .skeleton::after {
+    animation: none;
+    transform: none;
+    background: none;
+  }
+
+  .loading-progress-bar {
+    transition: none;
+  }
+
+  .loading-progress-bar::after,
+  .loading-progress-bar.is-active::after,
+  body[aria-busy="true"] .loading-progress-bar::after {
+    animation: none;
+    transform: none;
+    width: 100%;
+    opacity: 0;
+  }
+
+  .loading-progress-bar.is-active::after,
+  body[aria-busy="true"] .loading-progress-bar::after {
+    opacity: 0.65;
+  }
+
+  .btn.is-loading,
+  .portal-btn.is-loading {
+    opacity: 0.78;
+  }
+
+  .btn.is-loading::after,
+  .portal-btn.is-loading::after {
+    animation: none;
+    border-style: dotted;
+  }
+}

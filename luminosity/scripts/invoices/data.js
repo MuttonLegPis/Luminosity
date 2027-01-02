@@ -334,9 +334,33 @@
       }
 
       async function renderDatabaseView() {
-        const index = await getHistoryIndex();
-        const filtered = filterAndSortIndex(index);
         const tbody = document.getElementById('dbTableBody');
+        if (tbody) {
+          tbody.innerHTML = Array.from({ length: 4 }, () =>
+            '<tr class="skeleton-row" aria-hidden="true">' +
+              '<td><span class="skeleton skeleton-line skeleton-line--sm"></span></td>' +
+              '<td><span class="skeleton skeleton-line skeleton-line--md"></span></td>' +
+              '<td><span class="skeleton skeleton-line skeleton-line--lg"></span></td>' +
+              '<td><span class="skeleton skeleton-line skeleton-line--md"></span></td>' +
+              '<td class="num-col"><span class="skeleton skeleton-line skeleton-line--sm"></span></td>' +
+              '<td><span class="skeleton skeleton-line skeleton-line--md"></span></td>' +
+            '</tr>'
+          ).join('');
+        }
+
+        let index = [];
+        try {
+          index = await getHistoryIndex();
+          if (!Array.isArray(index)) index = [];
+        } catch (err) {
+          if (tbody) {
+            tbody.innerHTML = '<tr><td colspan="6" class="db-empty">Unable to load saved invoices right now.</td></tr>';
+          }
+          const summaryEl = document.getElementById('dbSummary');
+          if (summaryEl) summaryEl.textContent = '0 invoices · ' + N.formatCurrency(0) + ' total';
+          return;
+        }
+        const filtered = filterAndSortIndex(index);
 
         const mobile = typeof N.isMobile === 'function' && N.isMobile();
 

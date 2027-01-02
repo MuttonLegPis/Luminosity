@@ -82,9 +82,43 @@
     });
   }
 
+  function setTrackerLoading(active) {
+    const bar = document.getElementById('trackerProgressBar');
+    if (bar) {
+      if (bar.classList) bar.classList.toggle('is-active', Boolean(active));
+      if (typeof bar.setAttribute === 'function') {
+        bar.setAttribute('aria-hidden', active ? 'false' : 'true');
+      }
+    }
+    if (document.body) {
+      if (active && typeof document.body.setAttribute === 'function') {
+        document.body.setAttribute('aria-busy', 'true');
+      } else if (!active && typeof document.body.removeAttribute === 'function') {
+        document.body.removeAttribute('aria-busy');
+      }
+    }
+  }
+
+  function renderTrackerTableSkeletons() {
+    const tbody = document.getElementById('tableBody');
+    if (!tbody || tbody.children.length > 0) return;
+    tbody.innerHTML = Array.from({ length: 5 }, () =>
+      '<tr class="skeleton-row" aria-hidden="true">' +
+        '<td><span class="skeleton skeleton-line skeleton-line--lg"></span></td>' +
+        '<td><span class="skeleton skeleton-line skeleton-line--md"></span></td>' +
+        '<td><span class="skeleton skeleton-line skeleton-line--sm"></span></td>' +
+        '<td><span class="skeleton skeleton-line skeleton-line--sm"></span></td>' +
+        '<td><span class="skeleton skeleton-line skeleton-line--sm"></span></td>' +
+        '<td><span class="skeleton skeleton-line skeleton-line--md"></span></td>' +
+      '</tr>'
+    ).join('');
+  }
+
   // ---- FORM SUBMIT ----
   dom.projectForm.addEventListener('submit', async function (e) {
     e.preventDefault();
+    const saveBtn = document.getElementById('modalSaveBtn');
+    if (saveBtn && saveBtn.disabled) return;
     const title = dom.titleInput.value.trim();
     if (!title) { showToast('Project title / client is required', 'error'); return; }
     const clientId = dom.projectClientSelect ? dom.projectClientSelect.value : '';
@@ -139,10 +173,25 @@
       showToast('New project created successfully', 'success');
     }
     let saveOk = false;
-    if (savedProject) {
-      saveOk = await saveProject(savedProject);
-    } else {
-      saveOk = await saveProjects();
+    if (saveBtn) {
+      saveBtn.disabled = true;
+      if (saveBtn.classList) saveBtn.classList.add('is-loading');
+      if (typeof saveBtn.setAttribute === 'function') saveBtn.setAttribute('aria-busy', 'true');
+    }
+    setTrackerLoading(true);
+    try {
+      if (savedProject) {
+        saveOk = await saveProject(savedProject);
+      } else {
+        saveOk = await saveProjects();
+      }
+    } finally {
+      setTrackerLoading(false);
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        if (saveBtn.classList) saveBtn.classList.remove('is-loading');
+        if (typeof saveBtn.removeAttribute === 'function') saveBtn.removeAttribute('aria-busy');
+      }
     }
     if (saveOk !== false && window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
       window.LuminosityAudio.play('save');
@@ -949,6 +998,7 @@
     }
 
     // 1. Instant optimistic render from canonical cache if available so UI appears immediately
+    let hasOptimisticData = false;
     try {
       if (typeof T.migrateLegacyLocalProjects === 'function') {
         T.migrateLegacyLocalProjects();
@@ -959,7 +1009,6 @@
       const clientsLsKey = (auth && typeof auth.getUserStorageKey === 'function')
         ? auth.getUserStorageKey('clients-data')
         : 'clients-data';
-      let hasOptimisticData = false;
       const cached = projectsLsKey ? localStorage.getItem(projectsLsKey) : null;
       if (cached) {
         const parsed = JSON.parse(cached);
@@ -995,14 +1044,22 @@
     }
 
     // 3. Automatically fetch fresh database from Supabase and re-render
-    await Promise.all([
-      loadProjects(),
-      loadClients(),
-      typeof loadReminderPrefs === 'function' ? loadReminderPrefs() : Promise.resolve(),
-      (window.LuminosityAudio && typeof window.LuminosityAudio.syncFromCloud === 'function')
-        ? window.LuminosityAudio.syncFromCloud()
-        : Promise.resolve()
-    ]);
+    if (!hasOptimisticData) {
+      renderTrackerTableSkeletons();
+    }
+    setTrackerLoading(true);
+    try {
+      await Promise.all([
+        loadProjects(),
+        loadClients(),
+        typeof loadReminderPrefs === 'function' ? loadReminderPrefs() : Promise.resolve(),
+        (window.LuminosityAudio && typeof window.LuminosityAudio.syncFromCloud === 'function')
+          ? window.LuminosityAudio.syncFromCloud()
+          : Promise.resolve()
+      ]);
+    } finally {
+      setTrackerLoading(false);
+    }
     renderAll();
 
     trackerProjectsLoaded = true;
@@ -1041,11 +1098,16 @@
     const now = Date.now();
     if (now - lastFocusSyncAt < FOCUS_SYNC_COOLDOWN_MS) return;
     lastFocusSyncAt = now;
-    await Promise.all([
-      loadProjects(),
-      loadClients(),
-      typeof loadReminderPrefs === 'function' ? loadReminderPrefs() : Promise.resolve()
-    ]);
+    setTrackerLoading(true);
+    try {
+      await Promise.all([
+        loadProjects(),
+        loadClients(),
+        typeof loadReminderPrefs === 'function' ? loadReminderPrefs() : Promise.resolve()
+      ]);
+    } finally {
+      setTrackerLoading(false);
+    }
     renderAll();
   });
 })(window);
