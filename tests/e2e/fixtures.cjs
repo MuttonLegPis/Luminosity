@@ -5,7 +5,29 @@ const { test: base, expect } = require('@playwright/test');
 const { installE2EMocks, buildMockSession, MOCK_USER } = require('./mocks.cjs');
 
 const CSP_ERROR_RE = /Content Security Policy|Refused to/i;
+const EXPECTED_401_RE = /status of 401\b/i;
 const installedContexts = new WeakMap();
+const expected401ByPage = new WeakMap();
+
+function allowExpected401(page, urlPathSubstring) {
+  let set = expected401ByPage.get(page);
+  if (!set) {
+    set = new Set();
+    expected401ByPage.set(page, set);
+  }
+  set.add(urlPathSubstring);
+}
+
+function isAllowedExpected401(page, text, locationUrl) {
+  if (!EXPECTED_401_RE.test(text)) return false;
+  const set = expected401ByPage.get(page);
+  if (!set || set.size === 0) return false;
+  const loc = String(locationUrl || '');
+  for (const sub of set) {
+    if (loc.includes(sub)) return true;
+  }
+  return false;
+}
 
 async function ensureMocks(context) {
   if (!installedContexts.has(context)) {
@@ -54,7 +76,11 @@ const test = base.extend({
 
     page.on('console', (msg) => {
       if (msg.type() === 'error') {
-        consoleErrors.push(msg.text());
+        const text = msg.text();
+        const locUrl = msg.location ? msg.location().url : '';
+        if (!isAllowedExpected401(page, text, locUrl)) {
+          consoleErrors.push(text);
+        }
       }
     });
 
@@ -98,6 +124,7 @@ module.exports = {
   test,
   expect,
   seedAuthenticatedSession,
+  allowExpected401,
   buildMockSession,
   MOCK_USER
 };

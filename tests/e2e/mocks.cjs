@@ -20,13 +20,30 @@ const CORS_HEADERS = {
   'Access-Control-Expose-Headers': 'Content-Range'
 };
 
+function toBase64UrlJson(obj) {
+  return Buffer.from(JSON.stringify(obj), 'utf8').toString('base64url');
+}
+
+function buildMockJwt(user, expiresAt) {
+  const header = toBase64UrlJson({ alg: 'HS256', typ: 'JWT' });
+  const payload = toBase64UrlJson({
+    sub: user.id,
+    email: user.email,
+    aud: 'authenticated',
+    role: 'authenticated',
+    iat: expiresAt - 3600,
+    exp: expiresAt
+  });
+  return `${header}.${payload}.e2e-mock-signature`;
+}
+
 function buildMockSession(options) {
   const opts = options || {};
   const user = opts.user ? { ...MOCK_USER, ...opts.user } : { ...MOCK_USER };
   const expiresIn = typeof opts.expiresIn === 'number' ? opts.expiresIn : 3600;
   const expiresAt = Math.floor(Date.now() / 1000) + expiresIn;
   return {
-    access_token: 'e2e-mock-access-token',
+    access_token: buildMockJwt(user, expiresAt),
     refresh_token: 'e2e-mock-refresh-token',
     expires_in: expiresIn,
     expires_at: expiresAt,
