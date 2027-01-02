@@ -1,4 +1,4 @@
-# Luminosity — Studio Project Log & Financial Suite (v0.1.2)
+# Luminosity — Studio Project Log & Financial Suite (v0.1.5-alpha)
 
 Luminosity is a studio operations suite for **Luminav Films**: a project and financial ledger tracker, an A4 PDF invoice generator, Web Push reminders, and an admin-provisioned multi-user login. It is a static, zero-build front end served by Vercel, with serverless functions in `api/` and Supabase PostgreSQL for storage.
 
@@ -21,10 +21,10 @@ Luminosity is a studio operations suite for **Luminav Films**: a project and fin
 index.html            Root landing page
 admin.html            Admin user-provisioning console
 api/
-  admin/              users.js (admin provisioning)
+  admin/              session.js, users.js (admin auth & provisioning)
   auth/               login.js, logout.js, session.js
   push/               dispatch.js, preferences.js, subscriptions.js, test.js
-  _lib/               auth.js, push.js, push-dispatch.js
+  _lib/               admin-session.js, auth.js, lockout.js, push.js, push-dispatch.js
   config.js           Public Supabase config endpoint
 luminosity/
   index.html          Portal login
@@ -42,9 +42,10 @@ package.json
 
 ## Multi-User Auth & RLS
 
-- Accounts are **provisioned by an admin only**. The `/admin` console calls `api/admin/users.js`, which is guarded by `ADMIN_SECRET_KEY` and uses the Supabase service role to create users.
-- Users sign in through `api/auth/login.js`. `api/auth/session.js` validates the session and `api/auth/logout.js` ends it.
+- Accounts are **provisioned by an admin only**. The `/admin` console signs in via `api/admin/session.js` (an `HttpOnly; SameSite=Strict` cookie derived from `ADMIN_SECRET_KEY`) and manages users — including password resets via the Supabase Auth Admin API — through `api/admin/users.js`.
+- Users sign in through `api/auth/login.js` with Supabase-backed failed-attempt lockout (`api/_lib/lockout.js`). `api/auth/session.js` validates the session and `api/auth/logout.js` ends it.
 - Every row carries a `user_id`. Supabase Row Level Security (RLS) policies in `database/schema.sql` restrict each user to their own projects, clients and invoices, so anonymous database access is closed.
+- The front end enforces strict `script-src 'self'` CSP with self-hosted vendor libraries under `luminosity/scripts/vendor/`, zero inline scripts, responsive `<= 768px` mobile layouts, and CSS-only loading states (`luminosity/styles/loading.css`).
 
 ## Web Push & Vercel Cron
 
