@@ -43,6 +43,9 @@ function deriveSigningKey(adminSecretKey) {
   );
 }
 
+// Admin sessions are intentionally stateless: jti is a unique identifier reserved for
+// future logging/revocation. Logout only clears the client cookie (Max-Age=0), so any
+// copied token remains valid until its 30-minute exp TTL or ADMIN_SECRET_KEY rotation.
 function createAdminToken(adminSecretKey, options) {
   const opts = options || {};
   const nowSec = typeof opts.nowSec === 'number' && Number.isFinite(opts.nowSec)

@@ -3,57 +3,59 @@
 
   // ---- 1. AMBIENT BACKGROUND PARTICLES CANVAS ----
   const bgCanvas = document.getElementById('bgCanvas');
-  const ctx = bgCanvas.getContext('2d');
+  const ctx = bgCanvas && typeof bgCanvas.getContext === 'function' ? bgCanvas.getContext('2d') : null;
   let width, height;
   let particles = [];
   let particleSpeedMultiplier = 1;
 
-  function resizeCanvas() {
-    width = bgCanvas.width = window.innerWidth;
-    height = bgCanvas.height = window.innerHeight;
-  }
-  window.addEventListener('resize', resizeCanvas);
-  resizeCanvas();
+  if (bgCanvas && ctx) {
+    function resizeCanvas() {
+      width = bgCanvas.width = window.innerWidth;
+      height = bgCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
 
-  class DustParticle {
-    constructor() { this.reset(); }
-    reset() {
-      this.x = Math.random() * width;
-      this.y = Math.random() * height;
-      this.size = Math.random() * 2 + 0.5;
-      this.vx = (Math.random() - 0.5) * 0.4;
-      this.vy = (Math.random() - 0.5) * 0.4;
-      this.alpha = Math.random() * 0.6 + 0.2;
-      this.alphaChange = (Math.random() * 0.01 + 0.005) * (Math.random() > 0.5 ? 1 : -1);
+    class DustParticle {
+      constructor() { this.reset(); }
+      reset() {
+        this.x = Math.random() * width;
+        this.y = Math.random() * height;
+        this.size = Math.random() * 2 + 0.5;
+        this.vx = (Math.random() - 0.5) * 0.4;
+        this.vy = (Math.random() - 0.5) * 0.4;
+        this.alpha = Math.random() * 0.6 + 0.2;
+        this.alphaChange = (Math.random() * 0.01 + 0.005) * (Math.random() > 0.5 ? 1 : -1);
+      }
+      update() {
+        this.x += this.vx * particleSpeedMultiplier;
+        this.y += this.vy * particleSpeedMultiplier;
+        this.alpha += this.alphaChange;
+        if (this.alpha <= 0.1 || this.alpha >= 0.8) this.alphaChange *= -1;
+        if (this.x < 0 || this.x > width || this.y < 0 || this.y > height) this.reset();
+      }
+      draw() {
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(217, 164, 99, ${this.alpha})`;
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = 'rgba(217, 164, 99, 0.4)';
+        ctx.fill();
+      }
     }
-    update() {
-      this.x += this.vx * particleSpeedMultiplier;
-      this.y += this.vy * particleSpeedMultiplier;
-      this.alpha += this.alphaChange;
-      if (this.alpha <= 0.1 || this.alpha >= 0.8) this.alphaChange *= -1;
-      if (this.x < 0 || this.x > width || this.y < 0 || this.y > height) this.reset();
-    }
-    draw() {
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(217, 164, 99, ${this.alpha})`;
-      ctx.shadowBlur = 8;
-      ctx.shadowColor = 'rgba(217, 164, 99, 0.4)';
-      ctx.fill();
-    }
-  }
 
-  for (let i = 0; i < 65; i++) particles.push(new DustParticle());
+    for (let i = 0; i < 65; i++) particles.push(new DustParticle());
 
-  function animateAmbient() {
-    ctx.clearRect(0, 0, width, height);
-    for (let p of particles) {
-      p.update();
-      p.draw();
+    function animateAmbient() {
+      ctx.clearRect(0, 0, width, height);
+      for (let p of particles) {
+        p.update();
+        p.draw();
+      }
+      requestAnimationFrame(animateAmbient);
     }
-    requestAnimationFrame(animateAmbient);
+    animateAmbient();
   }
-  animateAmbient();
 
   // ---- 2. CINEMATIC LUXURY SHUTTER REVEAL ENGINE ----
   let isNavigating = false;

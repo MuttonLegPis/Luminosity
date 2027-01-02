@@ -12,6 +12,8 @@ module.exports = async function handler(req, res) {
   const method = String((req && req.method) || '').toUpperCase();
 
   if (method === 'DELETE') {
+    // Stateless cookie clear only; does not revoke the signed token server-side
+    // before its 30-minute TTL expires (unless ADMIN_SECRET_KEY is rotated).
     res.setHeader('Set-Cookie', adminSession.buildClearCookieHeader(req));
     return res.status(200).json({ authenticated: false });
   }

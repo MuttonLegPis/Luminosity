@@ -1,48 +1,11 @@
 // Vercel Serverless Function: Server-side Studio User ID + Password authentication
 'use strict';
 
+const { readJsonBody, parseJsonSafe, serviceHeaders } = require('../_lib/auth');
 const lockout = require('../_lib/lockout');
 
 const STUDIO_ID_RE = /^[a-z0-9][a-z0-9_-]{1,31}$/;
 const INTERNAL_EMAIL_DOMAIN = 'users.luminosity.internal';
-
-async function readJsonBody(req) {
-  if (req && req.body !== undefined && req.body !== null) {
-    if (typeof req.body === 'object') return req.body;
-    if (typeof req.body === 'string') {
-      try {
-        return JSON.parse(req.body);
-      } catch (_) {
-        return null;
-      }
-    }
-  }
-
-  if (!req || typeof req.on !== 'function') {
-    return {};
-  }
-
-  return new Promise(function (resolve) {
-    let raw = '';
-    req.on('data', function (chunk) {
-      raw += chunk;
-      if (raw.length > 65536) {
-        resolve(null);
-      }
-    });
-    req.on('end', function () {
-      if (!raw) return resolve({});
-      try {
-        resolve(JSON.parse(raw));
-      } catch (_) {
-        resolve(null);
-      }
-    });
-    req.on('error', function () {
-      resolve(null);
-    });
-  });
-}
 
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -103,12 +66,7 @@ module.exports = async function handler(req, res) {
       })
     });
 
-    let authData = null;
-    try {
-      authData = await authRes.json();
-    } catch (_) {
-      authData = null;
-    }
+    const authData = await parseJsonSafe(authRes);
 
     if (!authRes.ok) {
       if (authRes.status === 400 || authRes.status === 401) {
@@ -142,15 +100,12 @@ module.exports = async function handler(req, res) {
           `${supabaseUrl}/rest/v1/studio_profiles?user_id=eq.${encodeURIComponent(userId)}&select=studio_user_id,display_name,is_active&limit=1`,
           {
             method: 'GET',
-            headers: {
-              apikey: serviceRoleKey,
-              Authorization: `Bearer ${serviceRoleKey}`
-            }
+            headers: serviceHeaders(serviceRoleKey)
           }
         );
 
         if (profileRes.ok) {
-          const rows = await profileRes.json();
+          const rows = await parseJsonSafe(profileRes);
           if (Array.isArray(rows) && rows.length > 0) {
             if (rows[0].is_active === false) {
               return res.status(403).json({

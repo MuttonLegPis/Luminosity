@@ -734,6 +734,40 @@ test('SECR-03: lockout IP extraction, lock key normalization, and error formatti
     '203.0.113.5'
   );
 
+  // Buckets non-IPv4-mapped IPv6 addresses to their canonical /64 prefix
+  const v6a = lockout.getClientIp({
+    headers: { 'x-vercel-forwarded-for': '2001:0db8:0000:0001::1' }
+  });
+  const v6b = lockout.getClientIp({
+    headers: { 'x-vercel-forwarded-for': '2001:db8:0:1:ffff::99' }
+  });
+  assert.equal(v6a, '2001:db8:0:1::/64');
+  assert.equal(v6b, '2001:db8:0:1::/64');
+  assert.equal(
+    lockout.buildLockKey('login', 'maya', {
+      headers: { 'x-vercel-forwarded-for': '2001:0db8:0000:0001::1' }
+    }),
+    'login:maya:2001:db8:0:1::/64'
+  );
+  assert.equal(
+    lockout.buildLockKey('login', 'maya', {
+      headers: { 'x-vercel-forwarded-for': '2001:db8:0:1:ffff::99' }
+    }),
+    'login:maya:2001:db8:0:1::/64'
+  );
+  assert.equal(
+    lockout.getClientIp({
+      headers: { 'x-vercel-forwarded-for': '::1' }
+    }),
+    '0:0:0:0::/64'
+  );
+  assert.equal(
+    lockout.getClientIp({
+      headers: { 'x-vercel-forwarded-for': '2001:db8:0:2::1' }
+    }),
+    '2001:db8:0:2::/64'
+  );
+
   // Falls back to socket.remoteAddress, then 'unknown'
   assert.equal(lockout.getClientIp({ socket: { remoteAddress: '::ffff:127.0.0.1' } }), '127.0.0.1');
   assert.equal(lockout.getClientIp({}), 'unknown');
@@ -852,4 +886,19 @@ test('SECR-03: database/schema.sql Section 11 locks auth_lockouts and record_aut
   assert.match(sql, /revoke all on function public\.prune_stale_auth_lockouts\(integer\) from anon, public, authenticated;/i);
   assert.match(sql, /grant execute on function public\.prune_stale_auth_lockouts\(integer\) to service_role;/i);
   assert.match(sql, /create index if not exists idx_auth_lockouts_updated_at/i);
+});
+
+test('IN-03: login rejects oversized (>64 KB) string JSON body with 400 and no upstream fetch', async (t) => {
+  const applyEnv = makeEnvManager(t);
+  const spy = createFetchSpy();
+  stubFetch(t, spy);
+  applyEnv(loginEnv({ SUPABASE_SERVICE_ROLE_KEY: FAKE_SERVICE_ROLE_KEY }));
+
+  const oversized = JSON.stringify({ userId: 'maya', password: 'x'.repeat(66000) });
+  const res = createMockRes();
+  await loginHandler(postReq(oversized), res);
+
+  assert.equal(res._status, 400);
+  assert.equal(res._body.error, 'Invalid JSON request body.');
+  assert.equal(spy.calls.length, 0);
 });

@@ -843,3 +843,23 @@ test('a throwing fetch becomes 502 on every method path', async (t) => {
   assert.equal(res._body.error, upstreamError);
   assertNoStore(res);
 });
+
+test('IN-03: POST /api/admin/users rejects oversized (>64 KB) string JSON body with 400 and no upstream fetch', async (t) => {
+  const applyEnv = makeEnvManager(t);
+  const spy = createFetchSpy();
+  stubFetch(t, spy);
+  applyEnv(usersEnv());
+
+  const oversized = JSON.stringify({
+    studioUserId: 'maya',
+    displayName: 'Maya',
+    password: 'x'.repeat(66000)
+  });
+  const res = createMockRes();
+  await usersHandler(adminReq('POST', { body: oversized }), res);
+
+  assert.equal(res._status, 400);
+  assert.equal(res._body.error, 'Invalid JSON request body.');
+  assert.equal(spy.calls.length, 0);
+  assertNoStore(res);
+});

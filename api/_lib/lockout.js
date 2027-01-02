@@ -20,6 +20,34 @@ function getHeaderCaseInsensitive(headers, targetName) {
   return '';
 }
 
+function bucketIpv6To64(ip) {
+  const withoutZone = ip.split('%')[0];
+  const halves = withoutZone.split('::');
+  if (halves.length > 2) return ip.slice(0, 64);
+
+  let groups;
+  if (halves.length === 2) {
+    const left = halves[0] ? halves[0].split(':') : [];
+    const right = halves[1] ? halves[1].split(':') : [];
+    const missing = 8 - (left.length + right.length);
+    if (missing < 0) return ip.slice(0, 64);
+    groups = left.concat(new Array(missing).fill('0'), right);
+  } else {
+    groups = withoutZone.split(':');
+  }
+
+  if (groups.length !== 8) return ip.slice(0, 64);
+  for (let i = 0; i < groups.length; i += 1) {
+    if (!/^[0-9a-f]{1,4}$/.test(groups[i])) return ip.slice(0, 64);
+  }
+
+  const prefix = groups
+    .slice(0, 4)
+    .map(function (h) { return parseInt(h, 16).toString(16); })
+    .join(':');
+  return `${prefix}::/64`;
+}
+
 function getClientIp(req) {
   const headers = (req && req.headers) || {};
   const raw =
@@ -30,7 +58,9 @@ function getClientIp(req) {
     '';
   const first = String(raw).split(',')[0].trim().toLowerCase();
   const normalized = first.startsWith('::ffff:') ? first.slice(7) : first;
-  return (normalized || 'unknown').slice(0, 64);
+  if (!normalized) return 'unknown';
+  const bucketed = normalized.includes(':') ? bucketIpv6To64(normalized) : normalized;
+  return bucketed.slice(0, 64);
 }
 
 function buildLockKey(scope, identifier, req) {

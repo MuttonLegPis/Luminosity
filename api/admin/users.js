@@ -1,58 +1,13 @@
 // Vercel Serverless Function: Signed-session-cookie-gated Studio User Provisioning API
 'use strict';
 
+const { readJsonBody, parseJsonSafe, serviceHeaders } = require('../_lib/auth');
 const { verifyAdminSessionCookie } = require('../_lib/admin-session');
 
 const STUDIO_ID_RE = /^[a-z0-9][a-z0-9_-]{1,31}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INTERNAL_EMAIL_DOMAIN = 'users.luminosity.internal';
 const PASSWORD_MIN_LEN_ERROR = 'Password must be at least 8 characters. Enter a longer password and try again.';
-
-async function readJsonBody(req) {
-  if (req && req.body !== undefined && req.body !== null) {
-    if (typeof req.body === 'object') return req.body;
-    if (typeof req.body === 'string') {
-      try {
-        return JSON.parse(req.body);
-      } catch (_) {
-        return null;
-      }
-    }
-  }
-
-  if (!req || typeof req.on !== 'function') {
-    return {};
-  }
-
-  return new Promise(function (resolve) {
-    let raw = '';
-    req.on('data', function (chunk) {
-      raw += chunk;
-      if (raw.length > 65536) {
-        resolve(null);
-      }
-    });
-    req.on('end', function () {
-      if (!raw) return resolve({});
-      try {
-        resolve(JSON.parse(raw));
-      } catch (_) {
-        resolve(null);
-      }
-    });
-    req.on('error', function () {
-      resolve(null);
-    });
-  });
-}
-
-async function parseJsonSafe(response) {
-  try {
-    return await response.json();
-  } catch (_) {
-    return null;
-  }
-}
 
 function duplicateErrorMessage(studioUserId) {
   return `Studio User ID "${studioUserId}" is already provisioned. Choose a different handle or reset that user's password in the table below.`;
@@ -80,16 +35,6 @@ function mapProfileRow(row, fallback) {
     isActive: src.is_active !== undefined ? src.is_active !== false : (fb.isActive !== false),
     createdAt: src.created_at || fb.createdAt || ''
   };
-}
-
-function serviceHeaders(serviceRoleKey, extra) {
-  return Object.assign(
-    {
-      apikey: serviceRoleKey,
-      Authorization: `Bearer ${serviceRoleKey}`
-    },
-    extra || {}
-  );
 }
 
 async function handleGet(res, supabaseUrl, serviceRoleKey) {
