@@ -58,7 +58,7 @@ Archive: [v0.1.3-ROADMAP.md](milestones/v0.1.3-ROADMAP.md) · [v0.1.3-REQUIREMEN
 
 ### 🚧 v0.1.5-alpha Quick Wins, UX Polish & Safety Net
 
-- [ ] **Phase 15: Quick Wins & UX Polish** - Improved invoice autofill, admin password reset/change, and CSS-only loading states across the app
+- [x] **Phase 15: Quick Wins & UX Polish** (4/4 plans) — completed 2027-01-02 (pending UAT)
 - [ ] **Phase 16: Live Browser E2E Safety Net** - Playwright / browser E2E smoke tests covering login → tracker → client → invoice → PDF export
 
 ## Phase Details
@@ -104,5 +104,5 @@ Archive: [v0.1.3-ROADMAP.md](milestones/v0.1.3-ROADMAP.md) · [v0.1.3-REQUIREMEN
 | 12. Invoicing Fixes | v0.1.3 | 3/3 | Complete | 2026-12-30 |
 | 13. Security Hardening | v0.1.3 | 3/3 | Complete | 2026-12-30 |
 | 14. App-Like Mobile Redesign | v0.1.3 | 5/5 | Complete | 2026-12-30 |
-| 15. Quick Wins & UX Polish | v0.1.5-alpha | 0/? | Not started | — |
+| 15. Quick Wins & UX Polish | v0.1.5-alpha | 4/4 | Complete | 2027-01-02 |
 | 16. Live Browser E2E Safety Net | v0.1.5-alpha | 0/? | Not started | — |
