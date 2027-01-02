@@ -1,90 +1,105 @@
 ---
-last_mapped_commit: 08a23cf8f92dd44ab079713fb5b58a1f9c78a68b
-last_mapped_at: 2026-12-30
+last_mapped_commit: 825860afca705034dadd28e1e5fe6bafd2ed73c9
+last_mapped_at: 2027-01-02
 ---
+<!-- refreshed: 2027-01-02 -->
 # Technology Stack
 
-**Analysis Date:** 2026-12-30
+**Analysis Date:** 2027-01-02
 
 ## Languages
 
 **Primary:**
-- JavaScript (modern ES, no transpilation) — browser front end as IIFE modules under `luminosity/scripts/`, and CommonJS (`'use strict'`, `module.exports = function handler(req, res)`) Vercel serverless functions under `api/`
-- SQL (PostgreSQL / PLpgSQL) — idempotent schema, RLS policies, and transactional RPCs in `database/schema.sql`
+- JavaScript (modern ES, no transpilation) — browser front end organized as modular IIFEs under `luminosity/scripts/` (`core/`, `core/db/`, `portal/`, `tracker/`, `invoices/`, `admin/`, `push/`), and CommonJS (`'use strict'`, `module.exports = function handler(req, res)`) Vercel serverless functions under `api/`
+- SQL (PostgreSQL / PL/pgSQL) — idempotent schema, RLS policies, grants, Realtime publication, and transactional RPCs in `database/schema.sql`
 
 **Secondary:**
-- HTML5 + vanilla CSS — static pages (`index.html`, `admin.html`, `luminosity/index.html`, `luminosity/tracker.html`, `luminosity/invoices.html`) with styles in `luminosity/styles/`
-- JSON — test fixtures, backup snapshots in `backups/studio-backup-*.json`
+- HTML5 + vanilla CSS — static entry pages (`index.html`, `admin.html`, `luminosity/index.html`, `luminosity/tracker.html`, `luminosity/invoices.html`) with stylesheets in `luminosity/styles/` (`tracker.css`, `invoices.css`, `admin.css`, `mobile.css`)
+- JSON — deployment/manifest config (`vercel.json`, `luminosity/manifest.webmanifest`, `package.json`), backup snapshots in `backups/`
 - Markdown — `README.md`, GSD planning docs in `.planning/`
 
 ## Runtime
 
 **Environment:**
-- Node.js >= 22 (declared in `package.json` `engines`) for serverless functions and the test runner
-- Any evergreen browser for the front end (no framework, no build step)
+- Node.js `>=22` (declared in `package.json` `engines`) for Vercel serverless functions, `node:crypto` primitives (HKDF-SHA256, HMAC-SHA256, `timingSafeEqual`), and the native test runner
+- Any evergreen browser supporting ES6+, `fetch`, `localStorage`, `sessionStorage`, Service Worker, Push Manager, and Canvas/DOM APIs (no framework, no build step)
 
 **Package Manager:**
-- npm
+- npm (`package.json` version `0.1.2`, `"private": true`)
 - Lockfile: present (`package-lock.json`)
 
 ## Frameworks
 
 **Core:**
-- None — deliberately zero-build, zero-framework. The site is static HTML/CSS/JS served directly by Vercel (`vercel.json` sets no framework and no build command; `outputDirectory` is `.`)
-- Supabase JS client v2.120.1 loaded from CDN (`@supabase/supabase-js@2.120.1` UMD build, referenced with SRI in `luminosity/tracker.html` and `luminosity/invoices.html`) for PostgREST data access and Realtime sync
-- `web-push` ^3.6.7 — the ONLY npm dependency; VAPID-signed Web Push delivery in `api/_lib/push.js`
+- None — deliberately zero-build, zero-framework. Static HTML/CSS/JS is served directly by Vercel (`vercel.json` sets `"framework": null`, `"buildCommand": null`, `"outputDirectory": "."`)
+- Self-hosted Supabase JS client v2.120.1 (`luminosity/scripts/vendor/supabase.min.js`) — UMD bundle for PostgREST data access, RPC calls, and Realtime WebSocket sync
+- `web-push` `^3.6.7` — the ONLY npm dependency; VAPID-signed Web Push delivery in `api/_lib/push.js`
 
 **Testing:**
-- Node native test runner (`node --test`) with CommonJS `.test.cjs` files — no Jest/Vitest/Mocha
-- Suites: `tests/push/*.test.cjs` (Web Push logic) and `tests/site/*.test.cjs` (landing page and README accuracy), path helper `tests/_paths.cjs`
+- Node native test runner (`node --test`) with CommonJS `.test.cjs` files — no Jest, Vitest, or Mocha
+- npm test scripts in `package.json`:
+  - `test:push` (`tests/push/*.test.cjs`) — Web Push client, server, pipeline, dispatch, preferences, tray, SW, deep linking
+  - `test:site` (`tests/site/*.test.cjs`) — landing page, hygiene, mobile, README accuracy, script load order
+  - `test:core` (`tests/core/*.test.cjs`) — modular DB layer
+  - `test:invoices` (`tests/invoices/*.test.cjs`) — invoice engine
+  - `test:tracker` (`tests/tracker/*.test.cjs`) — tracker state, handoff, mobile
+  - `test:admin` (`tests/admin/*.test.cjs`) — admin console, session API, users API
+  - `test:auth` (`tests/auth/*.test.cjs`) — login, logout, session APIs
+- Shared test path helper: `tests/_paths.cjs`
 
 **Build/Dev:**
-- No build step. Local dev: `npm install` then `npx serve .` for static pages; `vercel dev` to exercise `api/` routes locally (per `README.md`)
+- No build step, bundler, transpiler, or linter configured
+- Local dev: `npm install` then `npx serve .` for static pages, or `vercel dev` to exercise `api/` serverless routes locally (per `README.md`)
 
 ## Key Dependencies
 
 **Critical:**
-- `web-push` ^3.6.7 — VAPID payload signing and delivery for daily reminder notifications (`api/_lib/push.js`, `api/_lib/push-dispatch.js`)
+- `web-push` `^3.6.7` — VAPID payload signing and push delivery for daily scheduled reminders and test notifications (`api/_lib/push.js`, `api/_lib/push-dispatch.js`)
 
-**Infrastructure (loaded via CDN, not npm):**
-- `@supabase/supabase-js@2.120.1` — browser Supabase client (data + realtime); pinned exact version with `integrity` SRI hash
-- `html2pdf.js` 0.10.1 — PDF invoice export; primary copy vendored at `luminosity/scripts/vendor/html2pdf.bundle.min.js`, with a cdnjs.cloudflare.com fallback loader in `luminosity/invoices.html`
-- Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`) — Plus Jakarta Sans, Outfit, Inter, Urbanist, JetBrains Mono
+**Vendored Browser Libraries (self-hosted, zero script CDNs):**
+- `@supabase/supabase-js` v2.120.1 UMD — vendored at `luminosity/scripts/vendor/supabase.min.js` (loaded locally in `luminosity/tracker.html` and `luminosity/invoices.html`; no jsDelivr CDN dependency)
+- `html2pdf.js` (`html2pdf.bundle.min.js`) — vendored at `luminosity/scripts/vendor/html2pdf.bundle.min.js` for client-side A4 PDF invoice export in `luminosity/scripts/invoices/export.js` (falls back to clean browser print on error; no cdnjs fallback loader)
+
+**External Assets (styles/fonts only):**
+- Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`) — `Plus Jakarta Sans`, `Outfit`, `Inter`, `Urbanist`, `JetBrains Mono`
+
+**Built-in Node.js APIs (serverless, `api/`):**
+- `node:crypto` — HKDF-SHA256 key derivation, HMAC-SHA256 signing/verification, random `jti` generation, and timing-safe SHA-256 secret comparisons (`api/_lib/admin-session.js`, `api/push/dispatch.js`)
+- Native `fetch` — server-side Supabase Auth (GoTrue) and PostgREST/RPC requests
 
 **Browser APIs (no library):**
-- Service Worker + Push Manager + Notification API — `luminosity/sw.js` (push receive, notificationclick routing, pushsubscriptionchange re-subscribe)
-- localStorage / sessionStorage — offline-first data cache with tombstone-safe reconciliation in `luminosity/scripts/core/db.js`; auth session in `luminosity/scripts/core/auth.js`
-- Native `fetch` — all server calls (`/api/*`) and Supabase REST calls
-- Web App Manifest — `luminosity/manifest.webmanifest` (PWA installability)
+- Service Worker + Push Manager + Notification API — push-only worker at `luminosity/sw.js` (scoped to `/luminosity/`; zero `fetch` listeners, zero Cache API caching, zero IndexedDB credential storage)
+- `localStorage` / `sessionStorage` — user-scoped offline-first cache (`luminosity:u:*`) with dirty flags and tombstone deletes in `luminosity/scripts/core/db/state.js`; JWT auth session in `luminosity/scripts/core/auth.js`
+- Web App Manifest — `luminosity/manifest.webmanifest` (PWA installability, `start_url` and `scope` under `/luminosity/`)
 
 ## Configuration
 
 **Environment:**
-- Server env vars read via `process.env` in `api/` only (never in browser code). Names observed in source:
-  - `SUPABASE_URL` (alias `NEXT_PUBLIC_SUPABASE_URL`) — `api/config.js`, `api/auth/*.js`, `api/admin/users.js`
-  - `SUPABASE_ANON_KEY` (alias `NEXT_PUBLIC_SUPABASE_ANON_KEY`) — same files
-  - `SUPABASE_SERVICE_ROLE_KEY` — server-only; `api/auth/login.js`, `api/auth/session.js`, `api/_lib/auth.js`, `api/admin/users.js`
-  - `ADMIN_SECRET_KEY` — `api/admin/users.js` (`x-admin-secret` header)
+- Server env vars read via `process.env` in `api/` only (never embedded in browser code):
+  - `SUPABASE_URL` (alias `NEXT_PUBLIC_SUPABASE_URL`) — `api/config.js`, `api/auth/*.js`, `api/admin/*.js`, `api/_lib/auth.js`
+  - `SUPABASE_ANON_KEY` (alias `NEXT_PUBLIC_SUPABASE_ANON_KEY`) — `api/config.js`, `api/auth/*.js`
+  - `SUPABASE_SERVICE_ROLE_KEY` — server-only; `api/auth/login.js`, `api/auth/session.js`, `api/admin/session.js`, `api/admin/users.js`, `api/_lib/auth.js`, `api/_lib/lockout.js`, `api/push/dispatch.js`
+  - `ADMIN_SECRET_KEY` — `api/admin/session.js`, `api/admin/users.js` (verified timing-safely and used via HKDF-SHA256 to derive the `HttpOnly` admin session cookie signing key)
   - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` — `api/_lib/push.js`
-  - `CRON_SECRET` — `api/push/dispatch.js` (timing-safe Bearer check)
-- Local `.env` and `.env.local` files exist at repo root (environment configuration only — contents never inspected); a stray `env variables.txt` also exists and should be treated as sensitive
-- Public client config (Supabase URL/anon key, VAPID public key) is served to the browser at runtime by `api/config.js`
+  - `CRON_SECRET` — `api/push/dispatch.js` (timing-safe SHA-256 Bearer check)
+- Local `.env` and `.env.local` files exist at repo root (existence noted only — contents never read)
+- Public runtime config (`supabaseUrl`, `supabaseAnonKey`, `vapidPublicKey`, `pushConfigured`) is served to the browser by `GET /api/config` (`api/config.js`)
 
-**Build:**
-- `vercel.json` — routing, redirects (`/tracker`, `/invoices`), external `/special` rewrite, security headers (CSP allowing cdn.jsdelivr.net, cdnjs.cloudflare.com, fonts.googleapis.com, `*.supabase.co`), cron schedule, SW/manifest cache headers
-- `.vercelignore` — excludes `.planning`, `database`, `tests`, `backups`, `README.md`, `LICENSE`, local env files from deployment
+**Deployment & Security Config:**
+- `vercel.json` — clean URLs, permanent redirects (`/tracker` and `/tracker.html` → `/luminosity/tracker`, `/invoices` and `/invoices.html` → `/luminosity/invoices`, `/special` → `/special/`), rewrites (`/`, `/admin`, `/luminosity`, `/luminosity/login`, `/luminosity/tracker`, `/luminosity/invoices`, plus proxy rewrite for `/special/` and `/special/:path*`), strict CSP (`script-src 'self'`; `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com`; `font-src 'self' https://fonts.gstatic.com data:`; `connect-src 'self' https://*.supabase.co wss://*.supabase.co`; `worker-src 'self' blob:`), HSTS, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, SW/manifest headers, and daily Vercel Cron (`/api/push/dispatch` at `0 8 * * *`)
+- `.vercelignore` — excludes `.git`, `.planning`, `.agents`, `graphify-out`, `backups`, `database`, `README.md`, `LICENSE`, `tests`, `.env`, `.env.*`, `env variables.txt`, and `Exported JSONs` from deployment
 
 ## Platform Requirements
 
 **Development:**
-- Node >= 22, npm; Vercel CLI (`vercel dev`) for API routes
-- A Supabase project with `database/schema.sql` applied (idempotent; re-run after schema updates)
+- Node.js `>=22`, npm; Vercel CLI (`vercel dev`) for exercising `api/` serverless endpoints locally
+- A Supabase project with `database/schema.sql` applied (idempotent; safe to re-run after schema updates)
 
 **Production:**
-- Vercel hosting: static site + serverless functions + Vercel Cron (daily push dispatch at `0 8 * * *`)
+- Vercel hosting: static site + Node.js serverless functions (`api/`) + Vercel Cron (daily push dispatch and stale lockout pruning at `0 8 * * *`)
 - Supabase hosted project (PostgreSQL + Auth + PostgREST + Realtime)
-- Env vars set in Vercel Project Settings (see list above)
+- Required env vars configured in Vercel Project Settings (see list above)
 
 ---
 
-*Stack analysis: 2026-12-30*
+*Stack analysis: 2027-01-02*

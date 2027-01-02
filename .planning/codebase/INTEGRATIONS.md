@@ -1,107 +1,129 @@
 ---
-last_mapped_commit: 08a23cf8f92dd44ab079713fb5b58a1f9c78a68b
-last_mapped_at: 2026-12-30
+last_mapped_commit: 825860afca705034dadd28e1e5fe6bafd2ed73c9
+last_mapped_at: 2027-01-02
 ---
+<!-- refreshed: 2027-01-02 -->
 # External Integrations
 
-**Analysis Date:** 2026-12-30
+**Analysis Date:** 2027-01-02
 
 ## APIs & External Services
 
 **Database / BaaS — Supabase (primary integration):**
-- Supabase PostgREST + Auth + Realtime — all persistence, authentication, and live multi-device sync
-  - SDK/Client: `@supabase/supabase-js@2.120.1` loaded from jsdelivr CDN with SRI (`luminosity/tracker.html`, `luminosity/invoices.html`); server-side uses raw `fetch` against PostgREST/Auth URLs (no server SDK)
-  - Auth: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (service role is server-only)
-  - Tables (see `database/schema.sql`): `studio_profiles`, `clients`, `projects`, `invoices`, `studio_kv`, `push_subscriptions`, `push_dispatch_log`
-  - RPCs called from `luminosity/scripts/core/db.js`: `next_invoice_seq`, `clear_all_clients`, `replace_all_clients`, `clear_all_projects`, `replace_all_projects`, `replace_invoice_kv`, `upsert_invoice_kv`, `delete_invoice_kv`
-  - Realtime: `clients`, `projects`, `invoices`, `studio_kv` added to the `supabase_realtime` publication (`database/schema.sql` section 8)
+- Supabase PostgREST + Auth (GoTrue) + Realtime — all persistence, authentication, lockout throttling, and live multi-device sync
+  - SDK/Client: self-hosted `@supabase/supabase-js` v2.120.1 UMD bundle at `luminosity/scripts/vendor/supabase.min.js` (loaded in `luminosity/tracker.html` and `luminosity/invoices.html`; no external script CDN). Server-side endpoints in `api/` use native `fetch` against PostgREST and Auth REST URLs (no server SDK).
+  - Auth env vars: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (service role is server-only)
+  - Tables (`database/schema.sql`):
+    - Per-user RLS-protected tables: `studio_profiles`, `clients`, `projects`, `invoices`, `studio_kv`, `push_subscriptions`
+    - Service-role-only tables (`anon`, `public`, `authenticated` revoked): `push_dispatch_log`, `auth_lockouts`
+  - Client RPCs called via `state.client.rpc(...)` from `luminosity/scripts/core/db/`:
+    - `clients.js`: `clear_all_clients`, `replace_all_clients`
+    - `projects.js`: `clear_all_projects`, `replace_all_projects`
+    - `kv.js`: `next_invoice_seq`, `upsert_invoice_kv`, `delete_invoice_kv`, `replace_invoice_kv`
+  - Server-side service-role-only RPCs called via `/rest/v1/rpc/*` from `api/_lib/lockout.js`:
+    - `reserve_auth_attempt` — atomic attempt reservation and lockout enforcement before credential verification (`api/auth/login.js`, `api/admin/session.js`)
+    - `record_auth_failure` — atomic failure recording helper (`api/_lib/lockout.js`)
+    - `prune_stale_auth_lockouts` — deletes stale lockout rows during daily cron dispatch (`api/push/dispatch.js`)
+  - Realtime: `clients`, `projects`, `invoices`, and `studio_kv` are published to `supabase_realtime` (`database/schema.sql`)
 
 **Web Push — standard Web Push Protocol with VAPID:**
-- `web-push` npm package signs and delivers notifications from `api/_lib/push.js` (fan-out) and `api/_lib/push-dispatch.js` (daily evaluators)
-  - Auth: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
-  - Client subscription/unsubscribe: `api/push/subscriptions.js` (GET/POST/DELETE)
-  - Preferences: `api/push/preferences.js` (stored in `studio_kv` under `push:prefs` / `reminders:prefs`)
-  - Test send: `api/push/test.js`
-  - Scheduled dispatch: `api/push/dispatch.js`, invoked by Vercel Cron; guarded by `CRON_SECRET` via timing-safe SHA-256 comparison (`api/push/dispatch.js` lines 32-39)
+- `web-push` npm package signs and delivers notifications from `api/_lib/push.js` (fan-out + dead-endpoint pruning) and `api/_lib/push-dispatch.js` (daily alert evaluators + idempotent slot claims)
+  - Auth env vars: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
+  - Public key delivery: `GET /api/config` (`api/config.js`) exposes `vapidPublicKey` and `pushConfigured`
+  - Subscription management: `api/push/subscriptions.js` (upsert/delete subscriber endpoints in `push_subscriptions`)
+  - Preferences: `api/push/preferences.js` (stored in `studio_kv` under protected keys `push:prefs` / `reminders:prefs`)
+  - Test notification: `api/push/test.js`
+  - Scheduled dispatch: `api/push/dispatch.js` (invoked daily by Vercel Cron; guarded by `CRON_SECRET` via timing-safe SHA-256 comparison; also invokes `lockout.pruneStaleLockouts` each run)
   - Idempotency: `push_dispatch_log` table keyed `(user_id, project_id, alert_type, local_date)`, alert types `shoot` | `payment`
 
-**Content Delivery / Fonts:**
-- jsdelivr (`cdn.jsdelivr.net`) — `@supabase/supabase-js` UMD bundle
-- cdnjs (`cdnjs.cloudflare.com`) — `html2pdf.js` 0.10.1 fallback loader in `luminosity/invoices.html`; vendored primary copy at `luminosity/scripts/vendor/html2pdf.bundle.min.js`
-- Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) — Plus Jakarta Sans, Outfit, Inter, Urbanist, JetBrains Mono
+**Fonts (only external browser asset origin besides Supabase):**
+- Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) — `Plus Jakarta Sans`, `Outfit`, `Inter`, `Urbanist`, `JetBrains Mono`
+- Note: `@supabase/supabase-js` and `html2pdf.js` are both self-hosted under `luminosity/scripts/vendor/`. `vercel.json` CSP enforces `script-src 'self'`.
 
-**External redirect target:**
-- `/special` in `vercel.json` redirects to `https://MuttonLegPis.github.io/Birthday-assignment/` (external GitHub Pages site)
+**External Proxy Rewrite Target:**
+- `/special` permanently redirects to `/special/`, and `/special/` + `/special/:path*` are proxied via Vercel **rewrite** to `https://MuttonLegPis.github.io/Birthday-assignment/` with `Cache-Control: no-store, no-cache, must-revalidate` and `x-vercel-enable-rewrite-caching: 0` (`vercel.json`)
 
 ## Data Storage
 
 **Databases:**
 - Supabase PostgreSQL (hosted)
-  - Connection: `SUPABASE_URL` env var; access via PostgREST REST endpoints (`${supabaseUrl}/rest/v1/<table>`)
-  - Client: no ORM — hand-rolled REST calls in `luminosity/scripts/core/db.js` (browser) and `api/_lib/*.js` (server), plus JSONB transactional RPCs
-  - Isolation: every row carries `user_id`; strict per-user RLS policies in `database/schema.sql` section 7; anon access fully revoked
+  - Connection: `SUPABASE_URL` env var; accessed via `${supabaseUrl}/rest/v1/*` PostgREST endpoints and transactional RPCs
+  - Client: no ORM — modular browser data layer (`luminosity/scripts/core/db/state.js`, `projects.js`, `clients.js`, `kv.js`, `luminosity/scripts/core/db.js`) and raw REST `fetch` helpers in `api/_lib/*.js`
+  - Isolation: every tenant row carries `user_id`; strict per-user RLS policies in `database/schema.sql`; all `anon` and `public` access is revoked; `push_dispatch_log` and `auth_lockouts` are locked down to `service_role` only
 
 **File Storage:**
-- Local filesystem only (static assets under `luminosity/images/`, `luminosity/styles/`)
-- Point-in-time data snapshots committed as JSON in `backups/studio-backup-*.json`
+- Local filesystem only (static assets under `luminosity/images/`, `luminosity/styles/`, `luminosity/scripts/vendor/`)
+- Point-in-time JSON data snapshots stored in `backups/`
 
 **Caching:**
-- Browser localStorage (user-scoped keys prefixed `luminosity:u:`) and sessionStorage (auth session `luminosity:auth_session`) — offline-first cache with dirty flags and tombstone deletes in `luminosity/scripts/core/db.js`
-- Service Worker cache in `luminosity/sw.js`; `vercel.json` sets cache headers for SW/manifest
-- No server-side cache or KV store (no Vercel KV/Redis)
+- Browser `localStorage` (user-scoped keys prefixed `luminosity:u:`) and `sessionStorage` (auth session `luminosity:auth_session`) — offline-first cache with dirty flags (`luminosity_projects_dirty`, `luminosity_clients_dirty`) and tombstone deletes in `luminosity/scripts/core/db/state.js`
+- `luminosity/sw.js` is strictly **push-only**: it registers zero `fetch` listeners, performs zero Cache API static caching, and never stores or reads authentication credentials in IndexedDB
+- HTTP edge caching on `GET /api/config`: `s-maxage=60, stale-while-revalidate` (`api/config.js`)
+- `vercel.json` sets `Cache-Control: no-cache, no-store, must-revalidate` and `Service-Worker-Allowed: /luminosity/` on `/luminosity/sw.js`, and `public, max-age=3600` on `/luminosity/manifest.webmanifest`
+- No server-side KV or cache store (no Vercel KV/Redis)
 
 ## Authentication & Identity
 
-**Auth Provider:**
-- Supabase Auth (GoTrue), server-mediated — no direct client SDK auth calls
-  - Implementation: `api/auth/login.js` maps Studio User ID to an internal email `<studioUserId>@users.luminosity.internal` and calls `/auth/v1/token?grant_type=password`; returns access/refresh tokens to `luminosity/scripts/core/auth.js`, which stores the session in sessionStorage
-  - Session validation/refresh: `api/auth/session.js`; sign-out: `api/auth/logout.js`
-  - Active-account gate: `studio_profiles.is_active` checked server-side (`api/_lib/auth.js`, `api/auth/login.js`)
-  - Bearer-token verification on protected endpoints via Supabase `/auth/v1/user` (`api/_lib/auth.js`)
+**Studio User Auth — Supabase Auth (GoTrue), server-mediated:**
+- No direct browser SDK auth calls; all auth flows pass through `api/auth/*.js`:
+  - `POST /api/auth/login` (`api/auth/login.js`) — checks atomic lockout (`reserveAttempt` in `api/_lib/lockout.js`), maps Studio User ID to internal email `<studioUserId>@users.luminosity.internal`, calls `/auth/v1/token?grant_type=password`, clears lockout on success, checks `studio_profiles.is_active`, and returns access/refresh tokens to `luminosity/scripts/core/auth.js` (stored in `sessionStorage` under `luminosity:auth_session`)
+  - `GET / POST /api/auth/session` (`api/auth/session.js`) — verifies Bearer JWT via `/auth/v1/user` or rotates refresh token via `/auth/v1/token?grant_type=refresh_token`, enforcing `studio_profiles.is_active`
+  - `POST /api/auth/logout` (`api/auth/logout.js`) — revokes session server-side via `/auth/v1/logout` (idempotent)
+- Protected push endpoints verify Bearer tokens via Supabase `/auth/v1/user` and check `studio_profiles.is_active` (`api/_lib/auth.js`)
 
-**Admin provisioning:**
-- `api/admin/users.js` — creates Supabase Auth users with the service-role key; guarded by `ADMIN_SECRET_KEY` sent in the `x-admin-secret` header; UI at `admin.html`
+**Admin Provisioning — Signed `HttpOnly` Cookie Session:**
+- `api/admin/session.js` + `api/_lib/admin-session.js`:
+  - `POST /api/admin/session` — throttled by `lockout.reserveAttempt` (`admin:admin:<ip>`), verifies `ADMIN_SECRET_KEY` timing-safely (SHA-256 + `crypto.timingSafeEqual`), clears lockout on success, and mints an HMAC-SHA256 signed token (key derived via HKDF-SHA256 from `ADMIN_SECRET_KEY`) stored in cookie `luminosity_admin_session` (`Path=/api/admin; Max-Age=1800; HttpOnly; SameSite=Strict; Secure` on non-localhost HTTP)
+  - `GET /api/admin/session` — validates the `HttpOnly` cookie and returns `{ authenticated, expiresAt }`
+  - `DELETE /api/admin/session` — clears the `luminosity_admin_session` cookie
+- `api/admin/users.js` (GET, POST, PATCH, DELETE) — gates all user provisioning/update/ban/deletion operations behind `verifyAdminSessionCookie` (no raw `x-admin-secret` header) and calls Supabase Admin Auth API (`/auth/v1/admin/users`) + `studio_profiles` with `SUPABASE_SERVICE_ROLE_KEY`; UI at `admin.html` with modular scripts in `luminosity/scripts/admin/`
+
+**Brute-Force Lockout Throttling:**
+- `api/_lib/lockout.js` backs both studio login (`login:<studioUserId>:<ip>`) and admin unlock (`admin:admin:<ip>`) against `public.auth_lockouts`
+- Policy: `MAX_FAILED_ATTEMPTS = 5`, `WINDOW_SECONDS = 900` (15 min), `LOCKOUT_SECONDS = 900` (15 min), `STALE_LOCKOUT_SECONDS = 86400` (24 h pruning age)
+- Returns HTTP `429` with `Retry-After` header when locked
 
 ## Monitoring & Observability
 
 **Error Tracking:**
-- None (no Sentry/Datadog/etc.)
+- None (no Sentry, Datadog, or similar third-party APM)
 
 **Logs:**
-- Vercel function logs (default); serverless handlers return structured JSON `{ error: string }` responses with appropriate status codes
+- Vercel function logs (default); serverless handlers emit `console.warn` / `console.error` for failures and return structured JSON `{ error: string }` responses with appropriate HTTP status codes
 
 ## CI/CD & Deployment
 
 **Hosting:**
-- Vercel — static site + serverless functions; `vercel.json` configures redirects, security headers (CSP), cron, and cache headers; `.vercelignore` excludes non-runtime files
+- Vercel — static site + Node.js serverless functions (`api/`) + Vercel Cron; routing, security headers (CSP), redirects, and proxy rewrites configured in `vercel.json`; `.vercelignore` excludes non-runtime files
 
 **CI Pipeline:**
-- None detected (no GitHub Actions/workflow files). Tests run locally via `npm test` (`node --test`)
+- None detected (no GitHub Actions workflow files). Test suites run locally via `npm test` (`node --test`).
 
 ## Environment Configuration
 
-**Required env vars (set in Vercel; names inferred from `process.env` references in `api/`):**
+**Required env vars (set in Vercel; names verified from `process.env` references in `api/`):**
 - `SUPABASE_URL` (alias `NEXT_PUBLIC_SUPABASE_URL`)
 - `SUPABASE_ANON_KEY` (alias `NEXT_PUBLIC_SUPABASE_ANON_KEY`)
 - `SUPABASE_SERVICE_ROLE_KEY` (server-only)
-- `ADMIN_SECRET_KEY`
+- `ADMIN_SECRET_KEY` (server-only)
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
 - `CRON_SECRET`
 
 **Secrets location:**
-- Vercel Project Settings → Environment Variables (production); local `.env` / `.env.local` exist at repo root (existence noted only — contents never read). `env variables.txt` also exists at root and should be treated as sensitive.
-- Public values (Supabase URL/anon key, VAPID public key) are intentionally exposed to the browser at runtime via `api/config.js`
+- Vercel Project Settings → Environment Variables (production)
+- Local `.env` and `.env.local` exist at repo root (existence noted only — contents never read; excluded from deployment by `.vercelignore`)
+- Public values (`supabaseUrl`, `supabaseAnonKey`, `vapidPublicKey`) are intentionally served to the browser at runtime via `GET /api/config` (`api/config.js`)
 
 ## Webhooks & Callbacks
 
 **Incoming:**
-- Vercel Cron → `GET /api/push/dispatch` daily at `0 8 * * *` (`vercel.json`), requires `Authorization: Bearer <CRON_SECRET>`
+- Vercel Cron → `GET /api/push/dispatch` daily at `0 8 * * *` (`vercel.json`), requires `Authorization: Bearer <CRON_SECRET>`; evaluates shoot/payment alerts and calls `prune_stale_auth_lockouts`
 - No third-party inbound webhooks
 
 **Outgoing:**
-- Web Push notifications to subscriber push-service endpoints stored in `push_subscriptions` (HTTPS endpoints enforced by DB constraint in `database/schema.sql` section 4b)
+- Web Push notifications to subscriber push-service endpoints stored in `push_subscriptions` (HTTPS endpoints enforced by DB constraint in `database/schema.sql`)
 - No other outbound callbacks
 
 ---
 
-*Integration audit: 2026-12-30*
+*Integration audit: 2027-01-02*

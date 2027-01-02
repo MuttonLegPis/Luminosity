@@ -1,234 +1,196 @@
 ---
-last_mapped_commit: 08a23cf8f92dd44ab079713fb5b58a1f9c78a68b
-last_mapped_at: 2026-12-30
+last_mapped_commit: 825860afca705034dadd28e1e5fe6bafd2ed73c9
+last_mapped_at: 2027-01-02
 ---
+<!-- refreshed: 2027-01-02 -->
 # Testing Patterns
 
-**Analysis Date:** 2026-12-30
+**Analysis Date:** 2027-01-02
 
 ## Test Framework
 
 **Runner:**
-- Node.js built-in test runner (`node:test`) — zero test-framework dependencies. `package.json` has exactly one dependency (`web-push`); there is no jest, vitest, mocha, or tap.
-- Node >=22 required (`package.json` → `engines.node`).
-- Config: none. Tests are discovered by glob passed to `node --test` via npm scripts.
+- Node.js built-in test runner (`node:test`) — zero test-framework dev dependencies. `package.json` declares only one runtime dependency (`web-push`).
+- Node `>=22` required (`package.json` → `engines.node`).
+- Config: none. Tests are discovered via quoted glob patterns in `package.json` scripts.
 
 **Assertion Library:**
-- `node:assert/strict` in every test file except `tests/site/landing.test.cjs`, which uses plain `node:assert`. Default to `require('node:assert/strict')`.
+- `node:assert/strict` in test files across `tests/` (except legacy `tests/site/landing.test.cjs`, which uses plain `node:assert`). Default to `require('node:assert/strict')` for all new tests.
 
 **Run Commands:**
 ```bash
-npm test                  # runs both suites sequentially (test:push && test:site)
-npm run test:push         # node --test "tests/push/*.test.cjs"
-npm run test:site         # node --test "tests/site/*.test.cjs"
-node --test tests/push/preferences.test.cjs   # single file
+npm test                                    # Runs all 7 suites sequentially (368 tests)
+npm run test:push                           # node --test "tests/push/*.test.cjs" (119 tests)
+npm run test:site                           # node --test "tests/site/*.test.cjs" (34 tests)
+npm run test:core                           # node --test "tests/core/*.test.cjs" (34 tests)
+npm run test:invoices                       # node --test "tests/invoices/*.test.cjs" (48 tests)
+npm run test:tracker                        # node --test "tests/tracker/*.test.cjs" (45 tests)
+npm run test:admin                          # node --test "tests/admin/*.test.cjs" (58 tests)
+npm run test:auth                           # node --test "tests/auth/*.test.cjs" (30 tests)
+node --test tests/admin/session-api.test.cjs # Run a single test file
 ```
 
 ## Test File Organization
 
 **Location:**
-- Separate top-level `tests/` tree, split by surface:
-  - `tests/push/` — everything web-push related (API handlers, browser push scripts, service worker, KV restore, dispatch, deep links, tray UI).
-  - `tests/site/` — static-site assertions (landing page, README accuracy).
+- Separate top-level `tests/` tree organized by product surface (7 directories, 26 `.test.cjs` files, plus `tests/_paths.cjs`):
+  - `tests/admin/` — 3 files: `console.test.cjs`, `session-api.test.cjs`, `users-api.test.cjs`
+  - `tests/auth/` — 3 files: `login.test.cjs`, `logout.test.cjs`, `session.test.cjs`
+  - `tests/core/` — 1 file: `db.test.cjs`
+  - `tests/invoices/` — 1 file: `app.test.cjs`
+  - `tests/push/` — 10 files: `client.test.cjs`, `deeplink.test.cjs`, `dispatch.test.cjs`, `kv-restore.test.cjs`, `pipeline.test.cjs`, `preferences.test.cjs`, `sw.test.cjs`, `test-endpoint.test.cjs`, `tray-prefs.test.cjs`, `tray.test.cjs`
+  - `tests/site/` — 5 files: `hygiene.test.cjs`, `landing.test.cjs`, `mobile.test.cjs`, `readme.test.cjs`, `script-order.test.cjs`
+  - `tests/tracker/` — 3 files: `handoff.test.cjs`, `mobile.test.cjs`, `state.test.cjs`
 
 **Naming:**
-- `<subject>.test.cjs` — lowercase, hyphenated subject matching the source under test: `preferences.test.cjs` ↔ `api/push/preferences.js`, `sw.test.cjs` ↔ `luminosity/sw.js`, `tray-prefs.test.cjs` ↔ push tray preferences UI. The `.cjs` extension is required because `package.json` has no `"type": "module"`.
-- One test file per source module or feature slice; tests are NOT co-located with source.
+- `<subject>.test.cjs` — lowercase, hyphenated subject matching the module or feature slice. The `.cjs` extension is required because `package.json` has no `"type": "module"`.
+- Shared helper `tests/_paths.cjs` has no `.test.` suffix so `node --test` globs ignore it.
 
-**Shared helper:**
-- `tests/_paths.cjs` — exports absolute `path.join(__dirname, '..')`-based constants for every file under test (`ROOT_INDEX_HTML`, `TRACKER_HTML`, `SW_PATH`, `MANIFEST_PATH`, `SCHEMA_SQL`, `VERCEL_JSON`, `AUTH_JS`, `PUSH_TRAY_STATE_JS`, …). Every test requires it: `const PATHS = require('../_paths.cjs');`. Never hardcode source paths inside a test — add a new constant to `_paths.cjs` instead.
-
-**Structure:**
-```
-tests/
-├── _paths.cjs          # shared path constants (NOT a test file — no .test. suffix)
-├── push/               # 10 test files: client, deeplink, dispatch, kv-restore,
-│                       # pipeline, preferences, sw, test-endpoint, tray-prefs, tray
-└── site/               # landing.test.cjs, readme.test.cjs
-```
+**Shared path & script-order registry (`tests/_paths.cjs`):**
+- Exports absolute paths rooted at `ROOT` and `LUMINOSITY_DIR` (`ROOT_INDEX_HTML`, `ADMIN_HTML`, `PORTAL_HTML`, `TRACKER_HTML`, `INVOICES_HTML`, `MOBILE_CSS`, `MANIFEST_PATH`, `SW_PATH`, `SCHEMA_SQL`, `VERCEL_JSON`, `VERCELIGNORE`, `SUPABASE_VENDOR_JS`, and every split script under `luminosity/scripts/`).
+- Exports canonical per-domain load-order arrays used by both VM tests and `tests/site/script-order.test.cjs`:
+  - `DB_SCRIPTS` (`state.js`, `projects.js`, `clients.js`, `kv.js`, `db.js`)
+  - `INVOICES_SCRIPTS` (`state.js`, `form.js`, `data.js`, `export.js`, `mobile.js`, `app.js`)
+  - `PUSH_CLIENT_SCRIPTS` (`platform.js`, `server.js`, `subscription.js`, `client.js`)
+  - `ADMIN_SCRIPTS` (`state.js`, `users.js`, `mobile.js`, `app.js`)
+- Exports `readScripts(files)` and `runScripts(context, files)` helpers to execute split scripts in exact dependency order inside a `node:vm` context with `{ filename: file }` stack traces.
+- Never hardcode repo paths in test files — add new entries to `tests/_paths.cjs`.
 
 ## Test Structure
 
 **Suite Organization:**
-- No `describe()` blocks anywhere — flat top-level `test()` calls grouped by file. Test names are full sentences describing endpoint + behavior:
-```javascript
-test('GET/PUT /api/push/preferences returns 405 for unsupported methods', async function () { ... });
-test('GET /api/push/preferences defaults both alerts ON and timezone null when no row exists', async function () { ... });
-```
-- Callbacks are `async function ()` (function expression, not arrow) in `tests/push/`; site tests use arrow functions.
+- Flat top-level `test()` calls — no `describe()` blocks (`suites 0` across all 7 npm scripts).
+- Sentence-style test names often prefixed by requirement IDs (`SECR-03:`, `SECR-04/SECR-05:`, `SECR-06:`, `DEBT-02:`, `DEBT-04:`) or HTTP method + route (`GET /api/admin/session: ...`).
+- Use `'use strict';` on line 1 of every test file.
 
-**File skeleton (copy exactly):**
+**File skeleton:**
 ```javascript
 'use strict';
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
 
-const PATHS = require('../_paths.cjs');
-const prefsHandler = require('../../api/push/preferences');
+const adminSession = require('../../api/_lib/admin-session');
+const sessionHandler = require('../../api/admin/session');
 
-const TEST_USER_A = '11111111-2222-4333-8444-555555555555';
-const BASE_ENV = {
-  SUPABASE_URL: 'https://demo-project.supabase.co',
-  SUPABASE_ANON_KEY: 'anon-test-key',
-  SUPABASE_SERVICE_ROLE_KEY: 'service-role-test-key'
-};
+const FAKE_ADMIN_SECRET = 'fake-admin-secret-for-session-tests';
+const FAKE_SUPABASE_URL = 'https://fake-project.supabase.co';
+const FAKE_SERVICE_ROLE_KEY = 'fake-service-role-key';
 
-function createMockRes() { /* ... */ }
+function createMockRes() { /* captures status/headers/body */ }
+function makeJsonResponse(status, data) { /* { ok, status, async json() } */ }
 
-test('...', async function () { ... });
+test('...', async function (t) { ... });
 ```
-
-**Patterns:**
-- `'use strict';` is always line 1.
-- File-level fixtures are `const` literals at module top; no setup/teardown hooks (`before`/`after`/`beforeEach`) are used — each test builds its own mocks, so tests are order-independent.
-- Source files under test are read once at module top (`const TRACKER_HTML = fs.readFileSync(PATHS.TRACKER_HTML, 'utf8');`).
 
 ## Mocking
 
-**Framework:** none — no `t.mock`, no spy library. All mocks are hand-rolled factory functions defined at the top of the test file. This is deliberate and must stay.
+**Framework:** None — no `t.mock`, no Jest/Sinon, no `jsdom`. Every mock is a small hand-rolled factory defined at the top of the test file.
 
-**Core mock factories (canonical examples in `tests/push/preferences.test.cjs`):**
+**Two handler-mocking conventions (match the target surface):**
 
-1. **`createMockRes()`** — fake Vercel `res` capturing status/headers/body, with `_status`, `_headers`, `_body` getters for assertions:
+1. **Injection seams (`api/push/*`):** Push handlers accept `req._env` and `req._fetchImpl`:
+   ```javascript
+   await prefsHandler({
+     method: 'PUT',
+     headers: { authorization: 'Bearer valid-jwt' },
+     body: { shoot: false },
+     _env: BASE_ENV,
+     _fetchImpl: stub.fetchImpl
+   }, res);
+   ```
+   Assert exported handler constants (e.g., `prefsHandler.PREFS_KV_KEY`) instead of hardcoding storage keys.
+
+2. **`process.env` & `globalThis.fetch` managers (`api/auth/*`, `api/admin/*`):** Auth and admin handlers read `process.env` and global `fetch` directly without `_env`/`_fetchImpl` seams. Use a `makeEnvManager(t)` helper paired with `t.after(...)` so every test cleanly restores environment variables and `globalThis.fetch` (`tests/admin/session-api.test.cjs:64-80`, `tests/auth/login.test.cjs`).
+
+**Core mock factories:**
+- `createMockRes()` — fake Vercel response capturing `setHeader` (lowercased keys), `status`, `json`, exposed via `_status`, `_headers`, `_body` getters (`tests/admin/session-api.test.cjs:24-52`, `tests/auth/login.test.cjs:28-56`).
+- `makeJsonResponse(status, data)` — lightweight `{ ok, status, async json() }` stub matching Fetch responses.
+- `createKvFetch(userId, initialRows, options)` — fake Supabase `fetch` backed by an in-memory `Map` plus call log (`tests/push/preferences.test.cjs`).
+- `createStorage(seed)` — in-memory `localStorage`/`sessionStorage` mock with `_dump()` (`tests/core/db.test.cjs:17-42`).
+- `makeQuery(tableName, dbTables, errors, deferred, log)` — fluent Supabase query-builder mock supporting `select`/`delete`/`upsert`, filters (`eq`/`neq`/`in`/`order`/`limit`/`maybeSingle`), head counts, per-table error injection, and deferred promise gates (`tests/core/db.test.cjs:47`).
+- DOM element stubs (`createElement(id, tagName)`) and SW/tray harnesses (`createRemindersHarness`, `createSwHarness`) in `tests/push/tray.test.cjs` and `tests/push/sw.test.cjs`.
+
+**Forbidden-API tripwires:**
+- Use `Object.defineProperty` throwing getters to guard invariants (e.g., verifying `sw.js` never touches `indexedDB` in `tests/push/sw.test.cjs`).
+
+**What to Mock / What NOT to Mock:**
+- Mock network (`fetchImpl` / `globalThis.fetch`), env (`req._env` / `makeEnvManager`), Supabase client query builder, and browser globals inside `node:vm`.
+- Never mock the module under test or pure helpers (`deriveTrayState`, `adminSession.*`, `lockout.*`).
+
+## Browser Scripts Under Test (`node:vm` pattern)
+
+Execute split browser scripts directly in a `node:vm` sandbox using `runScripts(context, FILES)` from `tests/_paths.cjs`:
 ```javascript
-function createMockRes() {
-  const headers = {};
-  let statusCode = 200;
-  let body = null;
-  const res = {
-    setHeader(name, value) { headers[String(name).toLowerCase()] = value; },
-    status(code) { statusCode = code; return res; },
-    json(payload) { body = payload; return res; },
-    get _status() { return statusCode; },
-    get _headers() { return headers; },
-    get _body() { return body; }
-  };
-  return res;
-}
+const { DB_SCRIPTS, runScripts } = require('../_paths.cjs');
+const ctx = vm.createContext({ /* window, localStorage, supabase, CustomEvent */ });
+runScripts(ctx, DB_SCRIPTS);
 ```
-
-2. **`createKvFetch(userId, initialRows, options)`** — fake Supabase `fetch` backed by a `Map` store plus a `calls` log. Branches on `url.includes('/auth/v1/user')`, `/rest/v1/studio_profiles`, `/rest/v1/studio_kv`; throws `Unexpected fetch: <method> <url>` for anything unstubbed. Pair with `makeJsonResponse(status, data)` (returns `{ ok, status, async json() }`).
-
-3. **Injection points — use these, never `process.env`:** API handlers receive env and network through `req._env` and `req._fetchImpl`:
-```javascript
-await prefsHandler({
-  method: 'PUT',
-  headers: { authorization: 'Bearer valid-jwt' },
-  body: { shoot: false },
-  _env: BASE_ENV,
-  _fetchImpl: stub.fetchImpl
-}, res);
-```
-Source modules are built for this: `api/push/preferences.js` reads `req._env || process.env` and `req._fetchImpl || fetch`. Exported constants on the handler (`prefsHandler.PREFS_KV_KEY`) are asserted in tests instead of hardcoding storage keys.
-
-4. **Harness factories for browser code** (`tests/push/tray.test.cjs`, `tests/push/sw.test.cjs`): `createRemindersHarness(options)` builds a fake DOM + fake `window.LuminosityPush` with call-counters (`calls.subscribe`, `calls.reconcile`) and an `emitPushState()` that dispatches real `studio:push-state-change` CustomEvent-like objects; `createSwHarness(options)` builds a fake `self` with `registration.showNotification` / `pushManager.subscribe` / `clients.*` call logs. Harnesses accept an `options` bag (`opts.initialPushState`, `opts.onSubscribe`, `opts.windowClients`) so one harness covers many scenarios.
-
-5. **DOM element stub** — `createElement(id, tagName)` in `tests/push/tray.test.cjs`: plain object with `hidden`, `disabled`, `textContent`, `classList` (add/remove/toggle/contains over a `Set`), `setAttribute`/`getAttribute` over a `Map`, `addEventListener`/`dispatch`. No jsdom exists in this repo — do not add one.
-
-**Forbidden-API tripwires:** use `Object.defineProperty` getters that throw when production code touches an API it must not use. From `tests/push/sw.test.cjs`:
-```javascript
-Object.defineProperty(mockSelf, 'indexedDB', {
-  get() { throw new Error('sw.js must never access indexedDB'); }
-});
-```
-
-**What to Mock:**
-- Everything an API handler touches: Supabase via `req._fetchImpl`, config via `req._env`.
-- Browser globals (`window`, `self`, `document`, `localStorage`) via vm sandbox objects (see below).
-- Timing-sensitive helpers via injected fakes, not real sleeps.
-
-**What NOT to Mock:**
-- The module under test — always `require()` the real handler/script.
-- Pure helpers (`deriveTrayState`, validators) — call them directly; several browser scripts support this via their dual CJS/browser export guard (`module.exports` when `typeof module !== 'undefined'`).
-
-## Browser Scripts Under Test (vm pattern)
-
-Browser IIFEs are executed in a `node:vm` sandbox — this is the standard way to unit-test `luminosity/scripts/**`:
-
-```javascript
-const ctx = vm.createContext({ /* fake window/document/self */ });
-vm.runInContext(TRAY_STATE_JS, ctx, { filename: 'luminosity/scripts/push/tray-state.js' });
-vm.runInContext(REMINDERS_JS, ctx, { filename: 'luminosity/scripts/tracker/reminders.js' });
-```
-
-Rules observed in all 6 files using vm (`client`, `kv-restore`, `preferences`, `sw`, `tray-prefs`, `tray`):
-- Always pass `{ filename: <repo-relative path> }` so stack traces name the real file.
-- Run scripts in dependency order matching the HTML `<script>` tag order (e.g. `auth.js` before `push/client.js`).
-- The sandbox's `window` doubles as both global and `window` object (`vm.createContext(Object.assign({}, windowObj, { ... }))`).
-- Modules that must run both in-browser and in tests use the dual-export guard: `root.X = api; if (typeof module !== 'undefined' && module.exports) { module.exports = api; }` invoked as `})(typeof window !== 'undefined' ? window : null);` (`luminosity/scripts/push/tray-state.js`). Copy this shape when making a new browser script testable.
+- Always run script groups in the exact pinned order (`DB_SCRIPTS`, `INVOICES_SCRIPTS`, `PUSH_CLIENT_SCRIPTS`, `ADMIN_SCRIPTS`) so shared internal namespaces (`StudioDBInternal`, `LuminosityPushInternal`, `InvoiceStudio`, `LuminosityAdmin`) wire up identically to the browser.
+- Dual-environment scripts (like `luminosity/scripts/push/tray-state.js`) are `require()`d directly in Node.
 
 ## Fixtures and Factories
 
 **Test Data:**
-- Inline `const` fixtures at module top — no JSON fixture files, no factories package:
-```javascript
-const TEST_USER_A = '11111111-2222-4333-8444-555555555555';
-const TEST_USER_B = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
-const BASE_ENV = { SUPABASE_URL: 'https://demo-project.supabase.co', ... };
-```
-- KV rows for `createKvFetch` are inline object literals: `{ user_id: TEST_USER_A, key: 'push:prefs', value: {...} }`.
-- All fixture env values are obviously fake (`anon-test-key`, `demo-project.supabase.co`) — never put real Supabase/VAPID values in tests.
+- Inline `const` literals at module top — no external JSON fixture files.
+- Always use obviously fake identifiers, URLs, and keys (`11111111-2222-4333-8444-555555555555`, `https://fake-project.supabase.co`, `fake-anon-key`, `fake-service-role-key`, `fake-admin-secret-for-session-tests`). Never embed real secrets or client data in tests.
 
 **Location:**
-- Fixtures live at the top of the consuming test file. Cross-cutting paths live only in `tests/_paths.cjs`.
+- File-local fixtures stay at the top of each `.test.cjs` file. Shared paths and script load orders live exclusively in `tests/_paths.cjs`.
 
 ## Coverage
 
-**Requirements:** None enforced. No coverage tooling exists (`node --test --experimental-test-coverage` is not wired into any npm script).
+**Requirements:** None enforced. Current baseline verified via `npm test`: **368 passing tests, 0 failures, 0 skipped**.
 
-**View Coverage:**
-- Not configured. If coverage is ever requested, run `node --test --experimental-test-coverage "tests/push/*.test.cjs"` manually rather than adding a dependency.
+| Suite | Files | Tests | Status |
+|-------|------:|------:|--------|
+| `test:push` | 10 | 119 | Pass |
+| `test:site` | 5 | 34 | Pass |
+| `test:core` | 1 | 34 | Pass |
+| `test:invoices` | 1 | 48 | Pass |
+| `test:tracker` | 3 | 45 | Pass |
+| `test:admin` | 3 | 58 | Pass |
+| `test:auth` | 3 | 30 | Pass |
+| **Total** | **26** | **368** | **Pass** |
+
+**View Coverage (optional, manual):**
+```bash
+node --test --experimental-test-coverage "tests/admin/*.test.cjs"
+```
 
 ## Test Types
 
-**Unit Tests (`tests/push/`):**
-- API handlers: call the exported handler directly with mock `req`/`res`; assert status codes, `cache-control: no-store`, JSON body shape, and KV row writes via the fake store.
-- Pure browser modules: `require()` the dual-export module (e.g. `const { deriveTrayState } = require(TRAY_STATE_PATH);`) and assert pure return values, plus HTML/source-level assertions (e.g. tray markup exists in `TRACKER_HTML`).
-- Full browser scripts: vm sandbox + harness (see above).
+**Unit & API Handler Tests (`tests/admin/`, `tests/auth/`, `tests/push/`):**
+- Verify HTTP status codes (`200`/`201`/`400`/`401`/`403`/`404`/`405`/`409`/`429`/`500`/`502`), `Cache-Control: no-store`, `HttpOnly; SameSite=Strict` cookies, `Retry-After` headers on 5-failure lockouts, rollback paths on partial upstream failures, and fail-open behavior on `PGRST205`/network lockout errors.
 
-**Static/Consistency Tests (`tests/site/`):**
-- `landing.test.cjs`: asserts the landing HTML contains required brand/copy strings, forbids `<script>` tags and app includes, checks CSP-clean origins, 44px touch targets, `noopener` on `target="_blank"`, and that `vercel.json` has the expected rewrite.
-- `readme.test.cjs`: cross-checks `README.md` against the codebase — scans all `api/**/*.js` for `process.env`/`env.X` reads and asserts every discovered env var is documented, and that the README env table contains no invented variables. If you add a new env var read in `api/`, document it in the README or this test fails.
+**VM Domain Tests (`tests/core/`, `tests/invoices/`, `tests/tracker/`, `tests/push/`):**
+- Execute real split scripts inside `node:vm` to verify `window.StudioDB` pinned public keys, offline sync/tombstone logic, invoice state/export/handoff, tracker state/mobile UX, push client lifecycle, and service worker behavior.
+
+**Static Security & Consistency Tests (`tests/site/`):**
+- `hygiene.test.cjs`: Verifies via `git ls-files` and `git check-ignore` that `.env`, `.env.*`, `env variables.txt`, `backups/`, and `Exported JSONs/` are never tracked and remain ignored without negations in `.gitignore` and `.vercelignore`.
+- `script-order.test.cjs`: Verifies all 5 HTML pages load pinned scripts in exact order as plain root-absolute tags, contain zero inline `<script>` blocks, zero inline `on*=` handlers, zero CDN script references, pinned SHA-384 integrity on vendored `luminosity/scripts/vendor/supabase.min.js`, and strict `script-src 'self'` in `vercel.json`.
+- `landing.test.cjs`, `mobile.test.cjs`, `readme.test.cjs`: Verify landing isolation, mobile CSS/sheet invariants, and README env-var parity against `api/**/*.js`.
+
+**Schema Contract Assertions:**
+- Both `tests/auth/login.test.cjs` and `tests/core/db.test.cjs` read `SCHEMA_SQL` (`database/schema.sql`) to confirm critical tables, RLS, and service-role-only RPC grants stay locked down.
 
 **E2E Tests:**
-- Not used. No Playwright, Cypress, or Puppeteer anywhere in the repo.
+- Not used. No Playwright, Cypress, or Puppeteer in the repository.
 
 ## Common Patterns
 
-**Async Testing:**
-```javascript
-test('PUT /api/push/preferences persists a valid patch', async function () {
-  const stub = createKvFetch(TEST_USER_A, []);
-  const res = createMockRes();
-  await prefsHandler({
-    method: 'PUT',
-    headers: { authorization: 'Bearer valid-jwt' },
-    body: { shoot: true },
-    _env: BASE_ENV,
-    _fetchImpl: stub.fetchImpl
-  }, res);
-  assert.equal(res._status, 200);
-  assert.equal(stub.store.get(`${TEST_USER_A}::push:prefs`).value.shoot, true);
-});
-```
-- No `setTimeout`-based polling, no fake timers, no `assert.rejects`/`assert.throws` — failures are surfaced as wrong status codes or missing side effects.
-
-**Error Testing:**
-- Assert the user-safe error envelope, never exception types: `assert.equal(res._status, 400); assert.ok(res._body.error);`.
-- Loop over invalid inputs and assert the same 400 shape (the `405` test iterates `['POST', 'DELETE', 'PATCH']`).
-- Cross-user isolation is tested explicitly: `TEST_USER_A` writes must not appear in `TEST_USER_B`'s store.
-- Negative/forbidden assertions use `assert.ok(!html.includes(s), 'message')` and regex guards like `assert.ok(!/\son[a-z]+\s*=/i.test(html))`.
+**Async & Error Testing:**
+- Assert HTTP status codes and user-safe `{ error }` envelopes rather than thrown exception types.
+- Test cross-user and cross-IP isolation explicitly (e.g., `TEST_USER_A` vs `TEST_USER_B` in push KV tests; separate lockout buckets per Studio ID and IP in `tests/auth/login.test.cjs` and `tests/admin/session-api.test.cjs`).
+- Check env-missing (`500`), auth-missing (`401`), and method-not-allowed (`405`) guard ordering explicitly on API routes.
 
 **Adding a new test file:**
-1. Pick the directory by surface (`push/` for app/push features, `site/` for static-site/doc checks).
-2. Name it `<subject>.test.cjs` after the source module.
-3. Copy the file skeleton above; add any new source paths to `tests/_paths.cjs` first.
-4. Reuse `createMockRes` + `createKvFetch` patterns for handlers; vm-sandbox + harness for browser code.
-5. Verify with `npm run test:push` (or `test:site`), then `npm test` before finishing.
+1. Place it under the matching surface directory (`admin/`, `auth/`, `core/`, `invoices/`, `push/`, `site/`, or `tracker/`).
+2. Name it `<subject>.test.cjs`.
+3. Add any new source file paths (or split script entries) to `tests/_paths.cjs`.
+4. Use `createMockRes()` + the surface's mocking convention (`_env`/`_fetchImpl` for `push`, `makeEnvManager(t)` for `auth`/`admin`, `runScripts(ctx, LIST)` for split browser modules).
+5. Run the targeted npm script and then `npm test` (confirm 0 failures across all 7 suites).
 
 ---
 
-*Testing analysis: 2026-12-30*
+*Testing analysis: 2027-01-02*

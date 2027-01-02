@@ -1,162 +1,196 @@
 ---
-last_mapped_commit: 08a23cf8f92dd44ab079713fb5b58a1f9c78a68b
-last_mapped_at: 2026-12-30
+last_mapped_commit: 825860afca705034dadd28e1e5fe6bafd2ed73c9
+last_mapped_at: 2027-01-02
 ---
 # Codebase Concerns
 
-**Analysis Date:** 2026-12-30
+**Analysis Date:** 2027-01-02
 
-Issue source: Cross-checked directly against the current codebase; resolved debug sessions live in `.planning/debug/resolved/`.
+Issue source: Cross-checked directly against live v0.1.3 repository files (`825860a`), `vercel.json`, `database/schema.sql`, `api/`, `luminosity/`, and `tests/`.
 
 ## Tech Debt
 
-**Monolithic client modules:**
-- Issue: Three single-file domains carry whole subsystems in one script: `luminosity/scripts/core/db.js` (1831 lines — Supabase sync, pending-delete ledgers, legacy migration, KV, invoice seq), `luminosity/scripts/invoices/app.js` (1741 lines — settings, editor, PDF export, history), `luminosity/scripts/push/client.js` (1278 lines).
-- Files: `luminosity/scripts/core/db.js`, `luminosity/scripts/invoices/app.js`, `luminosity/scripts/push/client.js`
-- Impact: Hard to review, test, and change safely; no module boundaries to isolate regressions.
-- Fix approach: Split along the pattern the tracker already follows — `luminosity/scripts/tracker/{state,render,modals,io,clients,reminders,app}.js` with external `luminosity/styles/tracker.css`. Start with `db.js` (sync vs. KV vs. seq vs. migration), keeping the `window.StudioDB` public surface stable.
+**Monolithic client modules and admin console (RESOLVED in v0.1.3):**
+- Status: Resolved across Phases 11–14. All previously monolithic scripts have been decomposed into cohesive namespace modules:
+  - `luminosity/scripts/core/db.js` (422 lines, down from 1,831) + `luminosity/scripts/core/db/{state,projects,clients,kv}.js` (467 / 468 / 424 / 342 lines)
+  - `luminosity/scripts/invoices/app.js` (337 lines, down from 1,741) + `luminosity/scripts/invoices/{state,data,form,export,mobile}.js` (301 / 531 / 541 / 311 / 354 lines)
+  - `luminosity/scripts/push/client.js` (335 lines, down from 1,278) + `luminosity/scripts/push/{platform,tray-state,subscription,server}.js` (192 / 85 / 483 / 417 lines)
+  - `admin.html` (217 lines, down from 1,151) + `luminosity/scripts/admin/{state,users,mobile,app}.js` (153 / 197 / 69 / 267 lines) + `luminosity/styles/admin.css` (421 lines)
 
-**Admin console monolith:**
-- Issue: `admin.html` is a 1151-line page at the repo root with ~51.8 KB of inline CSS+JS, including the admin-secret gate logic.
-- Files: `admin.html`
-- Impact: Every admin change re-ships the whole page; inline script also forces the CSP `'unsafe-inline'` allowance (see Security).
-- Fix approach: Extract to `luminosity/scripts/admin/` modules + external stylesheet, mirroring `luminosity/scripts/tracker/` and `luminosity/styles/`.
+**Duplicated serverless helper functions:**
+- Issue: `readJsonBody(req)` is duplicated in four files (`api/_lib/auth.js:6`, `api/admin/users.js:11`, `api/auth/login.js:9`, `api/auth/session.js:2`), and both `parseJsonSafe(response)` and `serviceHeaders(serviceRoleKey, extra)` are duplicated between `api/_lib/auth.js:79,87` and `api/admin/users.js:49,85`.
+- Files: `api/_lib/auth.js`, `api/admin/users.js`, `api/auth/login.js`, `api/auth/session.js`
+- Impact: Fixes to JSON body size limits, malformed JSON handling, or auth headers must be applied in multiple places.
+- Fix approach: Import `readJsonBody`, `parseJsonSafe`, and `serviceHeaders` directly from `api/_lib/auth.js` in all serverless handlers (matching `api/_lib/lockout.js:4` and `api/admin/session.js:4`).
 
-**Issue tracking consolidation:**
-- Status: Resolved — the legacy untracked `Bugs and Issues.txt` file has been deleted. Resolved debug sessions live in `.planning/debug/resolved/` (`invoice-page-extra-scrollbars.md`, `push-subscribe-localhost-vercel-dev.md`, `web-push-not-configured-prod.md`).
-- Files: `.planning/debug/resolved/`
-- Impact: For GSD phase execution, track any active or triaged bugs in `.planning/debug/` or phase plans.
+**Large unminified CSS and HTML entry files:**
+- Issue: `luminosity/styles/mobile.css` (1,959 lines), `luminosity/styles/tracker.css` (1,538 lines), `luminosity/styles/invoices.css` (1,384 lines), and `luminosity/tracker.html` (1,041 lines) remain large single files without a CSS modularization or build step.
+- Files: `luminosity/styles/mobile.css`, `luminosity/styles/tracker.css`, `luminosity/styles/invoices.css`, `luminosity/tracker.html`
+- Impact: Slower review and higher selector-override risk in `mobile.css` across all four screens.
+- Fix approach: Split `mobile.css` per surface (or colocate mobile rules) only if cross-screen cascade regressions appear.
+
+**Package version metadata drift:**
+- Issue: `package.json:3` still declares `"version": "0.1.2"` after the v0.1.3 milestone archive (`442ac20`).
+- Files: `package.json`
+- Impact: Minor version-reporting mismatch between repo metadata and milestone tags/archives.
+- Fix approach: Bump `package.json` version during milestone completion or archive automation.
+
+**Untracked local artifacts in working tree:**
+- Issue: `temp.txt` (1 line), `docs/`, and `supabase/` appear as untracked entries in `git status`.
+- Files: `temp.txt`, `docs/`, `supabase/`
+- Impact: Risk of accidentally staging scratch files (`temp.txt`) or diverging from tracked configuration.
+- Fix approach: Delete `temp.txt` and decide whether `docs/` and `supabase/` should be committed or gitignored.
 
 ## Known Bugs
 
-**Invoice date does not auto-update on status change (OPEN):**
-- Symptoms: Moving a project from "ongoing" to "payment pending" does not update any invoice date; the linked invoice keeps its original date.
-- Files: `luminosity/scripts/tracker/render.js` (`updateProjectStatus`, lines 522-532 — sets only `status`/`updatedAt`), `luminosity/scripts/tracker/modals.js` (`openInInvoiceGenerator`, lines 61-83 — handoff `date` comes from project start date via `getProjectDates(p).start`, falling back to today)
-- Trigger: Change a project's status in the tracker; open/refresh the linked invoice.
-- Workaround: Edit the invoice date manually in the invoice studio.
-- Note: No code path anywhere ties a status transition to an invoice-date update (verified by grep across `luminosity/scripts/tracker/`).
+**"Remove Logo" appears not to work (RESOLVED):**
+- Resolution: `renderLogoImage` in `luminosity/scripts/invoices/state.js:264-278` now clears the container and renders `<span class="mono">L</span>` whenever `logoDataUrl` is empty or fails `isSafeLogoDataUrl(...)` (never falling back to `/luminosity/images/logo-dark.png`).
 
-**"Remove Logo" appears not to work (OPEN — root cause identified):**
-- Symptoms: After clicking "Remove logo", the preview still shows a logo image.
-- Files: `luminosity/scripts/invoices/app.js` — handler at lines 718-723 correctly clears `settings.logoDataUrl`, repopulates the form, re-renders, and persists; but `renderLogoImage` (lines 220-233) falls back to `/luminosity/images/logo-dark.png` whenever the data URL is empty, so `#settingsLogoPreview` (line 589-590) and the invoice `#logoBox` (lines 325-326) always render the default brand mark.
-- Trigger: Settings → Logo & Brand Mark → "Remove logo".
-- Workaround: None — the clear-and-persist itself works; the visual symptom is the fallback.
-- Fix approach: Decide the intended empty state (the HTML default is an "L" initial box — `luminosity/invoices.html:115`) and make `renderLogoImage`/its call sites render that (or nothing) instead of the brand PNG when `logoDataUrl` is empty.
+**Invoice date does not auto-update on status change (PARTIALLY RESOLVED):**
+- Current behavior: `window.updateProjectStatus` in `luminosity/scripts/tracker/render.js:596-610` sets `p.pendingDate = getLocalTodayISO()` when transitioning a project to `'pending'`, and `window.openInInvoiceGenerator` in `luminosity/scripts/tracker/modals.js:82` hands off `date: p.pendingDate || start || new Date().toISOString().slice(0, 10)`.
+- Remaining gap: Already-saved historical invoices in `invoices` / `studio_kv` are not mutated when a project status changes. This avoids silent edits to issued invoices, but requires manual editing if a user expects draft/existing invoices to shift automatically.
+- Files: `luminosity/scripts/tracker/render.js`, `luminosity/scripts/tracker/modals.js`
 
-**Extra scrollbars on invoice page (RESOLVED — do not re-file):**
-- Symptoms: Duplicate scrollbars / A4 preview overflow on `luminosity/invoices.html`.
-- Files: `luminosity/scripts/invoices/app.js`
-- Resolution: Commit `f841c1f` (2026-12-26) "fix(invoices): remove extra scrollbars and fit A4 preview to viewport"; session closed in `.planning/debug/resolved/invoice-page-extra-scrollbars.md`.
+**Extra scrollbars on invoice page (RESOLVED):**
+- Resolution: Fixed in commit `f841c1f`; debug session archived in `.planning/debug/resolved/invoice-page-extra-scrollbars.md`.
 
-**Mobile UX unoptimized / buggy (OPEN):**
-- Symptoms: Mobile views are overly spacy, buggy, and provide poor UX across devices.
-- Files: `luminosity/styles/`, `luminosity/tracker.html`, `luminosity/invoices.html`, `admin.html`
-- Fix approach: Full mobile layout rehaul and device testing across Portal, Tracker, Invoices, and Admin views.
+**Mobile UX unoptimized / buggy (ADDRESSED in v0.1.3 Phase 14):**
+- Current state: Dedicated mobile stylesheets and controllers now exist across all views (`luminosity/styles/mobile.css`, `luminosity/scripts/core/mobile-sheet.js`, `luminosity/scripts/tracker/mobile.js`, `luminosity/scripts/invoices/mobile.js`, `luminosity/scripts/admin/mobile.js`) with automated checks in `tests/site/mobile.test.cjs` and `tests/tracker/mobile.test.cjs`.
+- Remaining risk: CSS layout edge cases still require periodic verification on real iOS Safari and Android Chrome devices after UI changes.
 
-**Invoice ID format request (feature ask, not a bug):**
-- Current behavior: `generateInvoiceId` (`luminosity/scripts/invoices/app.js:157`) builds `#` + 3-letter month + 2-digit monthly sequence + 2 random alphanumeric chars, with the monthly counter stored under `seq:<YYYY-MM>` via `StudioDB.nextInvoiceSeq` (localStorage fallback at lines 165-168) and up to 5 collision retries (line 181).
-- If a different format is requested, change `generateInvoiceId` and the counter key scheme together; existing history IDs must stay stable (`getHistoryIndex` dedupe at lines 172-178).
+**Legacy invoice ID heuristic comment:**
+- Issue: `generateInvoiceId` in `luminosity/scripts/invoices/state.js:201` contains the repo's sole `shortcut:` comment: hand-typed IDs matching the old shape are treated as legacy sequence entries (which can only skip sequence numbers, never collide).
+- Files: `luminosity/scripts/invoices/state.js`
+- Impact: Benign occasional sequence gap when users manually enter legacy-shaped invoice IDs.
 
 ## Security Considerations
 
-**Real business data committed to git:**
-- Risk: Five git-tracked backup JSONs contain live studio data (projects, shoots, invoices, settings): `backups/studio-backup-2026-08-29.json`, `backups/studio-backup-2026-09-23.json`, `backups/studio-backup-2026-09-23 (1).json` (duplicate), `backups/studio-backup-2026-09-28.json`, `backups/studio-backup-2026-12-01.json`. Anyone with repo read access obtains client and billing data; `.vercelignore` keeps them off the deploy but not out of git history.
-- Files: `backups/`, `.vercelignore`
-- Current mitigation: Deploy exclusion only.
-- Recommendations: `git rm --cached backups/` + add `backups/` to `.gitignore`; store future backups outside the repo (or encrypted); purge history (e.g. `git filter-repo`) if the exposed data is sensitive.
+**Admin secret cached in `sessionStorage` (RESOLVED):**
+- Resolution: Replaced with server-issued HMAC-SHA256 signed (HKDF-derived key) `HttpOnly; SameSite=Strict; Secure` (except plain-HTTP localhost) cookies scoped to `Path=/api/admin` with a 30-minute TTL (`api/_lib/admin-session.js`, `api/admin/session.js`, `api/admin/users.js`). `luminosity/scripts/admin/state.js` uses `credentials: 'same-origin'` and stores no admin secret in browser storage.
 
-**Admin secret cached in sessionStorage:**
-- Risk: `admin.html` stores the `x-admin-secret` value under sessionStorage key `luminosity:admin_secret` and resends it as a header; any XSS on the admin page can exfiltrate it for the tab's lifetime.
-- Files: `admin.html`, `api/admin/users.js`
-- Current mitigation: Server-side check is sound — SHA-256 digests compared with `crypto.timingSafeEqual` against `ADMIN_SECRET_KEY` in `api/admin/users.js`; sessionStorage is tab-scoped.
-- Recommendations: Keep the server-side gate as the only trust boundary; prefer an httpOnly cookie session or short-lived token if the admin surface grows.
+**CSP allows `'unsafe-inline'` scripts (RESOLVED):**
+- Resolution: `vercel.json` now sets `script-src 'self'` with no `'unsafe-inline'` allowance. Note: `style-src` still allows `'unsafe-inline'` alongside `https://fonts.googleapis.com`.
 
-**CSP allows `'unsafe-inline'` scripts:**
-- Risk: `vercel.json` CSP includes `'unsafe-inline'` in `script-src`, so any injected script runs; this amplifies the XSS risks above, especially given heavy `innerHTML` templating in `luminosity/scripts/tracker/` and `luminosity/scripts/invoices/app.js` (most interpolations are escaped via `escapeHtml`/`escapeHTML`, e.g. `luminosity/scripts/tracker/clients.js:272`, but the pattern is easy to break).
-- Files: `vercel.json`
-- Current mitigation: Escaping helpers + SRI-pinned Supabase SDK.
-- Recommendations: Externalize inline scripts (admin extraction above) and move to nonce/hash-based CSP.
+**Third-party CDN scripts without SRI (RESOLVED):**
+- Resolution: Both runtime JS libraries are now self-hosted under `luminosity/scripts/vendor/` (`supabase.min.js` loaded at `luminosity/tracker.html:210` and `luminosity/invoices.html:27`; `html2pdf.bundle.min.js` loaded at `luminosity/invoices.html:26`). No external `<script src="https://...">` tags remain in any HTML page.
 
-**Third-party script without SRI:**
-- Risk: `html2pdf.js@0.10.1` loads from cdnjs with no integrity attribute (`luminosity/invoices.html:29`), while `@supabase/supabase-js@2.120.1` is SRI-pinned (`luminosity/invoices.html:35`, `luminosity/tracker.html:208`).
-- Files: `luminosity/invoices.html`
-- Recommendations: Add SRI or bundle the PDF library locally.
+**Real business data committed to git (RESOLVED):**
+- Resolution: `backups/` is listed in `.gitignore` and `.vercelignore`, and `git ls-files backups/` plus `git log --oneline -- backups/` return empty (local directory still exists on disk).
 
-**No application-level rate limiting on auth endpoints:**
-- Risk: `api/auth/login.js` has no throttle/lockout logic (verified by grep); brute-force surface depends entirely on platform controls.
+**No application-level rate limiting on auth endpoints (RESOLVED):**
+- Resolution: Both `api/auth/login.js` and `api/admin/session.js` enforce atomic Supabase-backed throttling via `lockout.reserveAttempt()` calling `public.reserve_auth_attempt` (`database/schema.sql:965`, `api/_lib/lockout.js:140-188`: 5 failed attempts, 900s window/lockout). Stale rows older than 86,400s are pruned daily during the cron dispatch via `lockout.pruneStaleLockouts()` calling `public.prune_stale_auth_lockouts` (`api/push/dispatch.js:184`, `database/schema.sql:1061`).
+
+**Fail-open behavior on auth lockout errors (OPEN):**
+- Risk: In `api/_lib/lockout.js:140-188`, `reserveAttempt()` returns `{ reserved: false, allowed: true, failedAttempts: 0, locked: false, retryAfter: 0 }` when `SUPABASE_SERVICE_ROLE_KEY` is missing, when the RPC returns non-OK, or when `fetch` throws. During a Supabase REST hiccup or misconfiguration, brute-force protection silently disables itself.
+- Files: `api/_lib/lockout.js`, `api/auth/login.js`, `api/admin/session.js`
+- Current mitigation: `console.error` / `console.warn` logs on failure; `api/admin/session.js:44` already refuses `POST` when `serviceRoleKey` is absent.
+- Recommendations: Decide whether `api/auth/login.js` should fail closed (`503`) on missing `SUPABASE_SERVICE_ROLE_KEY` or RPC outage; add alerting on `Lockout reserve error` logs.
+
+**Lockout cleared before checking `is_active === false` (OPEN — minor):**
+- Risk: In `api/auth/login.js:124-156`, `lockout.clearLockout()` runs immediately after `authRes.ok` and before verifying `studio_profiles.is_active === false`. A disabled user with valid credentials resets their own lockout counter before receiving `403`.
 - Files: `api/auth/login.js`
-- Recommendations: Add throttling or document the relied-upon Vercel/platform protection.
+- Recommendations: Move `clearLockout()` after the `is_active` check completes cleanly.
 
 **Secret-file hygiene (existence noted only — contents never read):**
-- `.env`, `.env.local`, and `env variables.txt` exist at the repo root; all three are gitignored (`.gitignore:27,29`) and deploy-excluded (`.vercelignore`). `env variables.txt` is a plaintext credential list — keep it out of any sync/share/backup path.
-- `.planning/milestones/v1.0-phases/01-multi-user-auth-data-isolation-security-foundation/01-PATTERNS.md:42` contains an example JWT with a Supabase anon key. Anon keys are public-by-design and RLS is enforced (`database/schema.sql`), so this is informational; phase plans also carry a grep gate keeping `api/config.js` clean.
+- `.env` and `.env.local` exist at the repo root; both are gitignored (`.gitignore`) and excluded from Vercel deploys (`.vercelignore`). Keep them out of sync/share paths.
 
 ## Performance Bottlenecks
 
-**None measured during mapping.**
-- Problem: No runtime hot spots identified; the cost of the oversized files above is maintainability, not latency (see Tech Debt).
-- Files: `luminosity/scripts/core/db.js`, `admin.html` (~52 KB inline payload parsed on every admin load — minor)
-- Improvement path: Re-audit after module splits if admin load time or sync latency becomes a user-reported issue.
+**Sequential unbundled script/stylesheet loading (minor):**
+- Problem: Because the project intentionally uses a zero-build static architecture, each page (`luminosity/tracker.html`, `luminosity/invoices.html`) loads many individual `<script>` tags in dependency order, plus large unminified stylesheets (`luminosity/styles/mobile.css` 1,959 lines, `tracker.css` 1,538 lines, `invoices.css` 1,384 lines).
+- Files: `luminosity/tracker.html`, `luminosity/invoices.html`, `luminosity/styles/mobile.css`
+- Cause: No bundler or minifier step (`vercel.json` has `"buildCommand": null`).
+- Improvement path: HTTP/2 mitigates most latency; revisit only if real-device LCP/TTI degrades.
+
+**Self-hosted vendor bundle weight:**
+- Problem: `luminosity/scripts/vendor/html2pdf.bundle.min.js` and `luminosity/scripts/vendor/supabase.min.js` are served from the app origin rather than a shared public CDN cache.
+- Files: `luminosity/scripts/vendor/html2pdf.bundle.min.js`, `luminosity/scripts/vendor/supabase.min.js`
+- Cause: Intentional trade-off to enforce `script-src 'self'` CSP and eliminate third-party JS availability/SRI risk.
+- Improvement path: Rely on standard edge caching; consider loading `html2pdf.bundle.min.js` lazily on PDF export if invoice page initial load becomes slow on mobile.
 
 ## Fragile Areas
 
 **Tracker → invoice handoff via storage keys:**
-- Files: `luminosity/scripts/tracker/modals.js` (lines 61-83 stages the payload with a `stagedAt` timestamp), consumed by `luminosity/scripts/invoices/app.js`
-- Why fragile: Cross-page contract is a bare storage key + ad-hoc payload shape; staging failures are swallowed, so a broken handoff fails silently.
-- Safe modification: Treat the key name and payload fields (`projectId`, `clientId`, `title`, `date`, `payment`, `paid`, `stagedAt`) as a stable contract; change both sides in one commit.
-- Test coverage: None (no tracker/invoices tests exist).
+- Files: `luminosity/scripts/tracker/modals.js:61-95` → `luminosity/scripts/invoices/`
+- Why fragile: Cross-page contract relies on the scoped `invoiceApp:incoming_project` storage key and payload shape (`projectId`, `clientId`, `title`, `date`, `payment`, `paid`, `stagedAt`).
+- Safe modification: Update producer and consumer together and run `npm run test:tracker` (`tests/tracker/handoff.test.cjs`).
 
-**Invoice ID generation and monthly counters:**
-- Files: `luminosity/scripts/invoices/app.js` (lines 157-182)
-- Why fragile: Dual-path counter (`StudioDB.nextInvoiceSeq` cloud vs. localStorage `seq:<YYYY-MM>` fallback) and only 5 collision retries with 2 random chars; concurrent generation on the fallback path can collide.
-- Safe modification: Keep counter increments atomic through `StudioDB` when cloud is connected; test ID uniqueness across tabs before changing the format.
+**Global namespace script load order:**
+- Files: `luminosity/tracker.html`, `luminosity/invoices.html`, `admin.html`
+- Why fragile: Zero-build IIFEs attach to `window.StudioDB`, `window.InvoiceStudio`, `window.LuminosityAdmin`, and `window.LuminosityTracker` in strict `<script>` order.
+- Safe modification: Always run `npm run test:site` (`tests/site/script-order.test.cjs`) after adding, renaming, or reordering `<script>` tags.
 
-**Cloud-sync state machine in db.js:**
-- Files: `luminosity/scripts/core/db.js` — per-user key namespacing (`userKey`, line 70), pending-delete ledgers (lines 158-280), legacy migration (`migrateLegacyProjectsCache`, line 136), RPC-error handling (`isMissingRpcError`, line 288), `createClient` (line 566)
-- Why fragile: Sync semantics span offline writes, pending deletes, and migration in one 1831-line file; a wrong change causes silent cross-device data loss.
-- Safe modification: Add characterization tests around sync/delete/migration paths before refactoring; prefer extraction over in-place surgery.
+**Invoice ID generation and monthly sequence counters:**
+- Files: `luminosity/scripts/invoices/state.js:174-230`
+- Why fragile: Uses dual-path sequencing (`StudioDB.nextInvoiceSeq` atomic cloud RPC vs. `localStorage` fallback under `seq:<YYYY-MM>`) plus a `for (;;)` collision-retry loop (10 attempts per sequence number).
+- Safe modification: Keep cloud counter increments atomic through `public.next_invoice_seq` (`database/schema.sql:437`) and verify changes with `npm run test:invoices`.
 
-**Inert service worker contract:**
+**Cloud-sync state machine across `db/` modules:**
+- Files: `luminosity/scripts/core/db.js`, `luminosity/scripts/core/db/{state,projects,clients,kv}.js`
+- Why fragile: Pending-delete ledgers, per-user key namespacing, legacy migration, and self-echo suppression span five files; regressions can cause silent cross-device data loss.
+- Safe modification: Run `npm run test:core` (`tests/core/db.test.cjs`) before and after any sync change.
+
+**Service worker notification contract:**
 - Files: `luminosity/sw.js` (291 lines)
-- Why fragile: Intentionally registers zero fetch listeners and performs zero Cache API operations; future PWA/offline work must preserve or consciously change that contract.
+- Why fragile: Scoped to `/luminosity/` with `Cache-Control: no-cache, no-store, must-revalidate` (`vercel.json`); push/notification changes must not accidentally introduce stale caching of auth-gated pages.
+- Safe modification: Verify with `npm run test:push` (`tests/push/sw.test.cjs`).
 
 ## Scaling Limits
 
-**Not detected.**
-- Current capacity: Vercel serverless API + Supabase with per-user RLS (`database/schema.sql` — all user-owned tables scoped by `auth.uid() = user_id`) scales horizontally.
-- Limit: The only client-side ceiling is browser storage quota for the offline KV fallback (settings, drafts, `seq:<month>` counters in `luminosity/scripts/invoices/app.js` and `luminosity/scripts/core/db.js`).
-- Scaling path: Ensure cloud sync stays connected so KV operations route through `StudioDB` instead of localStorage.
+**Daily stale-lockout pruning tied to push dispatch cron:**
+- Current capacity: `auth_lockouts` pruning runs once daily at `08:00 UTC` via `vercel.json` cron `/api/push/dispatch` (`api/push/dispatch.js:184`, `STALE_LOCKOUT_SECONDS = 86400`).
+- Limit: If `CRON_SECRET` / push dispatch is disabled or returns early on missing push schema (`api/push/dispatch.js:172-180`), `pruneStaleLockouts()` is skipped and stale `auth_lockouts` rows accumulate.
+- Scaling path: Run `pruneStaleLockouts()` unconditionally in the cron path or via a separate scheduled job / `pg_cron`.
+
+**Browser storage quota on offline fallback:**
+- Current capacity: `localStorage` backs offline project/client caches and KV fallbacks (`luminosity/scripts/core/db/`, `luminosity/scripts/invoices/data.js`).
+- Limit: Typically ~5 MB per origin across browsers (large base64 logos consume quota quickly).
+- Scaling path: Keep cloud sync active and enforce compressed JPEG logo resizing (`luminosity/scripts/invoices/form.js:494`).
 
 ## Dependencies at Risk
 
-**web-push:**
-- Risk: None detected — sole runtime dependency (`web-push@^3.6.7`, `package.json`), used by `api/push/`; actively maintained.
-- Impact: N/A.
-- Migration plan: N/A.
+**`web-push` (`^3.6.7`):**
+- Risk: Low — sole runtime npm dependency (`package.json`), Node `>=22` required.
+- Impact: Breaks `/api/push/dispatch` and `/api/push/test` if unmaintained or incompatible with future Node runtimes.
+- Migration plan: Monitor releases; isolated behind `api/_lib/push.js`.
 
-**CDN-loaded runtime libraries:**
-- Risk: `@supabase/supabase-js@2.120.1` (jsdelivr, SRI-pinned) and `html2pdf.js@0.10.1` (cdnjs, no SRI, older pin) are fetched at runtime; a CDN outage or tampered unpinned asset breaks the app.
-- Files: `luminosity/invoices.html:29,35`, `luminosity/tracker.html:208`
-- Migration plan: Add SRI to html2pdf or bundle both libraries locally during the module-split work.
+**Vendored client libraries:**
+- Risk: `luminosity/scripts/vendor/supabase.min.js` and `luminosity/scripts/vendor/html2pdf.bundle.min.js` have no automated dependency-update tooling (e.g., Dependabot/Renovate) because they are committed minified bundles.
+- Impact: Upstream security or browser-compatibility fixes must be applied manually.
+- Migration plan: Periodically refresh vendored bundles and record exact versions alongside `package.json` or a vendor README.
+
+**Google Fonts stylesheet:**
+- Risk: External CSS dependency (`fonts.googleapis.com` / `fonts.gstatic.com` in `luminosity/invoices.html:23-24`, `luminosity/tracker.html`) — the only external runtime asset left after self-hosting JS libraries.
+- Impact: Degrades typography to system fallbacks when offline or blocked.
 
 ## Missing Critical Features
 
-**Invoice-date automation on status transitions:**
-- Problem: Nothing updates invoice dates when a project moves to "payment pending" (see Known Bugs); the billing workflow requires manual date edits.
-- Blocks: Automated ongoing → payment-pending → invoiced billing workflow.
+**Automated linting, formatting, and CI gates:**
+- Problem: No `eslint`, `prettier`, `biome`, or `.github/workflows/` CI pipeline enforces code style or automatically runs `npm test` on PRs/pushes.
+- Blocks: Automated regression gating before Vercel deploys.
 
 **Customizable invoice ID format:**
-- Problem: ID format is hardcoded in `generateInvoiceId` (`luminosity/scripts/invoices/app.js:157`).
-- Blocks: Studio numbering conventions that match the user's existing invoice series.
+- Problem: ID format is hardcoded as `MON + LEAD RAND + SEQ(2+) + TAIL RAND` in `luminosity/scripts/invoices/state.js:174-230`.
+- Blocks: Studios requiring custom prefixes or matching an existing sequential series.
 
 ## Test Coverage Gaps
 
-**Entire client app surface is untested:**
-- What's not tested: `luminosity/scripts/core/db.js` (sync/data integrity), `luminosity/scripts/invoices/app.js` (money math, ID generation, settings persistence), `luminosity/scripts/tracker/*` (state, render, handoff), `admin.html` + `api/admin/users.js`, `api/auth/*`.
-- Files: `tests/push/*.test.cjs` (12 files) and `tests/site/*.test.cjs` (2 files) are the complete suite (`package.json` scripts: `npm run test:push`, `npm run test:site`; runner `node --test`, Node >= 22).
-- Risk: Regressions in sync, invoicing, or auth ship silently — these are the money- and data-integrity-critical paths.
-- Priority: High — start with `db.js` sync/delete paths and invoice ID/counter logic; use the existing `node --test` + `.test.cjs` pattern from `tests/push/`.
+**Previously untested client/API surfaces (RESOLVED in v0.1.3):**
+- Current suite: 26 `*.test.cjs` files runnable via `npm test` (`node --test`, Node `>=22`):
+  - `tests/admin/` (`console`, `session-api`, `users-api`)
+  - `tests/auth/` (`login`, `logout`, `session`)
+  - `tests/core/` (`db`)
+  - `tests/invoices/` (`app`)
+  - `tests/push/` (10 files covering client, deeplink, dispatch, kv-restore, pipeline, preferences, sw, test-endpoint, tray, tray-prefs)
+  - `tests/site/` (`hygiene`, `landing`, `mobile`, `readme`, `script-order`)
+  - `tests/tracker/` (`handoff`, `mobile`, `state`)
+
+**No browser E2E, live DB/RLS, or coverage reporting:**
+- What's not tested: Real browser layout/CSS rendering (especially mobile breakpoints in `luminosity/styles/mobile.css`), actual `html2pdf` PDF output, live Supabase PostgreSQL RLS/RPC execution against `database/schema.sql`, and end-to-end Web Push delivery to physical browsers.
+- Files: `package.json`, `database/schema.sql`, `luminosity/styles/mobile.css`
+- Risk: Visual regressions, SQL/RLS drift, or PDF rendering bugs can pass unit/static `node --test` checks.
+- Priority: Medium — add a `node --test --experimental-test-coverage` script and a lightweight Playwright smoke suite if visual/mobile regressions recur.
 
 ---
 
-*Concerns audit: 2026-12-30*
+*Concerns audit: 2027-01-02*
