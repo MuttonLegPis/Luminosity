@@ -216,8 +216,30 @@
           N.populateSettingsForm();
 
           // Check for incoming project from Project Tracker (keep staged until invoice:draft commits)
+          const sanitizeHandoffText = (val) => {
+            if (val === null || val === undefined) return '';
+            const trimmed = String(val).trim();
+            const lower = trimmed.toLowerCase();
+            if (!trimmed || lower === 'null' || lower === 'undefined' || lower === 'nan') return '';
+            return trimmed;
+          };
+          const sanitizeHandoffDate = (val) => {
+            const clean = sanitizeHandoffText(val);
+            const match = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (!match) return '';
+            const year = Number(match[1]);
+            const month = Number(match[2]);
+            const day = Number(match[3]);
+            const dt = new Date(Date.UTC(year, month - 1, day));
+            if (dt.getUTCFullYear() !== year || dt.getUTCMonth() !== month - 1 || dt.getUTCDate() !== day) {
+              return '';
+            }
+            return clean;
+          };
+
           let incomingLsKey = null;
           let corruptStaging = false;
+          let incomingFee = 0;
           try {
             incomingLsKey = N.getScopedStorageKey('invoiceApp:incoming_project');
             const lsRaw = (incomingLsKey && typeof localStorage !== 'undefined' && localStorage)
@@ -227,13 +249,14 @@
               ? sessionStorage.getItem('invoiceApp:incoming_project')
               : null;
             // INV-05: a staged copy counts only when it parses to an object with
-            // a string title; anything else is corrupt, never silently skipped.
+            // a non-empty, non-garbage string title; anything else is corrupt.
             const readStaged = raw => {
               if (raw === null) return { corrupt: false, payload: null };
               try {
                 const parsed = JSON.parse(raw);
                 const ok = parsed !== null && typeof parsed === 'object' &&
-                  !Array.isArray(parsed) && typeof parsed.title === 'string';
+                  !Array.isArray(parsed) && typeof parsed.title === 'string' &&
+                  sanitizeHandoffText(parsed.title) !== '';
                 return ok ? { corrupt: false, payload: parsed } : { corrupt: true, payload: null };
               } catch (e) {
                 return { corrupt: true, payload: null };
@@ -261,17 +284,27 @@
           }
 
           if (incomingProject && typeof incomingProject === 'object') {
-            N.invoice.date = incomingProject.date || N.todayISO();
+            const cleanClientId = sanitizeHandoffText(incomingProject.clientId);
+            const cleanTitle = sanitizeHandoffText(incomingProject.title);
+            const cleanClientName = sanitizeHandoffText(incomingProject.clientName);
+            const cleanCompany = sanitizeHandoffText(incomingProject.company);
+            const cleanPhone = sanitizeHandoffText(incomingProject.phone);
+            const cleanEmail = sanitizeHandoffText(incomingProject.email);
+            const cleanDeliverables = sanitizeHandoffText(incomingProject.deliverables);
+            const cleanProjectScope = sanitizeHandoffText(incomingProject.projectScope);
+
+            N.invoice.date = sanitizeHandoffDate(incomingProject.date) || N.todayISO();
             N.invoice.id = await N.generateInvoiceId(N.invoice.date);
-            N.invoice.clientId = incomingProject.clientId || '';
-            N.invoice.billName = incomingProject.clientName || incomingProject.title || '';
-            N.invoice.billCompany = incomingProject.company || '';
-            N.invoice.billPhone = incomingProject.phone || '';
-            N.invoice.billEmail = incomingProject.email || '';
-            N.invoice.project = incomingProject.projectScope || incomingProject.deliverables || incomingProject.title || '';
-            const fee = Number(incomingProject.payment) || 0;
-            const titlePart = incomingProject.title ? String(incomingProject.title) : '';
-            const deliverablesPart = incomingProject.deliverables ? String(incomingProject.deliverables) : '';
+            N.invoice.clientId = cleanClientId;
+            N.invoice.billName = cleanClientName || cleanTitle;
+            N.invoice.billCompany = cleanCompany;
+            N.invoice.billPhone = cleanPhone;
+            N.invoice.billEmail = cleanEmail;
+            N.invoice.project = cleanProjectScope || cleanDeliverables || cleanTitle;
+            const rawFee = Number(incomingProject.payment);
+            incomingFee = Number.isFinite(rawFee) && rawFee > 0 ? rawFee : 0;
+            const titlePart = cleanTitle;
+            const deliverablesPart = cleanDeliverables;
             const itemDesc = (titlePart && deliverablesPart)
               ? `${titlePart} — ${deliverablesPart}`
               : (titlePart || deliverablesPart || 'Studio & Production Services');
@@ -279,9 +312,10 @@
               key: Math.random().toString(36).slice(2, 9),
               description: itemDesc,
               qty: 1,
-              price: fee
+              price: incomingFee
             }];
-            N.invoice.advance = Number(incomingProject.paid) || 0;
+            const rawPaid = Number(incomingProject.paid);
+            N.invoice.advance = Number.isFinite(rawPaid) ? rawPaid : 0;
             N.invoice.discount = 0;
           } else {
             incomingProject = null;
@@ -307,13 +341,37 @@
           }
 
           await N.loadSavedClients();
-          if (incomingProject && N.invoice.clientId) {
-            const matchedClient = N.savedClients.find(c => c && c.id === N.invoice.clientId);
+          if (incomingProject) {
+            let matchedClient = N.invoice.clientId
+              ? N.savedClients.find(c => c && c.id === N.invoice.clientId)
+              : null;
+            if (!matchedClient && !N.invoice.clientId) {
+              const candidateName = (sanitizeHandoffText(incomingProject.clientName) || sanitizeHandoffText(incomingProject.title)).toLowerCase();
+              if (candidateName) {
+                matchedClient = N.savedClients.find(c => c && sanitizeHandoffText(c.name).toLowerCase() === candidateName) || null;
+              }
+            }
             if (matchedClient) {
-              if (!incomingProject.clientName && matchedClient.name) N.invoice.billName = matchedClient.name;
-              if (!incomingProject.company && matchedClient.company) N.invoice.billCompany = matchedClient.company;
-              if (!incomingProject.phone && matchedClient.phone) N.invoice.billPhone = matchedClient.phone;
-              if (!incomingProject.email && matchedClient.email) N.invoice.billEmail = matchedClient.email;
+              if (!N.invoice.clientId && matchedClient.id) N.invoice.clientId = matchedClient.id;
+              if (!sanitizeHandoffText(incomingProject.clientName) && !N.invoice.billName && matchedClient.name) {
+                N.invoice.billName = sanitizeHandoffText(matchedClient.name);
+              } else if (!sanitizeHandoffText(N.invoice.billName) && matchedClient.name) {
+                N.invoice.billName = sanitizeHandoffText(matchedClient.name);
+              }
+              if (!sanitizeHandoffText(N.invoice.billCompany) && matchedClient.company) N.invoice.billCompany = sanitizeHandoffText(matchedClient.company);
+              if (!sanitizeHandoffText(N.invoice.billPhone) && matchedClient.phone) N.invoice.billPhone = sanitizeHandoffText(matchedClient.phone);
+              if (!sanitizeHandoffText(N.invoice.billEmail) && matchedClient.email) N.invoice.billEmail = sanitizeHandoffText(matchedClient.email);
+            }
+          }
+
+          let incompleteWarning = '';
+          if (incomingProject) {
+            const missingDetails = [];
+            if (!sanitizeHandoffText(N.invoice.billName)) missingDetails.push('client name');
+            if (!(incomingFee > 0)) missingDetails.push('project fee');
+            if (!sanitizeHandoffText(incomingProject.deliverables)) missingDetails.push('deliverables');
+            if (missingDetails.length) {
+              incompleteWarning = 'Project imported with missing details (' + missingDetails.join(', ') + '). Review before exporting.';
             }
           }
 
@@ -324,12 +382,17 @@
             stagedDraftCommitted = draftResult.committedToCloud;
             stagedDraftWrittenLocally = draftResult.writtenLocally;
             if (!stagedDraftCommitted) {
-              const stagedNotice = stagedDraftWrittenLocally
+              const baseStagedNotice = stagedDraftWrittenLocally
                 ? 'Cloud sync offline — staged invoice draft saved on this device.'
                 : 'Could not save staged invoice draft to cloud. Your draft remains saved on this device.';
-              N.updatePersistNoteStatus(stagedDraftWrittenLocally ? 'offline' : 'error', stagedNotice);
-              N.setSettingsStatus(stagedNotice);
+              const stagedNotice = incompleteWarning
+                ? `${baseStagedNotice} ${incompleteWarning}`
+                : baseStagedNotice;
+              N.updatePersistNoteStatus(stagedDraftWrittenLocally ? 'offline' : 'error', baseStagedNotice);
+              N.setSettingsStatus(baseStagedNotice);
               N.showInvoiceNotice(stagedNotice, stagedDraftWrittenLocally ? 'warning' : 'error');
+            } else if (incompleteWarning) {
+              N.showInvoiceNotice(incompleteWarning, 'warning');
             }
           }
 

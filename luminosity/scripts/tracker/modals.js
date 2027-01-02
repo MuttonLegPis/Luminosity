@@ -69,19 +69,45 @@
     const linkedClient = (p.clientId && typeof T.getClientById === 'function')
       ? T.getClientById(p.clientId)
       : null;
+    const sanitizeField = (val) => {
+      if (val === null || val === undefined) return '';
+      const trimmed = String(val).trim();
+      const lower = trimmed.toLowerCase();
+      if (!trimmed || lower === 'null' || lower === 'undefined' || lower === 'nan') return '';
+      return trimmed;
+    };
+    const sanitizeISODate = (val) => {
+      const clean = sanitizeField(val);
+      const match = clean.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!match) return '';
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      const day = Number(match[3]);
+      const dt = new Date(Date.UTC(year, month - 1, day));
+      if (dt.getUTCFullYear() !== year || dt.getUTCMonth() !== month - 1 || dt.getUTCDate() !== day) {
+        return '';
+      }
+      return clean;
+    };
+    const cleanTitle = sanitizeField(p.title);
+    const cleanDeliverables = sanitizeField(p.deliverables);
+    const rawPayment = Number(p.payment);
+    const cleanPayment = Number.isFinite(rawPayment) && rawPayment > 0 ? rawPayment : 0;
+    const rawPaid = Number(paid);
+    const cleanPaid = Number.isFinite(rawPaid) ? rawPaid : 0;
     const payload = {
       projectId: p.id,
-      clientId: p.clientId || '',
-      title: p.title || '',
-      clientName: (linkedClient && linkedClient.name) ? linkedClient.name : p.title,
-      company: (linkedClient && linkedClient.company) ? linkedClient.company : '',
-      phone: (linkedClient && linkedClient.phone) ? linkedClient.phone : '',
-      email: (linkedClient && linkedClient.email) ? linkedClient.email : '',
-      deliverables: p.deliverables || '',
-      projectScope: p.deliverables ? `${p.title}\nScope: ${p.deliverables}` : p.title,
-      date: p.pendingDate || start || new Date().toISOString().slice(0, 10),
-      payment: Number(p.payment) || 0,
-      paid: paid,
+      clientId: sanitizeField(p.clientId),
+      title: cleanTitle,
+      clientName: sanitizeField(linkedClient && linkedClient.name) || cleanTitle,
+      company: sanitizeField(linkedClient && linkedClient.company),
+      phone: sanitizeField(linkedClient && linkedClient.phone),
+      email: sanitizeField(linkedClient && linkedClient.email),
+      deliverables: cleanDeliverables,
+      projectScope: cleanDeliverables ? `${cleanTitle}\nScope: ${cleanDeliverables}` : cleanTitle,
+      date: sanitizeISODate(p.pendingDate) || sanitizeISODate(start) || new Date().toISOString().slice(0, 10),
+      payment: cleanPayment,
+      paid: cleanPaid,
       stagedAt: Date.now()
     };
     // The invoice page reads both stores and picks the newer stagedAt, so one

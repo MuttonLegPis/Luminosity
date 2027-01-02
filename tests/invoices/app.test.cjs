@@ -1202,7 +1202,7 @@ test('incoming handoff maps the full tracker payload onto the invoice', async ()
 test('PINNED (INV-05): handoff with refusing cloud store still drafts locally and warns', async () => {
   const scopedKey = 'user-alpha::invoiceApp:incoming_project';
   const h = createInvoiceHarness({
-    seedLocalStorage: { [scopedKey]: JSON.stringify({ title: 'Offline Job', stagedAt: 5 }) }
+    seedLocalStorage: { [scopedKey]: JSON.stringify({ title: 'Offline Job', clientName: 'Offline Job', deliverables: 'Edit', payment: 500, stagedAt: 5 }) }
   });
   // The interceptor is installed synchronously, before init()'s first await
   // resolves, so it is in place when persistInvoiceDraft runs.
@@ -1244,11 +1244,13 @@ test('a corrupt copy never hides a valid one: the valid payload applies and no e
   const scopedKey = 'user-alpha::invoiceApp:incoming_project';
   const h = createInvoiceHarness({
     seedLocalStorage: { [scopedKey]: '{not json' },
-    seedSessionStorage: { 'invoiceApp:incoming_project': JSON.stringify({ title: 'Valid Copy', stagedAt: 10, payment: 50 }) }
+    seedSessionStorage: { 'invoiceApp:incoming_project': JSON.stringify({ title: 'Valid Copy', clientName: 'Valid Copy', deliverables: 'Edit', stagedAt: 10, payment: 50 }) }
   });
   await h.waitForHydration();
+  const notice = h.el('invoiceStatusNotice');
   assert.equal(h.el('billName').value, 'Valid Copy', 'valid copy applies despite the corrupt localStorage copy');
-  assert.equal(h.el('invoiceStatusNotice').textContent, '', 'no error notice when a valid copy exists');
+  assert.equal(notice.classList.contains('is-error'), false, 'no error notice when a valid copy exists');
+  assert.equal(notice.textContent, '', 'complete valid payload emits no warning');
   assert.ok(h.kvJson('invoice:draft'), 'staged draft committed');
 });
 
@@ -1658,4 +1660,140 @@ test('T-14-09: invoice id with a double quote is escaped in data-more and aria-l
     html.includes('aria-label="More actions for invoice #INV&quot;99"'),
     'aria-label escapes double quotes'
   );
+});
+
+// ---------------------------------------------------------------------------
+// AUTO-01 / AUTO-02 — handoff sanitization, client fallback & warnings
+// ---------------------------------------------------------------------------
+
+test('AUTO-01: garbage handoff values never leak into invoice fields or overwrite studio defaults', async () => {
+  const scopedKey = 'user-alpha::invoiceApp:incoming_project';
+  const h = createInvoiceHarness({
+    seedStudio: {
+      settings: JSON.stringify({ bizName: 'Luminav Films', bizEmail: 'studio@luminav.example', currency: '₹' })
+    },
+    seedLocalStorage: {
+      [scopedKey]: JSON.stringify({
+        clientId: '  null  ',
+        title: '  Commercial Edit  ',
+        clientName: 'undefined',
+        company: 'NaN',
+        phone: '   ',
+        email: 'NULL',
+        deliverables: 'undefined',
+        projectScope: '   ',
+        date: '2026-12-01',
+        payment: 'NaN',
+        paid: 'undefined',
+        stagedAt: 100
+      })
+    }
+  });
+  await h.waitForHydration();
+
+  assert.equal(h.el('billName').value, 'Commercial Edit', 'garbage clientName falls back to sanitized title');
+  assert.equal(h.el('billCompany').value, '', 'NaN company sanitized to empty');
+  assert.equal(h.el('billPhone').value, '', 'whitespace phone sanitized to empty');
+  assert.equal(h.el('billEmail').value, '', 'NULL email sanitized to empty');
+  assert.equal(h.el('projectDetails').value, 'Commercial Edit', 'whitespace projectScope falls back to title');
+  const desc = h.el('itemsContainer').querySelectorAll('.item-desc')[0];
+  assert.equal(desc.value, 'Commercial Edit', 'garbage deliverables omitted from line item description');
+  assert.equal(h.window.InvoiceStudio.settings.bizName, 'Luminav Films', 'studio defaults untouched');
+  assert.equal(h.window.InvoiceStudio.settings.bizEmail, 'studio@luminav.example', 'studio email untouched');
+  assert.equal(h.window.InvoiceStudio.settings.currency, '₹', 'studio currency untouched');
+});
+
+test('AUTO-01: invalid incomingProject.date falls back to today ISO date', async () => {
+  const scopedKey = 'user-alpha::invoiceApp:incoming_project';
+  const badDates = ['not-a-date', '2026-02-31', 'null', '   '];
+  for (const badDate of badDates) {
+    const h = createInvoiceHarness({
+      seedLocalStorage: {
+        [scopedKey]: JSON.stringify({
+          title: 'Date Fallback Job',
+          clientName: 'Date Client',
+          deliverables: 'Edit',
+          date: badDate,
+          payment: 1200,
+          stagedAt: 200
+        })
+      }
+    });
+    await h.waitForHydration();
+    assert.equal(h.el('invoiceDate').value, localTodayISO(), `bad date ${JSON.stringify(badDate)} falls back to today`);
+  }
+});
+
+test('AUTO-01: missing clientId performs exact case-insensitive savedClients match and fills missing contact fields', async () => {
+  const scopedKey = 'user-alpha::invoiceApp:incoming_project';
+  const h = createInvoiceHarness({
+    seedLocalStorage: {
+      [scopedKey]: JSON.stringify({
+        title: 'Autumn Campaign',
+        clientName: '  acme studios  ',
+        company: '',
+        phone: 'null',
+        email: '',
+        deliverables: 'Full Shoot',
+        payment: 5000,
+        stagedAt: 300
+      })
+    }
+  });
+  h.studio._clients = [{
+    id: 'cli-42',
+    name: 'Acme Studios',
+    company: 'Acme Studios LLP',
+    phone: '+91 98765 43210',
+    email: 'accounts@acme.example'
+  }];
+  await h.waitForHydration();
+
+  assert.equal(h.window.InvoiceStudio.invoice.clientId, 'cli-42', 'matched clientId assigned');
+  assert.equal(h.el('billName').value, 'acme studios', 'sanitized incoming client name preserved');
+  assert.equal(h.el('billCompany').value, 'Acme Studios LLP', 'missing company filled from saved client');
+  assert.equal(h.el('billPhone').value, '+91 98765 43210', 'garbage phone filled from saved client');
+  assert.equal(h.el('billEmail').value, 'accounts@acme.example', 'missing email filled from saved client');
+});
+
+test('AUTO-02: valid handoff missing fee or deliverables populates available fields and shows non-blocking warning', async () => {
+  const scopedKey = 'user-alpha::invoiceApp:incoming_project';
+  const h = createInvoiceHarness({
+    seedLocalStorage: {
+      [scopedKey]: JSON.stringify({
+        title: 'Partial Job',
+        clientName: 'Partial Client',
+        deliverables: '',
+        payment: 0,
+        stagedAt: 400
+      })
+    }
+  });
+  await h.waitForHydration();
+
+  assert.equal(h.el('billName').value, 'Partial Client', 'available client name still populated');
+  assert.equal(h.el('projectDetails').value, 'Partial Job', 'available project title still populated');
+  const notice = h.el('invoiceStatusNotice');
+  assert.equal(notice.hidden, false, 'warning notice visible');
+  assert.equal(notice.classList.contains('is-warning'), true, 'uses warning style');
+  assert.equal(notice.classList.contains('is-error'), false, 'not an error notice');
+  assert.ok(notice.textContent.includes('project fee'), 'lists missing project fee');
+  assert.ok(notice.textContent.includes('deliverables'), 'lists missing deliverables');
+  assert.ok(h.timers.pending.some(t => t.ms === 5500), 'warning notice auto-dismisses (non-blocking)');
+});
+
+test('AUTO-02: whitespace-only or literal garbage title payload is treated as corrupt and cleared', async () => {
+  const scopedKey = 'user-alpha::invoiceApp:incoming_project';
+  for (const badTitle of ['   ', 'undefined', 'null', 'NaN']) {
+    const h = createInvoiceHarness({
+      seedLocalStorage: {
+        [scopedKey]: JSON.stringify({ title: badTitle, payment: 500, stagedAt: 10 })
+      }
+    });
+    await h.waitForHydration();
+    const notice = h.el('invoiceStatusNotice');
+    assert.equal(notice.hidden, false, `notice visible for title ${JSON.stringify(badTitle)}`);
+    assert.equal(notice.classList.contains('is-error'), true, `sticky error style for title ${JSON.stringify(badTitle)}`);
+    assert.equal(h.localStorage.getItem(scopedKey), null, 'corrupt payload cleared');
+  }
 });

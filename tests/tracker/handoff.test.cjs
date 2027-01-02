@@ -536,3 +536,108 @@ test('form submit: editing Upcoming to Pending stamps pendingDate; editing Pendi
   assert.equal(reSaved.status, 'pending');
   assert.equal(reSaved.pendingDate, '2026-01-15', 're-saving a Pending project keeps the earlier day (D-04)');
 });
+
+// ---------------------------------------------------------------------------
+// AUTO-01 / AUTO-02 — payload sanitization & ISO date precedence
+// ---------------------------------------------------------------------------
+
+test('AUTO-01: openInInvoiceGenerator strips null, undefined, NaN and whitespace-only fields while preserving 13-key order', () => {
+  const h = createTrackerHarness();
+  h.T.state.projects = [{
+    id: 'p-dirty',
+    clientId: '  null  ',
+    title: '  Brand Film  ',
+    deliverables: 'undefined',
+    payment: 'NaN',
+    paymentRecords: [{ amount: 'NaN' }, { amount: '250' }],
+    startDate: '2026-12-10'
+  }];
+  h.T.state.clients = [];
+
+  h.window.openInInvoiceGenerator('p-dirty');
+  const { ls } = stagedPayloads(h);
+  assert.ok(ls, 'payload staged');
+  assert.deepEqual(Object.keys(ls), PAYLOAD_KEYS, 'exact 13-key order preserved');
+  assert.equal(ls.clientId, '');
+  assert.equal(ls.title, 'Brand Film');
+  assert.equal(ls.clientName, 'Brand Film');
+  assert.equal(ls.company, '');
+  assert.equal(ls.phone, '');
+  assert.equal(ls.email, '');
+  assert.equal(ls.deliverables, '');
+  assert.equal(ls.projectScope, 'Brand Film', 'sanitized deliverables omitted from scope');
+  assert.equal(ls.payment, 0);
+  assert.equal(ls.paid, 250);
+  assert.equal(ls.date, '2026-12-10');
+});
+
+test('AUTO-01: openInInvoiceGenerator preserves and sanitizes valid linked client fields and rejects garbage client strings', () => {
+  const h = createTrackerHarness();
+  h.T.state.projects = [{
+    id: 'p-client-2',
+    clientId: 'c-2',
+    title: '  Docu Shoot  ',
+    deliverables: '  Full Edit  ',
+    payment: '-500',
+    startDate: '2026-11-20'
+  }];
+  h.T.state.clients = [{
+    id: 'c-2',
+    name: '  Studio North  ',
+    company: 'undefined',
+    phone: '  +91 99999 00000 ',
+    email: 'null'
+  }];
+
+  h.window.openInInvoiceGenerator('p-client-2');
+  const { ls } = stagedPayloads(h);
+  assert.deepEqual(Object.keys(ls), PAYLOAD_KEYS);
+  assert.equal(ls.clientId, 'c-2');
+  assert.equal(ls.clientName, 'Studio North');
+  assert.equal(ls.company, '');
+  assert.equal(ls.phone, '+91 99999 00000');
+  assert.equal(ls.email, '');
+  assert.equal(ls.deliverables, 'Full Edit');
+  assert.equal(ls.projectScope, 'Docu Shoot\nScope: Full Edit');
+  assert.equal(ls.payment, 0, 'negative payment coerced to 0');
+});
+
+test('AUTO-01: openInInvoiceGenerator enforces valid ISO date precedence pendingDate -> startDate -> today', () => {
+  const today = new Date().toISOString().slice(0, 10);
+
+  // Invalid pendingDate falls back to valid startDate
+  const h1 = createTrackerHarness();
+  h1.T.state.projects = [{
+    id: 'p-d1',
+    title: 'Date Test 1',
+    pendingDate: '2026-02-31',
+    startDate: '2026-10-05',
+    payment: '100'
+  }];
+  h1.window.openInInvoiceGenerator('p-d1');
+  assert.equal(stagedPayloads(h1).ls.date, '2026-10-05', 'invalid calendar pendingDate falls back to startDate');
+
+  // Both invalid fall back to today
+  const h2 = createTrackerHarness();
+  h2.T.state.projects = [{
+    id: 'p-d2',
+    title: 'Date Test 2',
+    pendingDate: 'not-a-date',
+    startDate: 'null',
+    payment: '100'
+  }];
+  h2.window.openInInvoiceGenerator('p-d2');
+  assert.equal(stagedPayloads(h2).ls.date, today, 'both invalid fall back to today ISO');
+
+  // Valid pendingDate wins over valid startDate
+  const h3 = createTrackerHarness();
+  h3.T.state.projects = [{
+    id: 'p-d3',
+    title: 'Date Test 3',
+    pendingDate: '2026-12-24',
+    startDate: '2026-10-05',
+    payment: '100'
+  }];
+  h3.window.openInInvoiceGenerator('p-d3');
+  assert.equal(stagedPayloads(h3).ls.date, '2026-12-24');
+});
