@@ -192,6 +192,8 @@
     display: none;
   }
   .input-error.visible { display: block; }
+  #resetPasswordForm { display: flex; flex-direction: column; gap: 16px; }
+  #resetPasswordError { color: #f87171; }
 
   .portal-btn {
     position: relative; width: 100%;

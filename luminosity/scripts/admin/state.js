@@ -50,6 +50,8 @@
     resetPasswordForm: document.getElementById('resetPasswordForm'),
     resetNewPassword: document.getElementById('resetNewPassword'),
     toggleResetPassBtn: document.getElementById('toggleResetPassBtn'),
+    resetConfirmPassword: document.getElementById('resetConfirmPassword'),
+    toggleResetConfirmPassBtn: document.getElementById('toggleResetConfirmPassBtn'),
     resetPasswordError: document.getElementById('resetPasswordError'),
     cancelResetPasswordBtn: document.getElementById('cancelResetPasswordBtn'),
     confirmResetPasswordBtn: document.getElementById('confirmResetPasswordBtn'),

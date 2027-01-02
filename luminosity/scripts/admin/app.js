@@ -141,6 +141,7 @@
   N.wirePasswordToggle(N.dom.toggleAdminKeyBtn, N.dom.adminSecretInput, 'Show admin key', 'Hide admin key');
   N.wirePasswordToggle(N.dom.toggleCreatePassBtn, N.dom.newPassword, 'Show password', 'Hide password');
   N.wirePasswordToggle(N.dom.toggleResetPassBtn, N.dom.resetNewPassword, 'Show password', 'Hide password');
+  N.wirePasswordToggle(N.dom.toggleResetConfirmPassBtn, N.dom.resetConfirmPassword, 'Show confirm password', 'Hide confirm password');
 
   N.dom.usersTableBody.addEventListener('click', function (event) {
     const btn = event.target.closest('button[data-action]');
@@ -160,9 +161,11 @@
     }
   });
 
-  N.dom.resetNewPassword.addEventListener('input', function () {
-    N.clearAlert(N.dom.resetPasswordError, [N.dom.resetNewPassword]);
-  });
+  function clearResetPasswordError() {
+    N.clearAlert(N.dom.resetPasswordError, [N.dom.resetNewPassword, N.dom.resetConfirmPassword]);
+  }
+  N.dom.resetNewPassword.addEventListener('input', clearResetPasswordError);
+  N.dom.resetConfirmPassword.addEventListener('input', clearResetPasswordError);
 
   N.dom.resetPasswordForm.addEventListener('submit', async function (event) {
     event.preventDefault();
@@ -174,7 +177,17 @@
       return;
     }
 
-    N.clearAlert(N.dom.resetPasswordError, [N.dom.resetNewPassword]);
+    const confirmPassword = N.dom.resetConfirmPassword.value;
+    if (confirmPassword !== newPassword) {
+      N.showAlert(
+        N.dom.resetPasswordError,
+        'Passwords do not match. Re-enter both fields so they match and try again.',
+        N.dom.resetConfirmPassword
+      );
+      return;
+    }
+
+    clearResetPasswordError();
     N.dom.confirmResetPasswordBtn.disabled = true;
     N.dom.confirmResetPasswordBtn.textContent = 'Updating...';
 

@@ -863,3 +863,40 @@ test('IN-03: POST /api/admin/users rejects oversized (>64 KB) string JSON body w
   assert.equal(spy.calls.length, 0);
   assertNoStore(res);
 });
+
+test('PATCH rejects non-string password values with 400 and zero upstream calls', async (t) => {
+  const applyEnv = makeEnvManager(t);
+  const spy = createFetchSpy();
+  stubFetch(t, spy);
+  applyEnv(usersEnv());
+
+  for (const password of [12345678, null, {}]) {
+    const res = createMockRes();
+    await usersHandler(adminReq('PATCH', {
+      body: { userId: TEST_USER_UUID, password }
+    }), res);
+    assert.equal(res._status, 400, JSON.stringify(password));
+    assert.equal(res._body.error, 'Password must be at least 8 characters. Enter a longer password and try again.');
+    assertNoStore(res);
+  }
+  assert.equal(spy.calls.length, 0);
+});
+
+test('PATCH returns 404 for a password-only reset when the auth user is missing', async (t) => {
+  const applyEnv = makeEnvManager(t);
+  const spy = createFetchSpy();
+  stubFetch(t, spy);
+  applyEnv(usersEnv());
+
+  spy.setImpl(async () => makeJsonResponse(404, { message: 'User not found' }));
+  const res = createMockRes();
+  await usersHandler(adminReq('PATCH', {
+    body: { userId: TEST_USER_UUID, password: 'newpassword1' }
+  }), res);
+
+  assert.equal(res._status, 404);
+  assert.equal(res._body.error, 'Studio user not found.');
+  assertNoStore(res);
+  assert.ok(spy.calls.every(c => c.method === 'GET'));
+  assert.equal(spy.calls.length, 2);
+});

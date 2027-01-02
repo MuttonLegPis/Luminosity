@@ -149,7 +149,17 @@
     N.dom.toggleResetPassBtn.setAttribute('aria-pressed', 'false');
     N.dom.toggleResetPassBtn.title = 'Show password';
     N.dom.toggleResetPassBtn.innerHTML = N.EYE_OPEN_SVG;
-    N.clearAlert(N.dom.resetPasswordError, [N.dom.resetNewPassword]);
+    if (N.dom.resetConfirmPassword) {
+      N.dom.resetConfirmPassword.value = '';
+      N.dom.resetConfirmPassword.type = 'password';
+    }
+    if (N.dom.toggleResetConfirmPassBtn) {
+      N.dom.toggleResetConfirmPassBtn.setAttribute('aria-label', 'Show confirm password');
+      N.dom.toggleResetConfirmPassBtn.setAttribute('aria-pressed', 'false');
+      N.dom.toggleResetConfirmPassBtn.title = 'Show confirm password';
+      N.dom.toggleResetConfirmPassBtn.innerHTML = N.EYE_OPEN_SVG;
+    }
+    N.clearAlert(N.dom.resetPasswordError, [N.dom.resetNewPassword, N.dom.resetConfirmPassword]);
   }
 
   function openResetPasswordModal(userId, studioUserId) {

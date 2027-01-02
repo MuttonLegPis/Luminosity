@@ -641,6 +641,7 @@ test('reset password posts PATCH with the new password', async () => {
   assert.equal(h.els.get('resetTargetStudioId').textContent, 'Account: maya');
 
   h.els.get('resetNewPassword').value = 'newpassword1';
+  h.els.get('resetConfirmPassword').value = 'newpassword1';
   await h.els.get('resetPasswordForm')
     .dispatch('submit', { type: 'submit', preventDefault() {} })[0];
 
@@ -741,6 +742,7 @@ test('401 from create, toggle, reset or delete locks the console with server err
       run: async (h) => {
         clickRowAction(h, 'reset-password', TEST_USER_UUID, 'maya');
         h.els.get('resetNewPassword').value = 'newpassword1';
+        h.els.get('resetConfirmPassword').value = 'newpassword1';
         await h.els.get('resetPasswordForm')
           .dispatch('submit', { type: 'submit', preventDefault() {} })[0];
       }
@@ -895,5 +897,148 @@ test('mobile delete message includes studio id via textContent and ends with rev
   const msg = h.els.get('deleteUserMessage').textContent;
   assert.ok(msg.includes('"maya"'), `expected studio id in delete message, got: ${msg}`);
   assert.ok(msg.endsWith('revoked immediately.'), `expected mobile delete message ending, got: ${msg}`);
+  assertCookieAuthInvariants(h);
+});
+
+test('reset password rejects mismatched passwords without sending PATCH and preserves both inputs', async () => {
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async (url, opts, method) => {
+      if (method === 'PATCH') return makeJsonResponse(200, { ok: true });
+      return makeJsonResponse(200, { users: ONE_USER });
+    })
+  );
+  await unlock(h);
+  const callsAfterUnlock = h.fetchCalls.length;
+
+  clickRowAction(h, 'reset-password', TEST_USER_UUID, 'maya');
+  h.els.get('resetNewPassword').value = 'newpassword1';
+  h.els.get('resetConfirmPassword').value = 'differentpass';
+  await h.els.get('resetPasswordForm')
+    .dispatch('submit', { type: 'submit', preventDefault() {} })[0];
+
+  assert.equal(h.fetchCalls.length, callsAfterUnlock);
+  assert.equal(
+    h.els.get('resetPasswordError').textContent,
+    'Passwords do not match. Re-enter both fields so they match and try again.'
+  );
+  assert.ok(h.els.get('resetPasswordError').classList.contains('visible'));
+  assert.equal(h.els.get('resetConfirmPassword').getAttribute('aria-invalid'), 'true');
+  assert.ok(h.els.get('resetConfirmPassword').classList.contains('is-error'));
+  assert.ok(h.els.get('resetPasswordModalOverlay').classList.contains('open'));
+  assert.equal(h.els.get('resetNewPassword').value, 'newpassword1');
+  assert.equal(h.els.get('resetConfirmPassword').value, 'differentpass');
+  assertCookieAuthInvariants(h);
+});
+
+test('typing in either reset password field clears the error and aria-invalid on both fields', async () => {
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async () => makeJsonResponse(200, { users: ONE_USER }))
+  );
+  await unlock(h);
+
+  clickRowAction(h, 'reset-password', TEST_USER_UUID, 'maya');
+  h.els.get('resetNewPassword').value = 'newpassword1';
+  h.els.get('resetConfirmPassword').value = 'differentpass';
+  await h.els.get('resetPasswordForm')
+    .dispatch('submit', { type: 'submit', preventDefault() {} })[0];
+  assert.ok(h.els.get('resetPasswordError').classList.contains('visible'));
+
+  h.els.get('resetConfirmPassword').dispatch('input', { type: 'input' });
+  assert.equal(h.els.get('resetPasswordError').textContent, '');
+  assert.ok(!h.els.get('resetPasswordError').classList.contains('visible'));
+  assert.equal(h.els.get('resetNewPassword').getAttribute('aria-invalid'), null);
+  assert.equal(h.els.get('resetConfirmPassword').getAttribute('aria-invalid'), null);
+
+  // Trigger again and verify typing in resetNewPassword also clears both.
+  await h.els.get('resetPasswordForm')
+    .dispatch('submit', { type: 'submit', preventDefault() {} })[0];
+  assert.ok(h.els.get('resetPasswordError').classList.contains('visible'));
+
+  h.els.get('resetNewPassword').dispatch('input', { type: 'input' });
+  assert.equal(h.els.get('resetPasswordError').textContent, '');
+  assert.ok(!h.els.get('resetPasswordError').classList.contains('visible'));
+  assert.equal(h.els.get('resetNewPassword').getAttribute('aria-invalid'), null);
+  assert.equal(h.els.get('resetConfirmPassword').getAttribute('aria-invalid'), null);
+  assertCookieAuthInvariants(h);
+});
+
+test('reset password rejects short password without sending PATCH and preserves input', async () => {
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async () => makeJsonResponse(200, { users: ONE_USER }))
+  );
+  await unlock(h);
+  const callsAfterUnlock = h.fetchCalls.length;
+
+  clickRowAction(h, 'reset-password', TEST_USER_UUID, 'maya');
+  h.els.get('resetNewPassword').value = 'short';
+  h.els.get('resetConfirmPassword').value = 'short';
+  await h.els.get('resetPasswordForm')
+    .dispatch('submit', { type: 'submit', preventDefault() {} })[0];
+
+  assert.equal(h.fetchCalls.length, callsAfterUnlock);
+  assert.equal(
+    h.els.get('resetPasswordError').textContent,
+    'Password must be at least 8 characters. Enter a longer password and try again.'
+  );
+  assert.equal(h.els.get('resetNewPassword').getAttribute('aria-invalid'), 'true');
+  assert.ok(h.els.get('resetPasswordModalOverlay').classList.contains('open'));
+  assert.equal(h.els.get('resetNewPassword').value, 'short');
+  assert.equal(h.els.get('resetConfirmPassword').value, 'short');
+  assertCookieAuthInvariants(h);
+});
+
+test('reset password recoverable API error keeps modal open, preserves inputs, and restores button', async () => {
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async (url, opts, method) => {
+      if (method === 'PATCH') return makeJsonResponse(502, { error: 'Auth service unavailable' });
+      return makeJsonResponse(200, { users: ONE_USER });
+    })
+  );
+  await unlock(h);
+
+  clickRowAction(h, 'reset-password', TEST_USER_UUID, 'maya');
+  h.els.get('resetNewPassword').value = 'newpassword1';
+  h.els.get('resetConfirmPassword').value = 'newpassword1';
+  await h.els.get('resetPasswordForm')
+    .dispatch('submit', { type: 'submit', preventDefault() {} })[0];
+
+  assert.ok(h.els.get('resetPasswordModalOverlay').classList.contains('open'));
+  assert.equal(h.els.get('resetPasswordError').textContent, 'Auth service unavailable');
+  assert.ok(h.els.get('resetPasswordError').classList.contains('visible'));
+  assert.equal(h.els.get('resetNewPassword').value, 'newpassword1');
+  assert.equal(h.els.get('resetConfirmPassword').value, 'newpassword1');
+  assert.equal(h.els.get('confirmResetPasswordBtn').disabled, false);
+  assert.equal(h.els.get('confirmResetPasswordBtn').textContent, 'Update Password');
+  assertCookieAuthInvariants(h);
+});
+
+test('closing reset password modal clears both fields and resets both visibility toggles', async () => {
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async () => makeJsonResponse(200, { users: ONE_USER }))
+  );
+  await unlock(h);
+
+  clickRowAction(h, 'reset-password', TEST_USER_UUID, 'maya');
+  h.els.get('resetNewPassword').value = 'newpassword1';
+  h.els.get('resetConfirmPassword').value = 'newpassword1';
+  h.els.get('toggleResetPassBtn').click();
+  h.els.get('toggleResetConfirmPassBtn').click();
+
+  assert.equal(h.els.get('resetNewPassword').type, 'text');
+  assert.equal(h.els.get('resetConfirmPassword').type, 'text');
+  assert.equal(h.els.get('toggleResetPassBtn').getAttribute('aria-pressed'), 'true');
+  assert.equal(h.els.get('toggleResetConfirmPassBtn').getAttribute('aria-pressed'), 'true');
+
+  h.dispatchDocument('keydown', { key: 'Escape' });
+
+  assert.ok(!h.els.get('resetPasswordModalOverlay').classList.contains('open'));
+  assert.equal(h.els.get('resetNewPassword').value, '');
+  assert.equal(h.els.get('resetConfirmPassword').value, '');
+  assert.equal(h.els.get('resetNewPassword').type, 'password');
+  assert.equal(h.els.get('resetConfirmPassword').type, 'password');
+  assert.equal(h.els.get('toggleResetPassBtn').getAttribute('aria-pressed'), 'false');
+  assert.equal(h.els.get('toggleResetConfirmPassBtn').getAttribute('aria-pressed'), 'false');
+  assert.equal(h.els.get('toggleResetPassBtn').getAttribute('aria-label'), 'Show password');
+  assert.equal(h.els.get('toggleResetConfirmPassBtn').getAttribute('aria-label'), 'Show confirm password');
   assertCookieAuthInvariants(h);
 });
