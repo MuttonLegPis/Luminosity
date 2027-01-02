@@ -100,8 +100,9 @@
   }
 
   function renderTrackerTableSkeletons() {
+    if (typeof document.getElementById !== 'function') return;
     const tbody = document.getElementById('tableBody');
-    if (!tbody || tbody.children.length > 0) return;
+    if (!tbody || (tbody.children && tbody.children.length > 0)) return;
     tbody.innerHTML = Array.from({ length: 5 }, () =>
       '<tr class="skeleton-row" aria-hidden="true">' +
         '<td><span class="skeleton skeleton-line skeleton-line--lg"></span></td>' +
