@@ -8,9 +8,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/luminosity/styles/admin.css">
+<link rel="stylesheet" href="/luminosity/styles/loading.css">
 <link rel="stylesheet" href="/luminosity/styles/mobile.css">
 </head>
 <body class="page-admin">
+  <div class="loading-progress-bar" id="adminProgressBar" role="progressbar" aria-label="Loading" aria-hidden="true"></div>
   <div class="ambient-backdrop" aria-hidden="true">
     <div class="ambient-glow-1"></div>
     <div class="ambient-glow-2"></div>
@@ -147,8 +149,32 @@
               </tr>
             </thead>
             <tbody id="usersTableBody">
-              <tr>
-                <td colspan="5" class="table-loading-cell">Loading studio accounts...</td>
+              <tr class="skeleton-row" aria-hidden="true">
+                <td colspan="5">
+                  <div class="skeleton-cell">
+                    <div class="skeleton skeleton-line skeleton-line--sm"></div>
+                    <div class="skeleton skeleton-line skeleton-line--md"></div>
+                    <div class="skeleton skeleton-line skeleton-line--sm"></div>
+                  </div>
+                </td>
+              </tr>
+              <tr class="skeleton-row" aria-hidden="true">
+                <td colspan="5">
+                  <div class="skeleton-cell">
+                    <div class="skeleton skeleton-line skeleton-line--sm"></div>
+                    <div class="skeleton skeleton-line skeleton-line--md"></div>
+                    <div class="skeleton skeleton-line skeleton-line--sm"></div>
+                  </div>
+                </td>
+              </tr>
+              <tr class="skeleton-row" aria-hidden="true">
+                <td colspan="5">
+                  <div class="skeleton-cell">
+                    <div class="skeleton skeleton-line skeleton-line--sm"></div>
+                    <div class="skeleton skeleton-line skeleton-line--md"></div>
+                    <div class="skeleton skeleton-line skeleton-line--sm"></div>
+                  </div>
+                </td>
               </tr>
             </tbody>
           </table>

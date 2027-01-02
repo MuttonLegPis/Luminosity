@@ -59,11 +59,12 @@ test('loading.css defines surface-aware tokens, skeletons, progress bar, spinner
   }
 });
 
-test('Portal, Tracker, and Invoices link loading.css and maintain strict CSP hygiene', () => {
+test('Portal, Tracker, Invoices, and Admin link loading.css and maintain strict CSP hygiene', () => {
   const pages = [
     'luminosity/index.html',
     'luminosity/tracker.html',
-    'luminosity/invoices.html'
+    'luminosity/invoices.html',
+    'admin.html'
   ];
 
   for (const rel of pages) {
@@ -75,9 +76,13 @@ test('Portal, Tracker, and Invoices link loading.css and maintain strict CSP hyg
     );
     assertNoInlineScriptsOrHandlers(html, rel);
   }
+
+  const adminHtml = read('admin.html');
+  assert.doesNotMatch(adminHtml, /\sstyle\s*=/i, 'admin.html must have zero inline style attributes');
+  assert.doesNotMatch(adminHtml, /<style\b/i, 'admin.html must have zero <style> tags');
 });
 
-test('Tracker and Invoices render top .loading-progress-bar with role="progressbar"', () => {
+test('Tracker, Invoices, and Admin render top .loading-progress-bar with role="progressbar"', () => {
   const trackerHtml = read('luminosity/tracker.html');
   assert.match(
     trackerHtml,
@@ -90,6 +95,13 @@ test('Tracker and Invoices render top .loading-progress-bar with role="progressb
     invoicesHtml,
     /<div\b[^>]*class="loading-progress-bar"[^>]*role="progressbar"[^>]*>/i,
     'invoices.html must include .loading-progress-bar with role="progressbar"'
+  );
+
+  const adminHtml = read('admin.html');
+  assert.match(
+    adminHtml,
+    /<div\b[^>]*class="loading-progress-bar"[^>]*role="progressbar"[^>]*>/i,
+    'admin.html must include .loading-progress-bar with role="progressbar"'
   );
 });
 
@@ -122,4 +134,25 @@ test('Portal, Tracker, and Invoice scripts wire deterministic loading states and
   const dataJs = read('luminosity/scripts/invoices/data.js');
   assert.ok(dataJs.includes('skeleton-row'), 'invoices/data.js must render .skeleton-row placeholders in renderDatabaseView');
   assert.match(dataJs, /try\s*\{[\s\S]*?getHistoryIndex\(\)[\s\S]*?\}\s*catch/, 'invoices/data.js must catch getHistoryIndex errors cleanly');
+
+  const invoicesAppJs = read('luminosity/scripts/invoices/app.js');
+  assert.ok(invoicesAppJs.includes("getElementById('invoiceProgressBar')"), 'invoices/app.js must toggle #invoiceProgressBar during hydration');
+  assert.ok(invoicesAppJs.includes("setAttribute('aria-busy', 'true')"), 'invoices/app.js must set aria-busy during hydration');
+  assert.ok(invoicesAppJs.includes("removeAttribute('aria-busy')"), 'invoices/app.js must clear aria-busy after hydration');
+  assert.match(invoicesAppJs, /finally\s*\{[\s\S]*?setFormHydrating\(false\)/, 'invoices/app.js must clear hydrating state in finally');
+
+  const adminUsersJs = read('luminosity/scripts/admin/users.js');
+  assert.ok(adminUsersJs.includes('skeleton-row'), 'admin/users.js must render .skeleton-row placeholders in renderLoadingRow');
+  assert.ok(adminUsersJs.includes('setAdminProgress'), 'admin/users.js must define setAdminProgress');
+  assert.match(adminUsersJs, /finally\s*\{[\s\S]*?setAdminProgress\(false\)/, 'admin/users.js must clear admin progress bar in finally');
+  assert.ok(adminUsersJs.includes("btn.classList.add('is-loading')"), 'admin/users.js must toggle .is-loading on status toggle');
+  assert.ok(adminUsersJs.includes("btn.classList.remove('is-loading')"), 'admin/users.js must remove .is-loading on status toggle in finally');
+
+  const adminAppJs = read('luminosity/scripts/admin/app.js');
+  assert.ok(adminAppJs.includes('function setBtnLoading(btn, loading)'), 'admin/app.js must define setBtnLoading');
+  assert.ok(adminAppJs.includes('setBtnLoading(N.dom.unlockBtn, true)'), 'admin/app.js must wire unlock button loading');
+  assert.ok(adminAppJs.includes('setBtnLoading(N.dom.createUserBtn, true)'), 'admin/app.js must wire create user button loading');
+  assert.ok(adminAppJs.includes('setBtnLoading(N.dom.confirmResetPasswordBtn, true)'), 'admin/app.js must wire reset password button loading');
+  assert.ok(adminAppJs.includes('setBtnLoading(N.dom.confirmDeleteUserBtn, true)'), 'admin/app.js must wire delete user button loading');
+  assert.ok(adminAppJs.includes('setBtnLoading(N.dom.refreshUsersBtn, true)'), 'admin/app.js must wire refresh button loading');
 });

@@ -9,10 +9,50 @@
   --------------------------------------------------------------- */
   const N = window.LuminosityAdmin;
 
+  function setAdminProgress(active) {
+    const isActive = Boolean(active);
+    const bar = typeof document.getElementById === 'function'
+      ? document.getElementById('adminProgressBar')
+      : null;
+    if (bar) {
+      if (bar.classList && typeof bar.classList.toggle === 'function') {
+        bar.classList.toggle('is-active', isActive);
+      }
+      if (typeof bar.setAttribute === 'function') {
+        bar.setAttribute('aria-hidden', isActive ? 'false' : 'true');
+      }
+    }
+    const wrapper = N.dom.usersTableWrapper;
+    if (wrapper) {
+      if (isActive && typeof wrapper.setAttribute === 'function') {
+        wrapper.setAttribute('aria-busy', 'true');
+      } else if (!isActive && typeof wrapper.removeAttribute === 'function') {
+        wrapper.removeAttribute('aria-busy');
+      }
+    }
+    if (document.body) {
+      if (isActive && typeof document.body.setAttribute === 'function') {
+        document.body.setAttribute('aria-busy', 'true');
+      } else if (!isActive && typeof document.body.removeAttribute === 'function') {
+        document.body.removeAttribute('aria-busy');
+      }
+    }
+  }
+
   function renderLoadingRow() {
     N.dom.usersEmptyState.classList.add('hidden');
     N.dom.usersTableWrapper.classList.remove('hidden');
-    N.dom.usersTableBody.innerHTML = '<tr><td colspan="5" class="table-loading-cell">Loading studio accounts...</td></tr>';
+    const row =
+      '<tr class="skeleton-row" aria-hidden="true">' +
+        '<td colspan="5">' +
+          '<div class="skeleton-cell">' +
+            '<div class="skeleton skeleton-line skeleton-line--sm"></div>' +
+            '<div class="skeleton skeleton-line skeleton-line--md"></div>' +
+            '<div class="skeleton skeleton-line skeleton-line--sm"></div>' +
+          '</div>' +
+        '</td>' +
+      '</tr>';
+    N.dom.usersTableBody.innerHTML = row + row + row;
   }
 
   function updateCountPill() {
@@ -67,6 +107,7 @@
 
   async function fetchUsersList() {
     N.state.loadingUsers = true;
+    setAdminProgress(true);
     renderLoadingRow();
     try {
       const resp = await N.apiRequest('GET');
@@ -87,6 +128,7 @@
       return false;
     } finally {
       N.state.loadingUsers = false;
+      setAdminProgress(false);
     }
   }
 
@@ -186,6 +228,8 @@
   async function handleStatusToggle(btn, userId, studioUserId, currentActive) {
     const nextActive = !currentActive;
     btn.disabled = true;
+    if (btn.classList) btn.classList.add('is-loading');
+    if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-busy', 'true');
     try {
       const resp = await N.apiRequest('PATCH', {
         userId: userId,
@@ -215,10 +259,13 @@
       N.showToast('Unable to reach studio authentication service. Refresh the page or check server configuration.', 'error');
     } finally {
       btn.disabled = false;
+      if (btn.classList) btn.classList.remove('is-loading');
+      if (typeof btn.removeAttribute === 'function') btn.removeAttribute('aria-busy');
     }
   }
 
   /* Namespace exports for admin/app.js. */
+  N.setAdminProgress = setAdminProgress;
   N.renderUsersTable = renderUsersTable;
   N.fetchUsersList = fetchUsersList;
   N.showConsoleView = showConsoleView;

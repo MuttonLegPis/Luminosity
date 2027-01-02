@@ -9,6 +9,17 @@
   --------------------------------------------------------------- */
   const N = window.LuminosityAdmin;
 
+  function setBtnLoading(btn, loading) {
+    if (!btn) return;
+    if (loading) {
+      if (btn.classList) btn.classList.add('is-loading');
+      if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-busy', 'true');
+    } else {
+      if (btn.classList) btn.classList.remove('is-loading');
+      if (typeof btn.removeAttribute === 'function') btn.removeAttribute('aria-busy');
+    }
+  }
+
   N.dom.adminGateForm.addEventListener('submit', async function (event) {
     event.preventDefault();
     const entered = N.dom.adminSecretInput.value;
@@ -20,6 +31,7 @@
     N.clearAlert(N.dom.adminGateError, [N.dom.adminSecretInput]);
     N.dom.unlockBtn.disabled = true;
     N.dom.unlockBtn.textContent = 'Unlocking...';
+    setBtnLoading(N.dom.unlockBtn, true);
 
     try {
       const sessionResp = await N.apiRequest('POST', { secret: entered }, '/api/admin/session');
@@ -56,6 +68,7 @@
     } finally {
       N.dom.unlockBtn.disabled = false;
       N.dom.unlockBtn.textContent = 'UNLOCK ADMIN CONSOLE';
+      setBtnLoading(N.dom.unlockBtn, false);
     }
   });
 
@@ -82,6 +95,7 @@
     N.clearAlert(N.dom.createUserError, [N.dom.newStudioUserId, N.dom.newPassword]);
     N.dom.createUserBtn.disabled = true;
     N.dom.createUserBtn.textContent = 'Creating...';
+    setBtnLoading(N.dom.createUserBtn, true);
 
     try {
       const resp = await N.apiRequest('POST', {
@@ -117,6 +131,7 @@
     } finally {
       N.dom.createUserBtn.disabled = false;
       N.dom.createUserBtn.textContent = 'Create Studio User';
+      setBtnLoading(N.dom.createUserBtn, false);
     }
   });
 
@@ -134,8 +149,15 @@
     N.lockConsole('', { revokeServer: true });
   });
 
-  N.dom.refreshUsersBtn.addEventListener('click', function () {
-    N.fetchUsersList();
+  N.dom.refreshUsersBtn.addEventListener('click', async function () {
+    N.dom.refreshUsersBtn.disabled = true;
+    setBtnLoading(N.dom.refreshUsersBtn, true);
+    try {
+      await N.fetchUsersList();
+    } finally {
+      N.dom.refreshUsersBtn.disabled = false;
+      setBtnLoading(N.dom.refreshUsersBtn, false);
+    }
   });
 
   N.wirePasswordToggle(N.dom.toggleAdminKeyBtn, N.dom.adminSecretInput, 'Show admin key', 'Hide admin key');
@@ -190,6 +212,7 @@
     clearResetPasswordError();
     N.dom.confirmResetPasswordBtn.disabled = true;
     N.dom.confirmResetPasswordBtn.textContent = 'Updating...';
+    setBtnLoading(N.dom.confirmResetPasswordBtn, true);
 
     const target = N.state.activeResetUser;
     try {
@@ -223,6 +246,7 @@
     } finally {
       N.dom.confirmResetPasswordBtn.disabled = false;
       N.dom.confirmResetPasswordBtn.textContent = 'Update Password';
+      setBtnLoading(N.dom.confirmResetPasswordBtn, false);
     }
   });
 
@@ -231,6 +255,7 @@
     const target = N.state.activeDeleteUser;
     N.dom.confirmDeleteUserBtn.disabled = true;
     N.dom.confirmDeleteUserBtn.textContent = 'Deleting...';
+    setBtnLoading(N.dom.confirmDeleteUserBtn, true);
 
     try {
       const resp = await N.apiRequest('DELETE', { userId: target.id });
@@ -253,6 +278,7 @@
     } finally {
       N.dom.confirmDeleteUserBtn.disabled = false;
       N.dom.confirmDeleteUserBtn.textContent = 'Confirm Delete';
+      setBtnLoading(N.dom.confirmDeleteUserBtn, false);
     }
   });
 
@@ -286,6 +312,7 @@
   (async function bootstrapAdminSession() {
     N.dom.unlockBtn.disabled = true;
     N.dom.unlockBtn.textContent = 'Restoring...';
+    setBtnLoading(N.dom.unlockBtn, true);
     try {
       const resp = await N.apiRequest('GET');
       if (resp.status === 401) {
@@ -312,6 +339,7 @@
     } finally {
       N.dom.unlockBtn.disabled = false;
       N.dom.unlockBtn.textContent = 'UNLOCK ADMIN CONSOLE';
+      setBtnLoading(N.dom.unlockBtn, false);
     }
   })();
 })();

@@ -27,13 +27,33 @@
 
       N.isHydrated = false;
       function setFormHydrating(hydrating) {
+        const isHydrating = Boolean(hydrating);
         document.querySelectorAll(
           '#panel-invoice input, #panel-invoice textarea, #panel-invoice select, #panel-invoice button, ' +
           '#panel-settings input, #panel-settings textarea, #panel-settings button, ' +
           '#btnNewInvoiceTop, #btnPrint, #btnExportPdf, #mobileActionBar button'
         ).forEach(el => {
-          el.disabled = Boolean(hydrating);
+          el.disabled = isHydrating;
         });
+        const bar = typeof document.getElementById === 'function'
+          ? document.getElementById('invoiceProgressBar')
+          : null;
+        if (bar) {
+          if (bar.classList && typeof bar.classList.toggle === 'function') {
+            bar.classList.toggle('is-active', isHydrating);
+          }
+          if (typeof bar.setAttribute === 'function') {
+            bar.setAttribute('aria-hidden', isHydrating ? 'false' : 'true');
+          }
+        }
+        const target = (typeof document.getElementById === 'function' && document.getElementById('stageInvoiceView')) || document.body;
+        if (target) {
+          if (isHydrating && typeof target.setAttribute === 'function') {
+            target.setAttribute('aria-busy', 'true');
+          } else if (!isHydrating && typeof target.removeAttribute === 'function') {
+            target.removeAttribute('aria-busy');
+          }
+        }
       }
 
       function clearIncomingProjectStaging(incomingLsKey) {
