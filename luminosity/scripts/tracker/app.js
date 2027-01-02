@@ -83,7 +83,9 @@
   }
 
   function setTrackerLoading(active) {
-    const bar = document.getElementById('trackerProgressBar');
+    const bar = typeof document.getElementById === 'function'
+      ? document.getElementById('trackerProgressBar')
+      : null;
     if (bar) {
       if (bar.classList) bar.classList.toggle('is-active', Boolean(active));
       if (typeof bar.setAttribute === 'function') {
