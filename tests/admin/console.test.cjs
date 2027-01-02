@@ -1042,3 +1042,23 @@ test('closing reset password modal clears both fields and resets both visibility
   assert.equal(h.els.get('toggleResetConfirmPassBtn').getAttribute('aria-label'), 'Show confirm password');
   assertCookieAuthInvariants(h);
 });
+
+test('fetchUsersList clears skeleton rows and shows error toast when network fetch throws', async () => {
+  let failNextGet = false;
+  const h = await createUnauthenticatedHarness(
+    makeSessionAndUsersImpl(async () => {
+      if (failNextGet) throw new Error('network down');
+      return makeJsonResponse(200, { users: ONE_USER });
+    })
+  );
+  await unlock(h);
+  assert.ok(h.els.get('usersTableBody').innerHTML.includes('maya'));
+
+  failNextGet = true;
+  await h.els.get('refreshUsersBtn').dispatch('click', { type: 'click' })[0];
+
+  const bodyHtml = h.els.get('usersTableBody').innerHTML;
+  assert.ok(!bodyHtml.includes('skeleton-row'), 'skeleton rows must be cleared on network error');
+  assert.ok(bodyHtml.includes('maya'), 'previous users list should remain rendered after failed refresh');
+  assertCookieAuthInvariants(h);
+});

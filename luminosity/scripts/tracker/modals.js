@@ -94,7 +94,7 @@
     const rawPayment = Number(p.payment);
     const cleanPayment = Number.isFinite(rawPayment) && rawPayment > 0 ? rawPayment : 0;
     const rawPaid = Number(paid);
-    const cleanPaid = Number.isFinite(rawPaid) ? rawPaid : 0;
+    const cleanPaid = Number.isFinite(rawPaid) && rawPaid > 0 ? rawPaid : 0;
     const payload = {
       projectId: p.id,
       clientId: sanitizeField(p.clientId),

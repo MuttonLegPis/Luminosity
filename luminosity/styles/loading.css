@@ -16,6 +16,7 @@
 }
 
 .loading-surface-light,
+.db-table-wrap,
 .sheet,
 .paper {
   --loading-track: rgba(28, 28, 28, 0.08);
@@ -92,6 +93,7 @@
 .skeleton-row .skeleton-cell {
   display: inline-flex;
   align-items: center;
+  gap: 12px;
   width: 100%;
 }
 
@@ -159,7 +161,8 @@ body[aria-busy="true"] .loading-progress-bar::after {
 /* ---- BUTTON LOADING SPINNERS ---- */
 
 .btn.is-loading,
-.portal-btn.is-loading {
+.portal-btn.is-loading,
+.db-link.is-loading {
   position: relative;
   color: transparent !important;
   pointer-events: none;
@@ -167,12 +170,14 @@ body[aria-busy="true"] .loading-progress-bar::after {
 }
 
 .btn.is-loading > *,
-.portal-btn.is-loading > * {
+.portal-btn.is-loading > *,
+.db-link.is-loading > * {
   opacity: 0;
 }
 
 .btn.is-loading::after,
-.portal-btn.is-loading::after {
+.portal-btn.is-loading::after,
+.db-link.is-loading::after {
   content: '';
   position: absolute;
   top: 50%;
@@ -189,7 +194,8 @@ body[aria-busy="true"] .loading-progress-bar::after {
 }
 
 .btn-primary.is-loading::after,
-.portal-btn.is-loading::after {
+.portal-btn.is-loading::after,
+.stage-toolbar .btn-dark.is-loading::after {
   border-color: rgba(18, 16, 14, 0.24);
   border-top-color: var(--loading-spinner-ink);
 }
@@ -232,12 +238,14 @@ body[aria-busy="true"] .loading-progress-bar::after {
   }
 
   .btn.is-loading,
-  .portal-btn.is-loading {
+  .portal-btn.is-loading,
+  .db-link.is-loading {
     opacity: 0.78;
   }
 
   .btn.is-loading::after,
-  .portal-btn.is-loading::after {
+  .portal-btn.is-loading::after,
+  .db-link.is-loading::after {
     animation: none;
     border-style: dotted;
   }

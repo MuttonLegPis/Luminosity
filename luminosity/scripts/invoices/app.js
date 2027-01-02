@@ -335,7 +335,7 @@
               price: incomingFee
             }];
             const rawPaid = Number(incomingProject.paid);
-            N.invoice.advance = Number.isFinite(rawPaid) ? rawPaid : 0;
+            N.invoice.advance = Number.isFinite(rawPaid) && rawPaid > 0 ? rawPaid : 0;
             N.invoice.discount = 0;
           } else {
             incomingProject = null;
@@ -373,9 +373,7 @@
             }
             if (matchedClient) {
               if (!N.invoice.clientId && matchedClient.id) N.invoice.clientId = matchedClient.id;
-              if (!sanitizeHandoffText(incomingProject.clientName) && !N.invoice.billName && matchedClient.name) {
-                N.invoice.billName = sanitizeHandoffText(matchedClient.name);
-              } else if (!sanitizeHandoffText(N.invoice.billName) && matchedClient.name) {
+              if (!sanitizeHandoffText(N.invoice.billName) && matchedClient.name) {
                 N.invoice.billName = sanitizeHandoffText(matchedClient.name);
               }
               if (!sanitizeHandoffText(N.invoice.billCompany) && matchedClient.company) N.invoice.billCompany = sanitizeHandoffText(matchedClient.company);
@@ -425,7 +423,14 @@
           N.renderPreview({ skipDraftSave: Boolean(incomingProject && (stagedDraftCommitted || stagedDraftWrittenLocally)) });
           N.updateSidebarSummary();
         } finally {
-          if (!authFailed) {
+          if (authFailed) {
+            const bar = document.getElementById('invoiceProgressBar');
+            if (bar && bar.classList) bar.classList.remove('is-active');
+            if (bar && typeof bar.setAttribute === 'function') bar.setAttribute('aria-hidden', 'true');
+            const stage = document.getElementById('stageInvoiceView');
+            if (stage && typeof stage.removeAttribute === 'function') stage.removeAttribute('aria-busy');
+            if (document.body && typeof document.body.removeAttribute === 'function') document.body.removeAttribute('aria-busy');
+          } else {
             N.isHydrated = true;
             setFormHydrating(false);
             if (incomingProject && typeof N.showMobileTab === 'function') {

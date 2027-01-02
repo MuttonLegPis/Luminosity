@@ -88,13 +88,11 @@
     if (active) {
       loginBtn.setAttribute('aria-busy', 'true');
       if (loginForm) loginForm.setAttribute('aria-busy', 'true');
-      loginBtn.style.opacity = '0.85';
       loginBtn.style.pointerEvents = 'none';
       loginBtnText.textContent = 'VERIFYING...';
     } else {
       loginBtn.removeAttribute('aria-busy');
       if (loginForm) loginForm.removeAttribute('aria-busy');
-      loginBtn.style.opacity = '';
       loginBtn.style.pointerEvents = '';
       loginBtnText.textContent = 'ENTER STUDIO PORTAL';
     }

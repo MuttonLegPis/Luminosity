@@ -125,6 +125,7 @@
       return true;
     } catch (_) {
       N.showToast('Unable to reach studio authentication service. Refresh the page or check server configuration.', 'error');
+      renderUsersTable();
       return false;
     } finally {
       N.state.loadingUsers = false;
