@@ -8,16 +8,15 @@ Luminosity is a static multi-page web application for creative/production studio
 
 Each studio user can securely log in to manage their own projects, clients, payments, expenses, and invoices reliably across desktop and mobile without data loss, leaks, or sync corruption.
 
-## Current Milestone: v0.1.3 Hardening, Mobile Redesign & Debt Paydown
+## Current Milestone: v0.1.5-alpha Quick Wins, UX Polish & Safety Net
 
-**Goal:** Resolve every open bug, security item, tech debt, fragile contract and test gap in `.planning/codebase/CONCERNS.md`.
+**Goal:** Ship low-effort quick wins, UX loading polish, and a live browser E2E safety net in two phases (Phases 15–16) before the `v0.2.0-alpha` branding and UI overhaul.
 
 **Target features:**
-- Invoice date from the day a project became Pending; "L" box as the empty logo; invoice ID `MONXYYX`
-- App-like mobile redesign (<= 768px) for Tracker, Invoices, Admin and Portal
-- Untrack and purge backups, admin cookie session, auth rate limiting, no inline scripts, vendored supabase-js
-- Split `db.js`, `invoices/app.js`, `push/client.js`; extract `admin.html`
-- Hardened handoff and offline numbering; critical-path tests written before refactors
+- Improve Invoice Studio autofill from Project Log (`Opal` → `Indigolite`)
+- Admin Panel per-user password change/reset (Supabase Auth hashes passwords — reset/change only, no plaintext viewing)
+- Skeleton loaders, progress bars, and loading animations across the app
+- Live Playwright / browser E2E smoke tests covering `login → tracker → client → invoice → PDF export`
 
 ## Current State
 
@@ -74,7 +73,7 @@ Each studio user can securely log in to manage their own projects, clients, paym
 
 ### Active
 
-v0.1.3 scope — see `.planning/REQUIREMENTS.md`.
+v0.1.5-alpha scope — see `.planning/REQUIREMENTS.md`.
 
 ### Out of Scope
 
@@ -142,4 +141,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-30 — Phase 12 complete (v0.1.3 transition)*
+*Last updated: 2027-01-02 — Started milestone v0.1.5-alpha (Quick Wins, UX Polish & Safety Net)*

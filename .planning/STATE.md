@@ -1,21 +1,16 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 14
-current_phase_name: App-Like Mobile Redesign
-status: complete
-stopped_at: Archived v0.1.3 milestone
-last_updated: "2027-01-02T07:52:08.740Z"
-last_activity: 2026-12-30
-last_activity_desc: Archived v0.1.3 milestone (Phases 11-14)
-state_head: 7c0ad79d55aa303972adc03c2fb5e8d8255b8c45
+status: planning
+last_updated: "2027-01-02T09:10:01.981Z"
+last_activity: 2027-01-02
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 17
-  completed_plans: 17
-  percent: 100
-milestone_name: Hardening, Mobile Redesign & Debt Paydown
-milestone: null
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
+milestone_name: Quick Wins, UX Polish & Safety Net
+milestone: v0.1.5-alpha
 ---
 
 # Project State
@@ -29,12 +24,10 @@ See: .planning/PROJECT.md (updated 2026-12-30)
 
 ## Current Position
 
-Phase: 14 (App-Like Mobile Redesign) — EXECUTING
-Plan: 5 of 5
-Status: Phase complete — ready for verification
-Last activity: 2026-12-30 — Phase 14 execution started
-
-Progress: [██████████] 100%
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2027-01-02 — Milestone v0.1.5-alpha started
 
 ## Performance Metrics
 
