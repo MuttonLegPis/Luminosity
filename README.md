@@ -34,7 +34,8 @@ luminosity/
   sw.js               Service worker (push)
   images/  scripts/  styles/
 database/schema.sql   Idempotent Supabase schema
-tests/                core/, invoices/, tracker/, admin/, auth/, push/, site/, _paths.cjs
+tests/                core/, invoices/, tracker/, admin/, auth/, push/, site/, e2e/, _paths.cjs
+playwright.config.cjs Playwright E2E configuration (desktop + mobile Chromium)
 vercel.json           Routing, headers, cron
 package.json
 ```
@@ -94,7 +95,11 @@ A static server serves the pages only. Use `vercel dev` to exercise the `api/` r
 npm test              # runs every suite
 npm run test:push     # Web Push tests
 npm run test:site     # landing page and README accuracy tests
+npm run test:e2e      # Playwright E2E suite (desktop + mobile Chromium)
+npm run test:e2e:headed # Playwright E2E suite with visible browser window
 ```
+
+The Playwright E2E suite under `tests/e2e/` runs completely offline against a local static server (`tests/e2e/server.cjs`) applying `vercel.json` CSP headers with mocked `/api/*` and Supabase endpoints (`tests/e2e/mocks.cjs`, `tests/e2e/fixtures.cjs`, `tests/e2e/mobile.spec.cjs`). It is configured via `playwright.config.cjs` and kept separate from the browser-free `npm test` unit suite.
 
 ## License
 
