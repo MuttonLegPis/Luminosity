@@ -236,7 +236,7 @@
 
       async function writeInvoiceToHistory(inv, options) {
         const cleanId = String(inv.id || '').trim();
-        if (!cleanId) return false;
+        if (!cleanId) return 'failed';
         inv.id = cleanId;
         let index = await getHistoryIndex();
         const content = invoiceContent(inv);
@@ -246,7 +246,7 @@
           const raw = await N.storeGet('invoice:' + inv.id);
           if (raw) {
             try {
-              if (invoiceContent(JSON.parse(raw)) === content) return true;
+              if (invoiceContent(JSON.parse(raw)) === content) return 'saved';
             } catch (e) { /* unreadable stored copy: save normally */ }
           }
         }
@@ -299,7 +299,7 @@
         if (savedLocally) {
           await N.persistInvoiceDraft();
         }
-        return savedOk;
+        return savedOk ? 'saved' : (savedLocally ? 'savedLocally' : 'failed');
       }
 
       async function updateSidebarSummary() {

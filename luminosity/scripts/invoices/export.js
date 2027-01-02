@@ -98,7 +98,7 @@
             }
           } catch (err) {
             console.warn('html2pdf generation error, falling back to clean print:', err);
-            const fallbackMsg = 'PDF export failed in mobile browser. Opening print dialog instead.';
+            const fallbackMsg = 'PDF export failed in this browser. Opening the print dialog instead.';
             N.setSettingsStatus(fallbackMsg);
             N.updatePersistNoteStatus('error', fallbackMsg);
             N.showInvoiceNotice(fallbackMsg, 'error');
@@ -265,20 +265,33 @@
         }
         document.getElementById('btnNewInvoiceTop')?.addEventListener('click', startNewInvoice);
         document.getElementById('btnNewInvoiceMain')?.addEventListener('click', startNewInvoice);
+        async function saveBeforeOutput() {
+          const idBefore = N.invoice.id;
+          let status = 'failed';
+          try {
+            status = await N.saveCurrentInvoiceToHistory({ reuseUnchanged: true });
+          } catch (err) {
+            status = 'failed';
+          }
+          const idSuffix = N.invoice.id !== idBefore ? ' as #' + N.invoice.id : '';
+          if (status === 'saved') {
+            if (N.invoice.id !== idBefore) N.showInvoiceNotice('Saved as #' + N.invoice.id);
+          } else if (status === 'savedLocally') {
+            N.showInvoiceNotice('Cloud sync offline — invoice saved on this device only' + idSuffix + '.', 'warning');
+          } else {
+            N.showInvoiceNotice('Invoice could not be saved. Your draft is still on this device only if local storage is available — retry before closing.', 'error');
+          }
+        }
         document.getElementById('btnPrint')?.addEventListener('click', async () => {
           if (!N.isHydrated || isExportingPdf) return;
           // D-11: an unchanged reprint keeps its id; a changed one is saved
           // under a new id and the notice says so (excluded from print).
-          const idBefore = N.invoice.id;
-          await N.saveCurrentInvoiceToHistory({ reuseUnchanged: true });
-          if (N.invoice.id !== idBefore) N.showInvoiceNotice('Saved as #' + N.invoice.id);
+          await saveBeforeOutput();
           N.printInvoiceCleanly();
         });
         document.getElementById('btnExportPdf')?.addEventListener('click', async (e) => {
           if (!N.isHydrated || isExportingPdf) return;
-          const idBefore = N.invoice.id;
-          await N.saveCurrentInvoiceToHistory({ reuseUnchanged: true });
-          if (N.invoice.id !== idBefore) N.showInvoiceNotice('Saved as #' + N.invoice.id);
+          await saveBeforeOutput();
           await exportInvoiceAsPDF(N.invoice, e.target);
         });
       }

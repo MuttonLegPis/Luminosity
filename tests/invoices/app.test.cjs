@@ -764,6 +764,119 @@ test('cloud-refused save flashes Saved Locally with the regenerated id', async (
   assert.notEqual(newId, existing, 'the colliding id was replaced');
   assert.equal(h.el('btnSaveInvoice').textContent, 'Saved Locally as #' + newId);
   assert.equal(h.el('invoiceIdInput').value, newId, 'the form still shows the regenerated id');
+  assert.equal(h.el('invoiceStatusNotice').hidden, false, 'notice shown on local-only save');
+  assert.equal(h.el('invoiceStatusNotice').classList.contains('is-warning'), true, 'notice uses warning style');
+  assert.ok(h.el('invoiceStatusNotice').textContent.includes('saved on this device only'), 'notice explains device-only save');
+  assert.ok(h.el('invoiceStatusNotice').textContent.includes('#' + newId), 'notice names the regenerated id');
+});
+
+test('total save failure flashes Not saved and shows error notice', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  h.setStoreSetInterceptor(() => false);
+  const origSetItem = h.localStorage.setItem;
+  h.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+  try {
+    h.el('btnSaveInvoice').dispatch('click', { target: h.el('btnSaveInvoice') });
+    await h.drain();
+    assert.equal(h.el('btnSaveInvoice').textContent, 'Not saved');
+    assert.equal(h.el('invoiceStatusNotice').hidden, false, 'error notice visible');
+    assert.equal(h.el('invoiceStatusNotice').classList.contains('is-error'), true, 'notice uses error style');
+    assert.ok(h.el('invoiceStatusNotice').textContent.includes('Invoice could not be saved'), 'notice explains save failure');
+    const direct = await h.window.InvoiceStudio.saveCurrentInvoiceToHistory();
+    assert.equal(direct, 'failed', 'direct call returns failed when cloud and local storage fail');
+  } finally {
+    h.localStorage.setItem = origSetItem;
+  }
+});
+
+test('saveCurrentInvoiceToHistory returns 3-state status across all outcomes', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+
+  // Normal save -> 'saved'
+  assert.equal(await h.window.InvoiceStudio.saveCurrentInvoiceToHistory(), 'saved');
+
+  // Unchanged reprint -> 'saved'
+  assert.equal(await h.window.InvoiceStudio.saveCurrentInvoiceToHistory({ reuseUnchanged: true }), 'saved');
+
+  // Cloud refused, localStorage succeeds -> 'savedLocally'
+  setField(h, 'billName', 'Offline Client');
+  h.setStoreSetInterceptor((key) => (key === 'invoice-history' ? false : undefined));
+  assert.equal(await h.window.InvoiceStudio.saveCurrentInvoiceToHistory(), 'savedLocally');
+
+  // Both fail -> 'failed'
+  setField(h, 'billName', 'Lost Client');
+  h.setStoreSetInterceptor(() => false);
+  const origSetItem = h.localStorage.setItem;
+  h.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+  try {
+    assert.equal(await h.window.InvoiceStudio.saveCurrentInvoiceToHistory(), 'failed');
+  } finally {
+    h.localStorage.setItem = origSetItem;
+  }
+
+  // Empty id -> 'failed'
+  h.setStoreSetInterceptor(null);
+  setField(h, 'invoiceIdInput', '   ');
+  assert.equal(await h.window.InvoiceStudio.saveCurrentInvoiceToHistory(), 'failed');
+});
+
+test('btnPrint and btnExportPdf show error notice when save throws but still run output', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  let pdfSaved = false;
+  h.window.html2pdf = function () {
+    const chain = {
+      set() { return chain; },
+      from() { return chain; },
+      async save() { pdfSaved = true; }
+    };
+    return chain;
+  };
+  h.setStoreSetInterceptor(() => { throw new Error('network down'); });
+
+  h.el('btnPrint').dispatch('click', { target: h.el('btnPrint') });
+  await h.drain();
+  assert.equal(h.printCalls.length, 1, 'btnPrint still prints after save throws');
+  assert.equal(h.el('invoiceStatusNotice').hidden, false, 'notice visible after print save error');
+  assert.equal(h.el('invoiceStatusNotice').classList.contains('is-error'), true, 'print save error uses is-error');
+
+  h.el('invoiceStatusNotice').hidden = true;
+  h.el('btnExportPdf').dispatch('click', { target: h.el('btnExportPdf') });
+  await h.drain(10);
+  assert.ok(h.timers.fireMatching(80), 'export delay timer fired');
+  await h.drain(20);
+  assert.equal(pdfSaved, true, 'btnExportPdf still runs html2pdf after save throws');
+  assert.equal(h.el('invoiceStatusNotice').hidden, false, 'notice visible after export save error');
+  assert.equal(h.el('invoiceStatusNotice').classList.contains('is-error'), true, 'export save error uses is-error');
+});
+
+test('exportInvoiceAsPDF fallback notice does not blame mobile browser', async () => {
+  const h = createInvoiceHarness();
+  await h.waitForHydration();
+  h.window.html2pdf = function () {
+    const chain = {
+      set() { return chain; },
+      from() { return chain; },
+      async save() { throw new Error('canvas boom'); }
+    };
+    return chain;
+  };
+  h.el('btnExportPdf').dispatch('click', { target: h.el('btnExportPdf') });
+  await h.drain(10);
+  assert.ok(h.timers.fireMatching(80), 'export delay timer fired');
+  await h.drain(20);
+  assert.equal(
+    h.el('invoiceStatusNotice').textContent,
+    'PDF export failed in this browser. Opening the print dialog instead.'
+  );
+  assert.equal(
+    h.el('invoiceStatusNotice').textContent.toLowerCase().includes('mobile browser'),
+    false,
+    'fallback copy must not blame mobile browser'
+  );
+  assert.equal(h.printCalls.length, 1, 'fallback still calls clean print');
 });
 
 test('two save clicks before the first finishes add one entry', async () => {

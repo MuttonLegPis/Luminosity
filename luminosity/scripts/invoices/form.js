@@ -323,15 +323,25 @@
           N.invoice.id = cleanId;
           btn.disabled = true;
           try {
-            const ok = await N.saveCurrentInvoiceToHistory();
+            const status = await N.saveCurrentInvoiceToHistory();
             const newId = String(N.invoice.id || '').trim();
-            if (ok && window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
-              window.LuminosityAudio.play('save');
+            const idSuffix = newId && newId !== cleanId ? ' as #' + newId : '';
+            if (status === 'saved') {
+              if (window.LuminosityAudio && typeof window.LuminosityAudio.play === 'function') {
+                window.LuminosityAudio.play('save');
+              }
+              // D-03: name the new number when the save reassigned it.
+              flashButton('btnSaveInvoice', 'Saved' + idSuffix);
+            } else if (status === 'savedLocally') {
+              showInvoiceNotice('Cloud sync offline — invoice saved on this device only' + idSuffix + '.', 'warning');
+              flashButton('btnSaveInvoice', 'Saved Locally' + idSuffix);
+            } else {
+              flashButton('btnSaveInvoice', 'Not saved');
+              showInvoiceNotice('Invoice could not be saved. Your draft is still on this device only if local storage is available — retry before closing.', 'error');
             }
-            // D-03: name the new number when the save reassigned it.
-            let label = ok ? 'Saved' : 'Saved Locally';
-            if (newId && newId !== cleanId) label += ' as #' + newId;
-            flashButton('btnSaveInvoice', label);
+          } catch (err) {
+            flashButton('btnSaveInvoice', 'Not saved');
+            showInvoiceNotice('Invoice could not be saved. Your draft is still on this device only if local storage is available — retry before closing.', 'error');
           } finally {
             btn.disabled = false;
           }
