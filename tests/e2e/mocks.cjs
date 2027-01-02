@@ -255,7 +255,7 @@ function handleRestTable(route, state, tableName, url) {
       if (wantsObject) {
         return fulfillJson(route, 200, saved[0] || null, CORS_HEADERS);
       }
-      return fulfillJson(route, wantsRepresentation ? 200 : 201, wantsRepresentation ? saved : saved, CORS_HEADERS);
+      return fulfillJson(route, wantsRepresentation ? 200 : 201, saved, CORS_HEADERS);
     }
 
     if (method === 'DELETE') {
@@ -448,6 +448,15 @@ async function installE2EMocks(context, options) {
   await context.route('**/api/admin/session', (route) => {
     const method = route.request().method().toUpperCase();
     if (method === 'POST') {
+      const body = safeJsonParse(route.request().postData()) || {};
+      if (body.secret !== MOCK_ADMIN_SECRET) {
+        return fulfillJson(
+          route,
+          401,
+          { error: 'Invalid admin secret key.' },
+          { 'Cache-Control': 'no-store' }
+        );
+      }
       state.adminUnlocked = true;
       return fulfillJson(
         route,
@@ -546,10 +555,6 @@ async function installE2EMocks(context, options) {
   // 11. Supabase PostgREST tables (/rest/v1/{projects,clients,studio_kv,invoices}**).
   await context.route(`${MOCK_SUPABASE_URL}/rest/v1/*`, (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname.startsWith('/rest/v1/rpc/')) {
-      const rpcName = url.pathname.replace(/^\/rest\/v1\/rpc\//, '').split('/')[0];
-      return handleRpc(route, state, rpcName);
-    }
     const tableName = url.pathname.replace(/^\/rest\/v1\//, '').split('/')[0];
     return handleRestTable(route, state, tableName, url);
   });

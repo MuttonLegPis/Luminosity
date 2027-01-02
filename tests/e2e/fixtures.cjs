@@ -9,24 +9,33 @@ const EXPECTED_401_RE = /status of 401\b/i;
 const installedContexts = new WeakMap();
 const expected401ByPage = new WeakMap();
 
-function allowExpected401(page, urlPathSubstring) {
-  let set = expected401ByPage.get(page);
-  if (!set) {
-    set = new Set();
-    expected401ByPage.set(page, set);
+function allowExpected401(page, urlPath, count = 1) {
+  let map = expected401ByPage.get(page);
+  if (!map) {
+    map = new Map();
+    expected401ByPage.set(page, map);
   }
-  set.add(urlPathSubstring);
+  map.set(urlPath, (map.get(urlPath) || 0) + count);
 }
 
 function isAllowedExpected401(page, text, locationUrl) {
   if (!EXPECTED_401_RE.test(text)) return false;
-  const set = expected401ByPage.get(page);
-  if (!set || set.size === 0) return false;
-  const loc = String(locationUrl || '');
-  for (const sub of set) {
-    if (loc.includes(sub)) return true;
+  const map = expected401ByPage.get(page);
+  if (!map || map.size === 0) return false;
+  let pathname = '';
+  try {
+    pathname = new URL(locationUrl).pathname;
+  } catch {
+    return false;
   }
-  return false;
+  const remaining = map.get(pathname) || 0;
+  if (remaining <= 0) return false;
+  if (remaining === 1) {
+    map.delete(pathname);
+  } else {
+    map.set(pathname, remaining - 1);
+  }
+  return true;
 }
 
 async function ensureMocks(context) {
@@ -50,6 +59,8 @@ async function seedAuthenticatedSession(page, options) {
   } else {
     await page.addInitScript((sess) => {
       try {
+        if (sessionStorage.getItem('__e2e_session_seeded')) return;
+        sessionStorage.setItem('__e2e_session_seeded', '1');
         sessionStorage.setItem('luminosity:auth_session', JSON.stringify(sess));
         localStorage.setItem('luminosity:active_user_id', sess.user.id);
       } catch {

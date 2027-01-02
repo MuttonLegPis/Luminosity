@@ -103,6 +103,12 @@ const server = http.createServer(function handleRequest(req, res) {
     res.end('Bad Request');
     return;
   }
+  if (pathname.includes('\0')) {
+    res.statusCode = 400;
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.end('Bad Request');
+    return;
+  }
 
   // 1. Apply redirects from vercel.json
   const redirect = findRedirect(pathname);
@@ -185,9 +191,17 @@ const server = http.createServer(function handleRequest(req, res) {
 });
 
 function shutdown() {
+  const timer = setTimeout(function onTimeout() {
+    process.exit(0);
+  }, 2000);
+  timer.unref();
   server.close(function onClosed() {
+    clearTimeout(timer);
     process.exit(0);
   });
+  if (typeof server.closeAllConnections === 'function') {
+    server.closeAllConnections();
+  }
 }
 
 process.on('SIGINT', shutdown);
