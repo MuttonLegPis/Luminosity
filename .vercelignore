@@ -11,3 +11,4 @@ tests
 .env.*
 env variables.txt
 Exported JSONs
+playwright.config.cjs

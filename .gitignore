@@ -34,3 +34,9 @@ graphify-out/
 # Client data exports, never commit
 backups/
 Exported JSONs/
+
+# Playwright E2E outputs
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/

@@ -13,9 +13,14 @@
     "test:invoices": "node --test \"tests/invoices/*.test.cjs\"",
     "test:tracker": "node --test \"tests/tracker/*.test.cjs\"",
     "test:admin": "node --test \"tests/admin/*.test.cjs\"",
-    "test:auth": "node --test \"tests/auth/*.test.cjs\""
+    "test:auth": "node --test \"tests/auth/*.test.cjs\"",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed"
   },
   "dependencies": {
     "web-push": "^3.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
   }
 }
