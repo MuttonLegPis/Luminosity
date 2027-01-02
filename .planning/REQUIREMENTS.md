@@ -25,8 +25,8 @@ Requirements for this milestone. Each maps to exactly one roadmap phase (Phases 
 
 ### Live Browser E2E Safety Net (`E2ET`)
 
-- [ ] **E2ET-01**: Developer can run a Playwright / browser E2E smoke suite via an `npm` script covering `login → tracker → client → invoice → PDF export`.
-- [ ] **E2ET-02**: E2E smoke tests assert zero unexpected console errors or CSP violations and run deterministically without touching production data.
+- [x] **E2ET-01**: Developer can run a Playwright / browser E2E smoke suite via an `npm` script covering `login → tracker → client → invoice → PDF export`.
+- [x] **E2ET-02**: E2E smoke tests assert zero unexpected console errors or CSP violations and run deterministically without touching production data.
 
 ## Future Requirements
 
@@ -60,8 +60,8 @@ Which phases cover which requirements.
 | ADMN-02 | Phase 15 | Pending |
 | UXPL-01 | Phase 15 | Pending |
 | UXPL-02 | Phase 15 | Pending |
-| E2ET-01 | Phase 16 | Pending |
-| E2ET-02 | Phase 16 | Pending |
+| E2ET-01 | Phase 16 | Complete |
+| E2ET-02 | Phase 16 | Complete |
 
 **Coverage:**
 - `v0.1.5-alpha` requirements: 8 total

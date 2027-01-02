@@ -59,7 +59,7 @@ Archive: [v0.1.3-ROADMAP.md](milestones/v0.1.3-ROADMAP.md) · [v0.1.3-REQUIREMEN
 ### 🚧 v0.1.5-alpha Quick Wins, UX Polish & Safety Net
 
 - [x] **Phase 15: Quick Wins & UX Polish** (4/4 plans) — completed 2027-01-02
-- [ ] **Phase 16: Live Browser E2E Safety Net** - Playwright / browser E2E smoke tests covering login → tracker → client → invoice → PDF export
+- [x] **Phase 16: Live Browser E2E Safety Net** (3/3 plans) — completed 2027-01-02
 
 ## Phase Details
 
@@ -84,7 +84,12 @@ Archive: [v0.1.3-ROADMAP.md](milestones/v0.1.3-ROADMAP.md) · [v0.1.3-REQUIREMEN
   2. Tests assert zero unexpected console errors and zero CSP violations across every visited screen
   3. Tests run deterministically without mutating production data (using isolated fixtures/mocks or dedicated local test harness)
   4. Existing unit tests (`npm test`) and strict CSP (`script-src 'self'`) remain passing alongside the new E2E suite
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [x] 16-01-PLAN.md — Playwright setup, config, repo hygiene, and offline harness (`server.cjs`, `mocks.cjs`, `fixtures.cjs`)
+- [x] 16-02-PLAN.md — Desktop E2E full studio workflow (`login → tracker → client → invoice → PDF export`) and secondary screens (`smoke.spec.cjs`)
+- [x] 16-03-PLAN.md — Mobile (`390×844`) responsive E2E smoke pass and `README.md` documentation (`mobile.spec.cjs`, `README.md`)
 
 ## Progress
 
@@ -105,4 +110,4 @@ Archive: [v0.1.3-ROADMAP.md](milestones/v0.1.3-ROADMAP.md) · [v0.1.3-REQUIREMEN
 | 13. Security Hardening | v0.1.3 | 3/3 | Complete | 2026-12-30 |
 | 14. App-Like Mobile Redesign | v0.1.3 | 5/5 | Complete | 2026-12-30 |
 | 15. Quick Wins & UX Polish | v0.1.5-alpha | 4/4 | Complete | 2027-01-02 |
-| 16. Live Browser E2E Safety Net | v0.1.5-alpha | 0/? | Not started | — |
+| 16. Live Browser E2E Safety Net | v0.1.5-alpha | 3/3 | Complete | 2027-01-02 |
