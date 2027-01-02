@@ -10,6 +10,7 @@
       --accent: #d9a463;
       --accent-dark: #b9803c;
       --line: #ddd7c9;
+      --link: #3d63c9;
       --muted: #7a7568;
       --danger: #c0554a;
       --field-bg: #2a2723;
@@ -471,7 +472,7 @@
     }
 
     .section-title {
-      font-family: 'Fraunces', serif;
+      font-family: 'Plus Jakarta Sans', 'Outfit', sans-serif;
       font-size: 15px;
       font-weight: 600;
       color: var(--sidebar-text);
@@ -648,11 +649,149 @@
     }
 
     .persist-note {
-      font-size: 11px;
+      margin-top: auto;
+      padding: 14px 22px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 10.5px;
       color: var(--sidebar-text-dim);
       line-height: 1.5;
-      padding: 10px 22px 18px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .persist-note .cloud-status-dot {
+      width: 7px;
+      height: 7px;
+    }
+
+    .is-hidden {
+      display: none;
+    }
+
+    .brand-identity {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: auto;
+    }
+
+    .btn-logout {
+      font-size: 11px;
+      padding: 4px 9px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+      color: var(--sidebar-text-dim);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .id-input-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .input-uppercase {
+      text-transform: uppercase;
+    }
+
+    .btn-regen-id {
+      padding: 9px 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .logo-controls-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .logo-preview-thumb {
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+      background: var(--sidebar-bg-2);
+      border: 1px solid var(--field-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .logo-controls-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .btn-upload-logo {
+      font-size: 11.5px;
+      padding: 5px 10px;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+      display: inline-block;
+      text-align: center;
+    }
+
+    .btn-remove-logo {
+      font-size: 11.5px;
+      padding: 3px 8px;
+      color: var(--danger);
+    }
+
+    .settings-save-status {
+      font-size: 11.5px;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .btn-danger-outline {
+      color: var(--danger);
+    }
+
+    .sidebar-db-card {
+      background: var(--sidebar-bg-2);
+      border: 1px solid var(--field-border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    .sidebar-db-count {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--sidebar-text);
+    }
+
+    .sidebar-db-total {
+      font-size: 12px;
+      color: var(--accent);
+      margin-top: 2px;
+    }
+
+    .sidebar-db-desc {
+      font-size: 12.5px;
+      color: var(--sidebar-text-dim);
+      margin: 0 0 16px;
+      line-height: 1.5;
+    }
+
+    .btn-file-label {
+      cursor: pointer;
+      text-align: center;
     }
 
     .persist-dot {
@@ -828,7 +967,7 @@
     }
 
     .company-block a {
-      color: #3d63c9;
+      color: var(--link);
       text-decoration: none;
     }
 
@@ -924,7 +1063,7 @@
     }
 
     .party-col a {
-      color: #3d63c9;
+      color: var(--link);
       text-decoration: none;
     }
 
@@ -1042,6 +1181,7 @@
 
     /* ---------- Database view ---------- */
     #stageDatabaseView {
+      display: none;
       max-width: 1100px;
       margin: 0 auto;
     }
@@ -1135,7 +1275,7 @@
     }
 
     .db-id {
-      font-family: 'Fraunces', serif;
+      font-family: 'Plus Jakarta Sans', 'Outfit', sans-serif;
       font-weight: 600;
       color: var(--accent-dark);
       white-space: nowrap;
@@ -1512,8 +1652,8 @@
       animation: cloudPulse 1s infinite alternate;
     }
     .cloud-status-dot.error {
-      background: #f5222d;
-      box-shadow: 0 0 8px rgba(245, 34, 45, 0.7);
+      background: var(--danger);
+      box-shadow: 0 0 8px rgba(192, 85, 74, 0.7);
     }
     .cloud-status-dot.unconfigured {
       background: #7a7568;
@@ -1538,7 +1678,7 @@
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
     }
     .invoice-toast.is-error {
-      border-left-color: #f5222d;
+      border-left-color: var(--danger);
     }
     .invoice-toast.is-warning {
       border-left-color: var(--accent);
